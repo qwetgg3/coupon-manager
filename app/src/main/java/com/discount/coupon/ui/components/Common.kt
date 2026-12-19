@@ -79,9 +79,9 @@ fun ScreenTopBar(
             .statusBarsPadding()
             .padding(top = 6.dp),
         shape = RoundedCornerShape(20.dp),
-        color = Color.White.copy(alpha = 0.76f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.94f)),
-        shadowElevation = 8.dp,
+        color = Color.White.copy(alpha = 0.64f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.98f)),
+        shadowElevation = 11.dp,
     ) {
         Row(
             modifier = Modifier
