@@ -26,6 +26,14 @@ object DateUtils {
     fun formatDateTime(millis: Long): String =
         Instant.ofEpochMilli(millis).atZone(zone).format(dateTimeFormatter)
 
+    /** Compact date for timeline rows, e.g. 12-20. */
+    fun formatShortDate(millis: Long): String =
+        Instant.ofEpochMilli(millis).atZone(zone).format(DateTimeFormatter.ofPattern("MM-dd", Locale.CHINA))
+
+    /** Full timestamp for record details, including seconds. */
+    fun formatFullDateTime(millis: Long): String =
+        Instant.ofEpochMilli(millis).atZone(zone).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.CHINA))
+
     /** Whole days from today until the expiry date. 0 means it expires today. */
     fun daysLeft(expireAt: Long): Long =
         ChronoUnit.DAYS.between(LocalDate.now(zone), toLocalDate(expireAt))
