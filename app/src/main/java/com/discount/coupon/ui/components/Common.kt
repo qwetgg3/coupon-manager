@@ -62,6 +62,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.discount.coupon.data.CouponStatus
+import com.discount.coupon.ui.screens.rememberGlassLight
 import com.discount.coupon.ui.theme.StatusPalette
 import java.io.File
 
@@ -86,6 +87,7 @@ fun ScreenTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp)
+                .then(rememberGlassLight(Color(0xFF3985C8)))
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -219,14 +221,16 @@ fun SectionCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(12.dp, shape, ambientColor = Color(0xFF526CFF).copy(alpha = 0.10f), spotColor = Color(0xFF526CFF).copy(alpha = 0.16f)),
+            .shadow(16.dp, shape, ambientColor = Color(0xFF5D8FD8).copy(alpha = 0.10f), spotColor = Color(0xFF5D8FD8).copy(alpha = 0.18f)),
         shape = shape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.48f)),
+        color = Color.White.copy(alpha = 0.78f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
         tonalElevation = 0.dp,
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier
+                .then(rememberGlassLight(Color(0xFF5D8FD8)))
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             content = content,
         )
