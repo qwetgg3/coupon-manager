@@ -28,7 +28,7 @@ android {
 
     signingConfigs {
         if (keystorePropsFile.exists()) {
-            create("release") {
+            create("stable") {
                 storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
                 storePassword = keystoreProps.getProperty("storePassword")
                 keyAlias = keystoreProps.getProperty("keyAlias")
@@ -49,6 +49,12 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // All CI debug APKs must use the same uploaded keystore.
+            if (keystorePropsFile.exists()) {
+                signingConfig = signingConfigs.getByName("stable")
+            } else {
+                throw GradleException("固定签名未配置：请在 GitHub Actions 中配置 Android signing secrets。")
+            }
         }
     }
 
