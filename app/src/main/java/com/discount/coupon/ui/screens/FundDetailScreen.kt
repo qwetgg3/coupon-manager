@@ -40,11 +40,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -57,6 +57,9 @@ import com.discount.coupon.ui.BuiltInFund
 import com.discount.coupon.ui.components.ConfirmDialog
 import com.discount.coupon.ui.components.ScreenTopBar
 import com.discount.coupon.util.DateUtils
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun FundDetailScreen(
@@ -72,6 +75,7 @@ fun FundDetailScreen(
     val navHistory = remember(allNav, fund.code) {
         allNav.filter { it.code == fund.code }.sortedBy { it.navDate }
     }
+
     val latestNav = navHistory.lastOrNull()
     val actual = actuals.firstOrNull { it.code == fund.code }?.amount ?: 0.0
     val expected = expectedFundAmount(total)
@@ -122,6 +126,60 @@ fun FundDetailScreen(
         }
 
     val recordsWithoutShares = records.size - pricedRecords.size
+
+    // 按历史净值日回算当时已投入的份额和估算盈亏。
+    // 历史补录按交易日期计入，普通投资记录从创建日期之后开始计入。
+    val profitHistory = remember(navHistory, pricedRecords) {
+        val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            isLenient = false
+        }
+
+        val datedRecords = pricedRecords.mapNotNull { item ->
+            val hasTradeDate = !item.tradeDate.isNullOrBlank()
+
+            val dateText = item.tradeDate
+                ?.takeIf { it.length >= 10 }
+                ?.take(10)
+                ?: dateFormat.format(Date(item.createdAt))
+
+            val normalizedDate = runCatching {
+                dateFormat.parse(dateText)?.let {
+                    dateFormat.format(it)
+                }
+            }.getOrNull()
+
+            normalizedDate?.let {
+                Triple(item, it, hasTradeDate)
+            }
+        }
+
+        navHistory.mapNotNull { nav ->
+            if (!nav.unitNav.isFinite() || nav.unitNav <= 0.0) {
+                return@mapNotNull null
+            }
+
+            val eligible = datedRecords.filter { (_, date, hasTradeDate) ->
+                if (hasTradeDate) {
+                    date <= nav.navDate
+                } else {
+                    date < nav.navDate
+                }
+            }.map { it.first }
+
+            if (eligible.isEmpty()) {
+                return@mapNotNull null
+            }
+
+            val shares = eligible.sumOf { it.shares ?: 0.0 }
+            val cost = eligible.sumOf { it.amount }
+
+            if (shares <= 0.0 || !shares.isFinite()) {
+                return@mapNotNull null
+            }
+
+            nav.navDate to roundCents(shares * nav.unitNav - cost)
+        }
+    }
 
     var showInvest by remember { mutableStateOf(false) }
     var editingRecord by remember { mutableStateOf<FundInvestment?>(null) }
@@ -291,7 +349,7 @@ fun FundDetailScreen(
                 }
             }
 
-            // 新增：累计投入、持仓市值、浮动盈亏和收益率
+            // 累计投入、持仓市值、浮动盈亏和收益率
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
@@ -398,6 +456,152 @@ fun FundDetailScreen(
                         Text(
                             "按净值日期 ${latestNav.navDate} 估算。公布净值已反映日常管理费，不重复扣除管理费。",
                             style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            // 新增：历史持仓盈亏曲线
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 1.dp,
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        "历史持仓盈亏",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+
+                    Spacer(Modifier.height(4.dp))
+
+                    Text(
+                        "按历史净值回算已知份额部分，不代表实际每日结算收益。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    if (profitHistory.size >= 2) {
+                        val latestProfit = profitHistory.last().second
+
+                        Spacer(Modifier.height(10.dp))
+
+                        Text(
+                            "最新历史估算 ${if (latestProfit > 0) "+" else ""}¥${DateUtils.money(latestProfit)}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (latestProfit >= 0.0) {
+                                Color(0xFF159B79)
+                            } else {
+                                Color(0xFFE06B67)
+                            },
+                        )
+
+                        Spacer(Modifier.height(8.dp))
+
+                        Canvas(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(150.dp)
+                        ) {
+                            val values = profitHistory
+                                .takeLast(90)
+                                .map { it.second }
+
+                            val minValue = minOf(
+                                values.minOrNull() ?: 0.0,
+                                0.0
+                            )
+
+                            val maxValue = maxOf(
+                                values.maxOrNull() ?: 0.0,
+                                0.0
+                            )
+
+                            val range = (maxValue - minValue)
+                                .takeIf { it > 0.0 } ?: 1.0
+
+                            val top = 8.dp.toPx()
+                            val bottom = size.height - 8.dp.toPx()
+
+                            val zeroY = bottom -
+                                ((0.0 - minValue) / range).toFloat() *
+                                (bottom - top)
+
+                            // 盈亏零线
+                            drawLine(
+                                color = Color.Gray.copy(alpha = 0.45f),
+                                start = androidx.compose.ui.geometry.Offset(
+                                    0f,
+                                    zeroY
+                                ),
+                                end = androidx.compose.ui.geometry.Offset(
+                                    size.width,
+                                    zeroY
+                                ),
+                                strokeWidth = 1.dp.toPx(),
+                            )
+
+                            val path = Path()
+
+                            values.forEachIndexed { index, value ->
+                                val x = if (values.size <= 1) {
+                                    0f
+                                } else {
+                                    size.width * index / (values.size - 1)
+                                }
+
+                                val y = bottom -
+                                    ((value - minValue) / range).toFloat() *
+                                    (bottom - top)
+
+                                if (index == 0) {
+                                    path.moveTo(x, y)
+                                } else {
+                                    path.lineTo(x, y)
+                                }
+                            }
+
+                            drawPath(
+                                path,
+                                color = if (
+                                    (values.lastOrNull() ?: 0.0) >= 0.0
+                                ) {
+                                    Color(0xFF159B79)
+                                } else {
+                                    Color(0xFFE06B67)
+                                },
+                                style = Stroke(
+                                    width = 3.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                ),
+                            )
+                        }
+
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                profitHistory.takeLast(90).first().first,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+
+                            Text(
+                                profitHistory.last().first,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        Text(
+                            "积累至少两个有效净值日和对应的份额记录后，将显示历史盈亏曲线。",
+                            modifier = Modifier.padding(vertical = 18.dp),
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
