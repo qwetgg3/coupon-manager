@@ -230,15 +230,7 @@ fun FundDetailScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF061326),
-                        Color(0xFF0B1932),
-                        Color(0xFF080F20),
-                    )
-                )
-            )
+            .liquidGlassBackdrop()
     ) {
         ScreenTopBar(title = "基金详情", onBack = onBack)
 
@@ -253,9 +245,9 @@ fun FundDetailScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(28.dp),
-                color = Color(0xFF142B4D).copy(alpha = 0.92f),
+                color = Color.White.copy(alpha = 0.84f),
                 border = androidx.compose.foundation.BorderStroke(
-                    1.dp, Color(0xFF68D8FF).copy(alpha = 0.30f)
+                    1.dp, Color(0xFF3985C8).copy(alpha = 0.28f)
                 ),
                 shadowElevation = 14.dp,
             ) {
@@ -264,9 +256,9 @@ fun FundDetailScreen(
                         .background(
                             androidx.compose.ui.graphics.Brush.linearGradient(
                                 listOf(
-                                    Color(0xFF173B68),
-                                    Color(0xFF18264D),
-                                    Color(0xFF29204F),
+                                    Color(0xFFDCEEFF),
+                                    Color(0xFFECE7FF),
+                                    Color(0xFFE4F4F0),
                                 )
                             )
                         )
@@ -276,15 +268,15 @@ fun FundDetailScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF70DFFF).copy(alpha = 0.14f),
+                            color = Color(0xFF3985C8).copy(alpha = 0.10f),
                             border = androidx.compose.foundation.BorderStroke(
-                                1.dp, Color(0xFF70DFFF).copy(alpha = 0.32f)
+                                1.dp, Color(0xFF3985C8).copy(alpha = 0.24f)
                             )
                         ) {
                             Icon(
                                 Icons.Rounded.AccountBalanceWallet,
                                 contentDescription = null,
-                                tint = Color(0xFF8BE7FF),
+                                tint = Color(0xFF236BC2),
                                 modifier = Modifier.padding(11.dp).size(23.dp),
                             )
                         }
@@ -293,26 +285,26 @@ fun FundDetailScreen(
                             Text(
                                 fund.name,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = Color.White,
+                                color = Color(0xFF183653),
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
                                 "${fund.code}  ·  ${fund.tag}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFB7C9E8),
+                                color = Color(0xFF526A86),
                             )
                         }
                         Surface(
                             shape = RoundedCornerShape(30.dp),
-                            color = Color(0xFF69E6C0).copy(alpha = 0.13f),
+                            color = Color(0xFF16845F).copy(alpha = 0.10f),
                             border = androidx.compose.foundation.BorderStroke(
-                                1.dp, Color(0xFF69E6C0).copy(alpha = 0.35f)
+                                1.dp, Color(0xFF16845F).copy(alpha = 0.24f)
                             )
                         ) {
                             Text(
                                 "LIVE PORTFOLIO",
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                color = Color(0xFF79EAC8),
+                                color = Color(0xFF16845F),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -322,13 +314,13 @@ fun FundDetailScreen(
                     Spacer(Modifier.height(24.dp))
                     Text(
                         "当前持仓估算市值",
-                        color = Color(0xFFB7C9E8),
+                        color = Color(0xFF526A86),
                         style = MaterialTheme.typography.labelMedium,
                     )
                     Spacer(Modifier.height(5.dp))
                     Text(
                         estimatedMarketValue?.let { "¥${DateUtils.money(it)}" } ?: "--",
-                        color = Color.White,
+                        color = Color(0xFF183653),
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.ExtraBold,
                     )
@@ -336,18 +328,18 @@ fun FundDetailScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "累计投入 ¥${DateUtils.money(totalInvestedCost)}",
-                            color = Color(0xFFD2DDF2),
+                            color = Color(0xFF405A78),
                             style = MaterialTheme.typography.labelMedium,
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(
                             "·",
-                            color = Color(0xFF7B91B8),
+                            color = Color(0xFF7C91AA),
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(
                             "最新净值 ${latestNav?.let { String.format("%.4f", it.unitNav) } ?: "--"}",
-                            color = Color(0xFFD2DDF2),
+                            color = Color(0xFF405A78),
                             style = MaterialTheme.typography.labelMedium,
                         )
                     }
@@ -355,9 +347,9 @@ fun FundDetailScreen(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
-                        color = Color.White.copy(alpha = 0.07f),
+                        color = Color(0xFF3985C8).copy(alpha = 0.055f),
                         border = androidx.compose.foundation.BorderStroke(
-                            1.dp, Color.White.copy(alpha = 0.10f)
+                            1.dp, Color(0xFFBBD9F2).copy(alpha = 0.65f)
                         )
                     ) {
                         Row(
@@ -365,25 +357,25 @@ fun FundDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text("浮动盈亏", color = Color(0xFFB7C9E8), style = MaterialTheme.typography.labelSmall)
+                                Text("浮动盈亏", color = Color(0xFF526A86), style = MaterialTheme.typography.labelSmall)
                                 Text(
                                     estimatedProfitLoss?.let {
                                         "${if (it > 0) "+" else ""}¥${DateUtils.money(it)}"
                                     } ?: "--",
                                     color = when {
-                                        estimatedProfitLoss == null -> Color.White
-                                        estimatedProfitLoss >= 0 -> Color(0xFF65E6BC)
-                                        else -> Color(0xFFFF879D)
+                                        estimatedProfitLoss == null -> Color(0xFF526A86)
+                                        estimatedProfitLoss >= 0 -> Color(0xFF16845F)
+                                        else -> Color(0xFFD94367)
                                     },
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.ExtraBold,
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("持仓收益率", color = Color(0xFFB7C9E8), style = MaterialTheme.typography.labelSmall)
+                                Text("持仓收益率", color = Color(0xFF526A86), style = MaterialTheme.typography.labelSmall)
                                 Text(
                                     estimatedReturnRate?.let { "${if (it > 0) "+" else ""}${String.format("%.2f", it)}%" } ?: "--",
-                                    color = Color(0xFF8BE7FF),
+                                    color = Color(0xFF236BC2),
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -397,24 +389,24 @@ fun FundDetailScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF111F38).copy(alpha = 0.92f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF6B9CD5).copy(alpha = 0.22f)),
+                color = Color.White.copy(alpha = 0.84f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBD9F2).copy(alpha = 0.22f)),
                 shadowElevation = 8.dp,
             ) {
                 Column(Modifier.padding(17.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("NET ASSET VALUE", color = Color(0xFF7EA9D7), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            Text("净值走势", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("NET ASSET VALUE", color = Color(0xFF5D78A0), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Text("净值走势", color = Color(0xFF183653), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         }
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF6A9DFF).copy(alpha = 0.13f),
+                            color = Color(0xFF3985C8).copy(alpha = 0.12f),
                         ) {
                             Text(
                                 "${navHistory.size} 个交易日",
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                color = Color(0xFF9FC8FF),
+                                color = Color(0xFF236BC2),
                                 style = MaterialTheme.typography.labelSmall,
                             )
                         }
@@ -423,21 +415,21 @@ fun FundDetailScreen(
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
                             latestNav?.let { String.format("%.4f", it.unitNav) } ?: "--",
-                            color = Color.White,
+                            color = Color(0xFF183653),
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.ExtraBold,
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
                             latestNav?.dailyGrowthRate?.let { String.format("%+.2f%%", it) } ?: "等待同步",
-                            color = if ((latestNav?.dailyGrowthRate ?: 0.0) >= 0) Color(0xFF65E6BC) else Color(0xFFFF879D),
+                            color = if ((latestNav?.dailyGrowthRate ?: 0.0) >= 0) Color(0xFF16845F) else Color(0xFFD94367),
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(bottom = 5.dp),
                         )
                     }
                     Text(
                         "净值日期  ${latestNav?.navDate ?: "--"}",
-                        color = Color(0xFF8499BA),
+                        color = Color(0xFF5D718B),
                         style = MaterialTheme.typography.labelSmall,
                     )
                     Spacer(Modifier.height(12.dp))
@@ -456,28 +448,28 @@ fun FundDetailScreen(
                                 if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
                             }
                             val glowPath = Path().apply { addPath(path) }
-                            drawPath(glowPath, Color(0xFF45CFFF).copy(alpha = 0.16f), style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round))
-                            drawPath(path, Color(0xFF69DFFF), style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round))
+                            drawPath(glowPath, Color(0xFF3985C8).copy(alpha = 0.16f), style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round))
+                            drawPath(path, Color(0xFF3985C8), style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round))
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(navHistory.takeLast(90).first().navDate, color = Color(0xFF8195B5), style = MaterialTheme.typography.labelSmall)
-                            Text(latestNav?.navDate ?: "--", color = Color(0xFF8195B5), style = MaterialTheme.typography.labelSmall)
+                            Text(navHistory.takeLast(90).first().navDate, color = Color(0xFF60738D), style = MaterialTheme.typography.labelSmall)
+                            Text(latestNav?.navDate ?: "--", color = Color(0xFF60738D), style = MaterialTheme.typography.labelSmall)
                         }
                     } else {
-                        Text("同步到历史净值后，将在这里显示走势。", color = Color(0xFF9EACC5), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 24.dp))
+                        Text("同步到历史净值后，将在这里显示走势。", color = Color(0xFF5D718B), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 24.dp))
                     }
                     Spacer(Modifier.height(12.dp))
-                    HorizontalDivider(color = Color(0xFF536B91).copy(alpha = 0.35f))
+                    HorizontalDivider(color = Color(0xFFC8D4E8).copy(alpha = 0.35f))
                     navHistory.takeLast(5).asReversed().forEach { row ->
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(row.navDate, Modifier.weight(1f), color = Color(0xFFAABBD5), style = MaterialTheme.typography.labelMedium)
-                            Text(String.format("%.4f", row.unitNav), Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                            Text(row.navDate, Modifier.weight(1f), color = Color(0xFF526A86), style = MaterialTheme.typography.labelMedium)
+                            Text(String.format("%.4f", row.unitNav), Modifier.weight(1f), color = Color(0xFF183653), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                             Text(
                                 row.dailyGrowthRate?.let { String.format("%+.2f%%", it) } ?: "--",
-                                color = if ((row.dailyGrowthRate ?: 0.0) >= 0) Color(0xFF65E6BC) else Color(0xFFFF879D),
+                                color = if ((row.dailyGrowthRate ?: 0.0) >= 0) Color(0xFF16845F) else Color(0xFFD94367),
                                 style = MaterialTheme.typography.labelMedium,
                             )
                         }
@@ -489,37 +481,37 @@ fun FundDetailScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF111F38).copy(alpha = 0.94f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF9C83FF).copy(alpha = 0.24f)),
+                color = Color.White.copy(alpha = 0.86f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF7655C9).copy(alpha = 0.24f)),
             ) {
                 Column(Modifier.padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("POSITION ANALYTICS", color = Color(0xFFAA9BFF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text("POSITION ANALYTICS", color = Color(0xFF7655C9), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
-                        Text("持仓分析", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("持仓分析", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FundDetailMetric("累计投入成本", "¥${DateUtils.money(totalInvestedCost)}", Color(0xFF8BDFFF), Modifier.weight(1f))
-                        FundDetailMetric("可估算市值", estimatedMarketValue?.let { "¥${DateUtils.money(it)}" } ?: "--", Color(0xFFB9A2FF), Modifier.weight(1f))
+                        FundDetailMetric("累计投入成本", "¥${DateUtils.money(totalInvestedCost)}", Color(0xFF3985C8), Modifier.weight(1f))
+                        FundDetailMetric("可估算市值", estimatedMarketValue?.let { "¥${DateUtils.money(it)}" } ?: "--", Color(0xFF7655C9), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FundDetailMetric("有效份额", String.format("%.2f", totalShares), Color(0xFF65E6BC), Modifier.weight(1f))
-                        FundDetailMetric("已计入估算", "${pricedRecords.size} / ${records.size} 笔", Color(0xFFFFC77D), Modifier.weight(1f))
+                        FundDetailMetric("有效份额", String.format("%.2f", totalShares), Color(0xFF16845F), Modifier.weight(1f))
+                        FundDetailMetric("已计入估算", "${pricedRecords.size} / ${records.size} 笔", Color(0xFFB7791F), Modifier.weight(1f))
                     }
                     if (recordsWithoutShares > 0) {
                         Spacer(Modifier.height(12.dp))
                         Text(
                             "有 $recordsWithoutShares 笔旧投资记录缺少有效净值或份额。这些记录已计入累计投入成本，但暂不计入市值和盈亏；当前盈亏属于部分估算。",
-                            color = Color(0xFFFFD18A),
+                            color = Color(0xFF9A6516),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
                         if (latestNav == null) "等待最新净值同步，暂时无法计算持仓市值。" else "按净值日期 ${latestNav.navDate} 估算。公布净值已反映日常管理费，不重复扣除管理费。",
-                        color = Color(0xFF8FA2C1),
+                        color = Color(0xFF5D718B),
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
@@ -529,19 +521,19 @@ fun FundDetailScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF111F38).copy(alpha = 0.92f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF65E6BC).copy(alpha = 0.20f)),
+                color = Color.White.copy(alpha = 0.84f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF16845F).copy(alpha = 0.20f)),
             ) {
                 Column(Modifier.padding(17.dp)) {
-                    Text("PERFORMANCE HISTORY", color = Color(0xFF65CDB5), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                    Text("历史持仓盈亏", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("按历史净值回算已知份额部分，不代表实际每日结算收益。", color = Color(0xFF8FA2C1), style = MaterialTheme.typography.labelSmall)
+                    Text("PERFORMANCE HISTORY", color = Color(0xFF238B69), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text("历史持仓盈亏", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("按历史净值回算已知份额部分，不代表实际每日结算收益。", color = Color(0xFF5D718B), style = MaterialTheme.typography.labelSmall)
                     if (profitHistory.size >= 2) {
                         val latestProfit = profitHistory.last().second
                         Spacer(Modifier.height(10.dp))
                         Text(
                             "最新估算  ${if (latestProfit > 0) "+" else ""}¥${DateUtils.money(latestProfit)}",
-                            color = if (latestProfit >= 0.0) Color(0xFF65E6BC) else Color(0xFFFF879D),
+                            color = if (latestProfit >= 0.0) Color(0xFF16845F) else Color(0xFFD94367),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                         )
@@ -553,23 +545,23 @@ fun FundDetailScreen(
                             val top = 8.dp.toPx()
                             val bottom = size.height - 8.dp.toPx()
                             val zeroY = bottom - ((0.0 - minValue) / range).toFloat() * (bottom - top)
-                            drawLine(Color(0xFF7C8EAD).copy(alpha = 0.5f), androidx.compose.ui.geometry.Offset(0f, zeroY), androidx.compose.ui.geometry.Offset(size.width, zeroY), 1.dp.toPx())
+                            drawLine(Color(0xFF90A1B6).copy(alpha = 0.5f), androidx.compose.ui.geometry.Offset(0f, zeroY), androidx.compose.ui.geometry.Offset(size.width, zeroY), 1.dp.toPx())
                             val path = Path()
                             values.forEachIndexed { index, value ->
                                 val x = size.width * index / (values.size - 1)
                                 val y = bottom - ((value - minValue) / range).toFloat() * (bottom - top)
                                 if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
                             }
-                            val lineColor = if ((values.lastOrNull() ?: 0.0) >= 0.0) Color(0xFF65E6BC) else Color(0xFFFF879D)
+                            val lineColor = if ((values.lastOrNull() ?: 0.0) >= 0.0) Color(0xFF16845F) else Color(0xFFD94367)
                             drawPath(path, lineColor.copy(alpha = 0.16f), style = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round))
                             drawPath(path, lineColor, style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round))
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(profitHistory.takeLast(90).first().first, color = Color(0xFF8195B5), style = MaterialTheme.typography.labelSmall)
-                            Text(profitHistory.last().first, color = Color(0xFF8195B5), style = MaterialTheme.typography.labelSmall)
+                            Text(profitHistory.takeLast(90).first().first, color = Color(0xFF60738D), style = MaterialTheme.typography.labelSmall)
+                            Text(profitHistory.last().first, color = Color(0xFF60738D), style = MaterialTheme.typography.labelSmall)
                         }
                     } else {
-                        Text("积累至少两个有效净值日和对应的份额记录后，将显示历史盈亏曲线。", modifier = Modifier.padding(vertical = 18.dp), color = Color(0xFF9EACC5), style = MaterialTheme.typography.bodySmall)
+                        Text("积累至少两个有效净值日和对应的份额记录后，将显示历史盈亏曲线。", modifier = Modifier.padding(vertical = 18.dp), color = Color(0xFF5D718B), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -578,31 +570,31 @@ fun FundDetailScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF111F38).copy(alpha = 0.94f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF6B9CD5).copy(alpha = 0.22f)),
+                color = Color.White.copy(alpha = 0.86f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBD9F2).copy(alpha = 0.22f)),
             ) {
                 Column(Modifier.padding(18.dp)) {
-                    Text("INVESTMENT PLAN", color = Color(0xFF7EA9D7), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                    Text("投资计划", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("INVESTMENT PLAN", color = Color(0xFF5D78A0), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text("投资计划", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FundDetailMetric("计划应投", "¥${DateUtils.money(expected)}", Color(0xFF8BDFFF), Modifier.weight(1f))
-                        FundDetailMetric("累计实投", "¥${DateUtils.money(actual)}", Color(0xFFB9A2FF), Modifier.weight(1f))
+                        FundDetailMetric("计划应投", "¥${DateUtils.money(expected)}", Color(0xFF3985C8), Modifier.weight(1f))
+                        FundDetailMetric("累计实投", "¥${DateUtils.money(actual)}", Color(0xFF7655C9), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("完成进度", color = Color(0xFFB8C8E2), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                        Text("${(progress * 100).toInt()}%", color = Color(0xFF8BE7FF), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("完成进度", color = Color(0xFF526A86), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                        Text("${(progress * 100).toInt()}%", color = Color(0xFF236BC2), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(
                         progress = { progress },
                         modifier = Modifier.fillMaxWidth().height(10.dp),
-                        trackColor = Color(0xFF263958),
-                        color = Color(0xFF62D7FF),
+                        trackColor = Color(0xFFDCE6F2),
+                        color = Color(0xFF3985C8),
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text("待投入 ¥${DateUtils.money(remaining)}", color = Color(0xFF9EACC5), style = MaterialTheme.typography.labelSmall)
+                    Text("待投入 ¥${DateUtils.money(remaining)}", color = Color(0xFF5D718B), style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.height(14.dp))
                     Button(
                         onClick = { showInvest = true },
@@ -619,20 +611,20 @@ fun FundDetailScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF111F38).copy(alpha = 0.94f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF6B9CD5).copy(alpha = 0.22f)),
+                color = Color.White.copy(alpha = 0.86f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBD9F2).copy(alpha = 0.22f)),
             ) {
                 Column(Modifier.padding(17.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("TRANSACTION LOG", color = Color(0xFF7EA9D7), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            Text("投资记录", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("TRANSACTION LOG", color = Color(0xFF5D78A0), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Text("投资记录", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
-                        Text("${records.size} 笔", color = Color(0xFF9CB4D8), style = MaterialTheme.typography.labelMedium)
+                        Text("${records.size} 笔", color = Color(0xFF526A86), style = MaterialTheme.typography.labelMedium)
                     }
                     Spacer(Modifier.height(8.dp))
                     if (records.isEmpty()) {
-                        Text("还没有投资记录，点击上方「记录本次投资」录入金额。", color = Color(0xFF9EACC5), style = MaterialTheme.typography.bodySmall)
+                        Text("还没有投资记录，点击上方「记录本次投资」录入金额。", color = Color(0xFF5D718B), style = MaterialTheme.typography.bodySmall)
                     } else {
                         records.forEachIndexed { index, item ->
                             Row(
@@ -646,7 +638,7 @@ fun FundDetailScreen(
                                     Icon(
                                         Icons.Rounded.AccountBalanceWallet,
                                         contentDescription = null,
-                                        tint = Color(0xFF83DEFF),
+                                        tint = Color(0xFF236BC2),
                                         modifier = Modifier.padding(9.dp).size(19.dp),
                                     )
                                 }
@@ -654,25 +646,25 @@ fun FundDetailScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(
                                         item.tradeDate?.takeIf { it.isNotBlank() } ?: DateUtils.formatDateTime(item.createdAt),
-                                        color = Color.White,
+                                        color = Color(0xFF183653),
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
                                         (if (index == 0) "最近一笔" else "第 ${records.size - index} 笔") + if (item.isEstimated) " · 历史估算" else " · 正常投资",
-                                        color = Color(0xFF8FA2C1),
+                                        color = Color(0xFF5D718B),
                                         style = MaterialTheme.typography.labelSmall,
                                     )
                                 }
-                                Text("+¥${DateUtils.money(item.amount)}", color = Color(0xFF65E6BC), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text("+¥${DateUtils.money(item.amount)}", color = Color(0xFF16845F), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 IconButton(onClick = { editingRecord = item }) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = "编辑投资记录", tint = Color(0xFF9CCEFF), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Edit, contentDescription = "编辑投资记录", tint = Color(0xFF236BC2), modifier = Modifier.size(18.dp))
                                 }
                                 IconButton(onClick = { deletingRecord = item }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = "删除投资记录", tint = Color(0xFFFF91A5), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Delete, contentDescription = "删除投资记录", tint = Color(0xFFD94367), modifier = Modifier.size(18.dp))
                                 }
                             }
-                            if (index < records.lastIndex) HorizontalDivider(color = Color(0xFF536B91).copy(alpha = 0.30f))
+                            if (index < records.lastIndex) HorizontalDivider(color = Color(0xFFC8D4E8).copy(alpha = 0.30f))
                         }
                     }
                 }
@@ -737,11 +729,11 @@ private fun FundDetailMetric(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF1B2C4A).copy(alpha = 0.82f),
+        color = Color(0xFFF4F8FF),
         border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.22f)),
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
-            Text(label, color = Color(0xFF9EAFCA), style = MaterialTheme.typography.labelSmall)
+            Text(label, color = Color(0xFF526A86), style = MaterialTheme.typography.labelSmall)
             Spacer(Modifier.height(5.dp))
             Text(value, color = accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
         }
