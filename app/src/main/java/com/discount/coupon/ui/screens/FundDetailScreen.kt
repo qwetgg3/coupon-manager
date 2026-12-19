@@ -393,7 +393,7 @@ fun FundDetailScreen(
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBD9F2).copy(alpha = 0.22f)),
                 shadowElevation = 8.dp,
             ) {
-                Column(Modifier.padding(17.dp)) {
+                Column(Modifier.then(rememberGlassLight(Color(0xFF3985C8))).padding(17.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("NET ASSET VALUE", color = Color(0xFF5D78A0), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -484,7 +484,7 @@ fun FundDetailScreen(
                 color = Color.White.copy(alpha = 0.86f),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF7655C9).copy(alpha = 0.24f)),
             ) {
-                Column(Modifier.padding(18.dp)) {
+                Column(Modifier.then(rememberGlassLight(Color(0xFF7655C9))).padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("POSITION ANALYTICS", color = Color(0xFF7655C9), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
@@ -524,7 +524,7 @@ fun FundDetailScreen(
                 color = Color.White.copy(alpha = 0.84f),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF16845F).copy(alpha = 0.20f)),
             ) {
-                Column(Modifier.padding(17.dp)) {
+                Column(Modifier.then(rememberGlassLight(Color(0xFF238B69))).padding(17.dp)) {
                     Text("PERFORMANCE HISTORY", color = Color(0xFF238B69), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                     Text("历史持仓盈亏", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("按历史净值回算已知份额部分，不代表实际每日结算收益。", color = Color(0xFF5D718B), style = MaterialTheme.typography.labelSmall)
@@ -573,7 +573,7 @@ fun FundDetailScreen(
                 color = Color.White.copy(alpha = 0.86f),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBD9F2).copy(alpha = 0.22f)),
             ) {
-                Column(Modifier.padding(18.dp)) {
+                Column(Modifier.then(rememberGlassLight(Color(0xFF3985C8))).padding(18.dp)) {
                     Text("INVESTMENT PLAN", color = Color(0xFF5D78A0), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                     Text("投资计划", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(14.dp))
@@ -614,7 +614,7 @@ fun FundDetailScreen(
                 color = Color.White.copy(alpha = 0.86f),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBD9F2).copy(alpha = 0.22f)),
             ) {
-                Column(Modifier.padding(17.dp)) {
+                Column(Modifier.then(rememberGlassLight(Color(0xFF3985C8))).padding(17.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("TRANSACTION LOG", color = Color(0xFF5D78A0), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
