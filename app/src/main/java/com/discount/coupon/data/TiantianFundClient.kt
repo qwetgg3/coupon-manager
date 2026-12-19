@@ -15,9 +15,55 @@ import java.util.TimeZone
  */
 class TiantianFundClient {
 
+    /**
+     * 获取最近 pageSize 条历史净值。
+     * 保留原有调用方式，兼容现有同步功能。
+     */
     suspend fun history(
         code: String,
         pageSize: Int = 90
+    ): List<FundNav> = withContext(Dispatchers.IO) {
+
+        require(pageSize > 0) {
+            "净值记录数量必须大于 0"
+        }
+
+        loadAllHistory(code).takeLast(pageSize)
+    }
+
+    /**
+     * 获取指定日期及之后第一个有效交易日的净值。
+     *
+     * date 格式：yyyy-MM-dd
+     *
+     * 如果当天不是交易日，会自动使用之后第一个有净值的日期。
+     */
+    suspend fun historyOnOrAfter(
+        code: String,
+        date: String
+    ): FundNav? = withContext(Dispatchers.IO) {
+
+        val dateFormat = SimpleDateFormat(
+            "yyyy-MM-dd",
+            Locale.US
+        ).apply {
+            isLenient = false
+        }
+
+        require(runCatching { dateFormat.parse(date) }.getOrNull() != null) {
+            "日期格式错误，请使用 yyyy-MM-dd"
+        }
+
+        loadAllHistory(code).firstOrNull {
+            it.navDate >= date
+        }
+    }
+
+    /**
+     * 获取完整历史净值，不限制最近记录数量。
+     */
+    private suspend fun loadAllHistory(
+        code: String
     ): List<FundNav> = withContext(Dispatchers.IO) {
 
         require(code.matches(Regex("\\d{6}"))) {
@@ -31,7 +77,7 @@ class TiantianFundClient {
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15000
-            readTimeout = 20000
+            readTimeout = 30000
 
             setRequestProperty(
                 "User-Agent",
@@ -71,10 +117,41 @@ class TiantianFundClient {
                 error("接口数据格式错误：找不到净值数组")
             }
 
-            val arrayEnd = body.indexOf("];", arrayStart)
+            // 使用括号深度解析数组结束位置，避免依赖固定的 ]; 格式。
+            var depth = 0
+            var inString = false
+            var escaped = false
+            var arrayEnd = -1
+
+            for (i in arrayStart until body.length) {
+                val char = body[i]
+
+                if (inString) {
+                    if (escaped) {
+                        escaped = false
+                    } else if (char == '\\') {
+                        escaped = true
+                    } else if (char == '"') {
+                        inString = false
+                    }
+                    continue
+                }
+
+                when (char) {
+                    '"' -> inString = true
+                    '[' -> depth++
+                    ']' -> {
+                        depth--
+                        if (depth == 0) {
+                            arrayEnd = i
+                            break
+                        }
+                    }
+                }
+            }
 
             if (arrayEnd < 0) {
-                error("接口数据格式错误：净值数组没有结束")
+                error("接口数据格式错误：净值数组没有完整结束")
             }
 
             val jsonText = body.substring(
@@ -130,9 +207,8 @@ class TiantianFundClient {
                         )
                     )
                 }
-            }
+            }.distinctBy { it.navDate }
                 .sortedBy { it.navDate }
-                .takeLast(pageSize)
 
         } finally {
             connection.disconnect()
