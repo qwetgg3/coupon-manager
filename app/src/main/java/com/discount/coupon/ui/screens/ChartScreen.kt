@@ -357,13 +357,14 @@ private fun PageControls(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = Color.White.copy(alpha = 0.78f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.96f)),
+        color = Color.White.copy(alpha = 0.68f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
         shadowElevation = 10.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(rememberGlassLight(Color(0xFF7655C9)))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             Text(
@@ -451,8 +452,8 @@ private fun ChartCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        color = Color.White.copy(alpha = 0.80f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.98f)),
+        color = Color.White.copy(alpha = 0.70f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.94f)),
         shadowElevation = 12.dp,
     ) {
         Column(modifier = Modifier.then(rememberGlassLight(Color(0xFF3985C8))).padding(16.dp)) {
