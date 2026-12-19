@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -258,9 +259,9 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun SummaryMetric(label: String, value: Double, count: Boolean = false) {
+private fun SummaryMetric(label: String, value: Double, count: Boolean = false, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier.weight(1f).background(Color.White.copy(alpha = 0.52f), RoundedCornerShape(14.dp)).padding(10.dp)
+        modifier = modifier.background(Color.White.copy(alpha = 0.52f), RoundedCornerShape(14.dp)).padding(10.dp)
     ) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF526A86), maxLines = 1)
         Text(if (count) value.toInt().toString() else "¥${DateUtils.money(value)}", style = MaterialTheme.typography.titleSmall, color = Color(0xFF24415F), fontWeight = FontWeight.Bold, maxLines = 1)
