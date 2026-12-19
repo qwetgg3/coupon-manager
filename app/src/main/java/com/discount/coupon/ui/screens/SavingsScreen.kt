@@ -50,6 +50,7 @@ import com.discount.coupon.data.ManualSaving
 import com.discount.coupon.ui.AppViewModel
 import com.discount.coupon.ui.components.ConfirmDialog
 import com.discount.coupon.ui.components.EmptyState
+import com.discount.coupon.ui.components.GradientText
 import com.discount.coupon.ui.components.ManualSavingDialog
 import com.discount.coupon.ui.components.ScreenTopBar
 import com.discount.coupon.ui.theme.StatusPalette
@@ -216,36 +217,70 @@ private fun SavingsHeader(manualTotal: Double, usedTotal: Double, couponTotal: D
             .then(rememberGlassLight(Color(0xFF7655C9)))
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
-        Text(
+        GradientText(
             text = "累计已省",
-            color = Color(0xFF34516F),
-            style = MaterialTheme.typography.labelMedium,
-            letterSpacing = 1.sp,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+            ),
         )
-        Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                text = "¥",
-                color = Color(0xFF34516F),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(bottom = 5.dp),
-            )
-            Spacer(Modifier.width(3.dp))
-            Text(
-                text = DateUtils.money(usedTotal),
-                color = Color(0xFF183653),
-                fontSize = 34.sp,
+        Spacer(Modifier.height(3.dp))
+        GradientText(
+            text = "¥${DateUtils.money(usedTotal)}",
+            style = MaterialTheme.typography.headlineLarge.copy(
+                fontSize = 36.sp,
                 fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.8).sp,
+            ),
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            SavingsMiniStat(
+                modifier = Modifier.weight(1f),
+                label = "优惠券省下",
+                amount = couponTotal,
+                accent = Color(0xFF347FC2),
+            )
+            SavingsMiniStat(
+                modifier = Modifier.weight(1f),
+                label = "补充收入",
+                amount = manualTotal,
+                accent = Color(0xFF218B68),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SavingsMiniStat(
+    modifier: Modifier = Modifier,
+    label: String,
+    amount: Double,
+    accent: Color,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(15.dp),
+        color = Color.White.copy(alpha = 0.52f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.82f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF526982))
+            Text(
+                text = "¥${DateUtils.money(amount)}",
+                style = MaterialTheme.typography.titleSmall,
+                color = accent,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
             )
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "优惠券 ¥${DateUtils.money(couponTotal)}  ·  手动补录 ¥${DateUtils.money(manualTotal)}",
-            color = Color(0xFF34516F),
-            style = MaterialTheme.typography.labelSmall,
-        )
     }
 }
 
@@ -401,9 +436,12 @@ private fun SavingRow(item: ManualSaving, onDelete: () -> Unit) {
 
 @Composable
 private fun SavingsSectionTitle(title: String, subtitle: String) {
-    Column(modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(modifier = Modifier.padding(top = 8.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        GradientText(
+            text = title,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+        )
+        Text(subtitle, style = MaterialTheme.typography.labelSmall, color = Color(0xFF526982))
     }
 }
 
