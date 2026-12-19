@@ -120,7 +120,7 @@ fun FundScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
-                    color = Color(0xFF183653).copy(alpha = 0.76f),
+                    color = Color.White.copy(alpha = 0.78f),
                     border = BorderStroke(1.dp, Color(0xFF7655C9).copy(alpha = 0.24f)),
                 ) {
                     Row(
@@ -138,7 +138,7 @@ fun FundScreen(
                             color = Color(0xFF7655C9).copy(alpha = 0.13f),
                             border = BorderStroke(1.dp, Color(0xFF674CB4).copy(alpha = 0.22f)),
                         ) {
-                            Icon(Icons.Rounded.Savings, contentDescription = null, tint = Color(0xFFC4B8FF), modifier = Modifier.padding(10.dp).size(21.dp))
+                            Icon(Icons.Rounded.Savings, contentDescription = null, tint = Color(0xFF7655C9), modifier = Modifier.padding(10.dp).size(21.dp))
                         }
                     }
                 }
@@ -365,8 +365,8 @@ private fun FundOverviewHero(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
-        color = Color(0xFF183653).copy(alpha = 0.82f),
-        border = BorderStroke(1.dp, Color(0xFF62CFFF).copy(alpha = 0.30f)),
+        color = Color.White.copy(alpha = 0.78f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.96f)),
         shadowElevation = 18.dp,
     ) {
         Column(
@@ -479,8 +479,9 @@ private fun FundMetricTile(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(17.dp),
-        color = Color(0xFFEAF4FF),
-        border = BorderStroke(1.dp, Color(0xFFBBD9F2).copy(alpha = 0.55f))
+        color = Color.White.copy(alpha = 0.78f),
+        border = BorderStroke(1.dp, Color(0xFFBBD9F2).copy(alpha = 0.72f)),
+        shadowElevation = 8.dp
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
             Text(title, color = Color(0xFF526A86), style = MaterialTheme.typography.labelSmall)
