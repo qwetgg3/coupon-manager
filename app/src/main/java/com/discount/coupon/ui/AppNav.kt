@@ -43,6 +43,7 @@ import com.discount.coupon.ui.screens.FundScreen
 import com.discount.coupon.ui.screens.HomeScreen
 import com.discount.coupon.ui.screens.SavingsScreen
 import com.discount.coupon.ui.screens.SettingsScreen
+import com.discount.coupon.ui.screens.rememberGlassLight
 
 private data class MainDestination(
     val route: String,
@@ -72,7 +73,7 @@ fun DiscountNavHost(vm: AppViewModel) {
                         .fillMaxWidth()
                         .padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
                     shape = RoundedCornerShape(27.dp),
-                    color = Color.White.copy(alpha = 0.78f),
+                    color = Color.White.copy(alpha = 0.66f),
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp, Color.White.copy(alpha = 0.96f)
@@ -80,7 +81,9 @@ fun DiscountNavHost(vm: AppViewModel) {
                     shadowElevation = 18.dp,
                 ) {
                     Row(
-                        modifier = Modifier.padding(6.dp),
+                        modifier = Modifier
+                            .padding(6.dp)
+                            .then(rememberGlassLight(Color(0xFF3985C8))),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -133,8 +136,8 @@ fun DiscountNavHost(vm: AppViewModel) {
                                     Text(
                                         text = destination.label,
                                         color = if (selected) Color(0xFF245FAE) else Color(0xFF60738D),
-                                        fontSize = 12.sp,
-                                        lineHeight = 16.sp,
+                                        fontSize = 13.sp,
+                                        lineHeight = 18.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     )
                                 }
