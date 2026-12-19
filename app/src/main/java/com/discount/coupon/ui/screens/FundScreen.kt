@@ -671,6 +671,7 @@ private fun FundNavCard(
                     ),
                     RoundedCornerShape(22.dp)
                 )
+                .then(rememberGlassLight(Color(0xFF6BCFFF)))
                 .padding(15.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -799,6 +800,7 @@ private fun ReinvestmentCard(total: Double) {
                 shape = RoundedCornerShape(26.dp),
             )
             .shadow(16.dp, RoundedCornerShape(26.dp))
+            .then(rememberGlassLight(Color(0xFF9B8AFF)))
             .padding(horizontal = 20.dp, vertical = 20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -890,6 +892,7 @@ private fun FundCard(
                     ),
                     RoundedCornerShape(22.dp)
                 )
+                .then(rememberGlassLight(Color(0xFF68DFFF)))
                 .padding(horizontal = 16.dp, vertical = 15.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
