@@ -509,7 +509,9 @@ private fun FundEntryCard(total: Double, onClick: () -> Unit) {
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier
+                .then(rememberGlassLight(Color(0xFF7655C9)))
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
@@ -555,7 +557,9 @@ private fun ChartEntryCard(onClick: () -> Unit) {
         shadowElevation = 8.dp,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier
+                .then(rememberGlassLight(Color(0xFF3985C8)))
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
@@ -777,7 +781,11 @@ private fun CouponCard(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
     ) {
-        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+        Row(
+            modifier = Modifier
+                .height(IntrinsicSize.Min)
+                .then(rememberGlassLight(statusColor))
+        ) {
             Box(
                 modifier = Modifier
                     .width(94.dp)
