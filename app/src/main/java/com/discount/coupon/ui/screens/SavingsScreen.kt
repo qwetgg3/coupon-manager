@@ -231,8 +231,8 @@ private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onDelete: () -> Unit
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = Color.White.copy(alpha = 0.80f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.98f)),
+        color = Color.White.copy(alpha = 0.70f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.94f)),
         shadowElevation = 10.dp,
     ) {
         Row(
@@ -277,7 +277,9 @@ private fun SavingRow(item: ManualSaving, onDelete: () -> Unit) {
         shadowElevation = 8.dp,
     ) {
         Row(
-            modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+            modifier = Modifier
+                .then(rememberGlassLight(Color(0xFF34A985)))
+                .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
