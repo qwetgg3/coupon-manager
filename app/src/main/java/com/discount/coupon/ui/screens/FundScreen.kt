@@ -117,15 +117,56 @@ fun FundScreen(
             }
 
             item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color(0xFF111F38).copy(alpha = 0.90f),
+                    border = BorderStroke(1.dp, Color(0xFF9B8AFF).copy(alpha = 0.24f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("REINVESTMENT ENGINE", color = Color(0xFFB5A5FF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                            Text("优惠收益自动转化为基金投入计划", color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF9B8AFF).copy(alpha = 0.13f),
+                            border = BorderStroke(1.dp, Color(0xFFB5A5FF).copy(alpha = 0.22f)),
+                        ) {
+                            Icon(Icons.Rounded.Savings, contentDescription = null, tint = Color(0xFFC4B8FF), modifier = Modifier.padding(10.dp).size(21.dp))
+                        }
+                    }
+                }
+            }
+
+            item {
                 ReinvestmentCard(total = total)
             }
 
             item {
-                Button(
-                    onClick = { showHistoricalFundPicker = true },
-                    modifier = Modifier.fillMaxWidth()
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(17.dp),
+                    color = Color(0xFF142541).copy(alpha = 0.92f),
+                    border = BorderStroke(1.dp, Color(0xFF69DFFF).copy(alpha = 0.26f)),
                 ) {
-                    Text("补录历史投入")
+                    Row(
+                        modifier = Modifier
+                            .clickable { showHistoricalFundPicker = true }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("＋", color = Color(0xFF7DE3FF), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("补录历史投入", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("按历史日期与净值估算份额", color = Color(0xFF91A9CA), style = MaterialTheme.typography.labelSmall)
+                        }
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color(0xFF7DE3FF))
+                    }
                 }
             }
 
@@ -569,13 +610,22 @@ private fun FundNavCard(
             .fillMaxWidth()
             .shadow(10.dp, RoundedCornerShape(22.dp)),
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        color = Color(0xFF111F38).copy(alpha = 0.94f),
         border = BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = .55f)
+            Color(0xFF6BCFFF).copy(alpha = .25f)
         ),
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(
+            Modifier
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF172C50), Color(0xFF111F38), Color(0xFF171D3A))
+                    ),
+                    RoundedCornerShape(22.dp)
+                )
+                .padding(15.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -647,9 +697,14 @@ private fun FundNavCard(
 
                     drawPath(
                         path,
-                        color = Color(0xFF55D6FF),
+                        color = Color(0xFF55D6FF).copy(alpha = 0.18f),
+                        style = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawPath(
+                        path,
+                        color = Color(0xFF69DFFF),
                         style = Stroke(
-                            width = 3.dp.toPx(),
+                            width = 2.8.dp.toPx(),
                             cap = StrokeCap.Round
                         )
                     )
@@ -774,17 +829,21 @@ private fun FundCard(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        color = Color(0xFF111F38).copy(alpha = 0.96f),
         border = BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.58f)
+            Color(0xFF6BCFFF).copy(alpha = 0.28f)
         ),
     ) {
         Column(
-            modifier = Modifier.padding(
-                horizontal = 16.dp,
-                vertical = 14.dp
-            )
+            modifier = Modifier
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF1A3158), Color(0xFF111F38), Color(0xFF171D3A))
+                    ),
+                    RoundedCornerShape(22.dp)
+                )
+                .padding(horizontal = 16.dp, vertical = 15.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
@@ -946,12 +1005,8 @@ private fun FundCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(8.dp),
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                color = if (remaining > 0) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.tertiary
-                },
+                trackColor = Color(0xFF263958),
+                color = if (remaining > 0) Color(0xFF68DFFF) else Color(0xFF65E6BC),
             )
         }
     }
