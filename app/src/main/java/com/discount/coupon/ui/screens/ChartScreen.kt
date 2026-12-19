@@ -398,6 +398,7 @@ private fun ChartSummaryCard(title: String, total: Double, subtitle: String) {
                 brush = Brush.linearGradient(listOf(Color(0xDFFFFFFF), Color(0xCFE5F2FF), Color(0xDCECE7FF))),
                 shape = RoundedCornerShape(24.dp),
             )
+            .then(rememberGlassLight(Color(0xFF7655C9)))
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
         Text(
@@ -454,7 +455,7 @@ private fun ChartCard(
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.98f)),
         shadowElevation = 12.dp,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.then(rememberGlassLight(Color(0xFF3985C8))).padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             Canvas(
