@@ -446,7 +446,7 @@ private fun ChartCard(
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val textMeasurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(color = labelColor, fontSize = 12.sp)
+    val labelStyle = TextStyle(color = labelColor, fontSize = 13.sp)
     val maxValue = remember(series) { max(series.maxOfOrNull { it.amount } ?: 0.0, 1.0) }
 
     Surface(
