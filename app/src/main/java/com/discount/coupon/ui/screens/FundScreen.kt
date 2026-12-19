@@ -1,3 +1,4 @@
+
 package com.discount.coupon.ui.screens
 
 import androidx.compose.foundation.BorderStroke
@@ -57,44 +58,84 @@ import com.discount.coupon.ui.builtInFunds
 import com.discount.coupon.ui.components.ScreenTopBar
 import com.discount.coupon.util.DateUtils
 
-/**
- * 基金专区：优惠再投资金额 = 累计已省的新增部分（基线之后），
- * 自动同步，两只基金各占一半；应投与实投并列展示，点「投资」可逐笔录入并累加实投。
- */
 @Composable
-fun FundScreen(vm: AppViewModel, onBack: () -> Unit, onOpenFund: (String) -> Unit) {
+fun FundScreen(
+    vm: AppViewModel,
+    onBack: () -> Unit,
+    onOpenFund: (String) -> Unit
+) {
     val total by vm.reinvestTotal.collectAsStateWithLifecycle()
     val actuals by vm.fundActuals.collectAsStateWithLifecycle()
     val navRows by vm.fundNavRows.collectAsStateWithLifecycle()
+
     var investingFund by remember { mutableStateOf<BuiltInFund?>(null) }
+    var showHistoricalFundPicker by remember { mutableStateOf(false) }
+    var historicalFund by remember { mutableStateOf<BuiltInFund?>(null) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { ScreenTopBar(title = "基金专区", onBack = onBack) },
+        topBar = {
+            ScreenTopBar(title = "基金专区", onBack = onBack)
+        },
     ) { innerPadding ->
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 8.dp,
+                bottom = 40.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+
             item {
                 ReinvestmentCard(total = total)
             }
 
             item {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = { showHistoricalFundPicker = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("补录历史投入")
+                }
+            }
+
+            item {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Column(Modifier.weight(1f)) {
-                        Text("净值行情", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("天天基金历史净值 · 自动同步", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "净值行情",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "天天基金历史净值 · 自动同步",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    TextButton(onClick = { vm.refreshFundNav() }) { Text("手动刷新") }
+
+                    TextButton(
+                        onClick = { vm.refreshFundNav() }
+                    ) {
+                        Text("手动刷新")
+                    }
                 }
             }
 
             items(builtInFunds) { fund ->
-                val rows = navRows.filter { it.code == fund.code }.sortedBy { it.navDate }
+                val rows = navRows
+                    .filter { it.code == fund.code }
+                    .sortedBy { it.navDate }
+
                 FundNavCard(fund = fund, rows = rows)
             }
 
@@ -110,7 +151,9 @@ fun FundScreen(vm: AppViewModel, onBack: () -> Unit, onOpenFund: (String) -> Uni
                 FundCard(
                     fund = fund,
                     expectedAmount = expectedFundAmount(total),
-                    actualAmount = actuals.firstOrNull { it.code == fund.code }?.amount ?: 0.0,
+                    actualAmount = actuals
+                        .firstOrNull { it.code == fund.code }
+                        ?.amount ?: 0.0,
                     onClick = { onOpenFund(fund.code) },
                     onInvest = { investingFund = fund },
                 )
@@ -131,6 +174,7 @@ fun FundScreen(vm: AppViewModel, onBack: () -> Unit, onOpenFund: (String) -> Uni
         val expected = expectedFundAmount(total)
         val actual = actuals.firstOrNull { it.code == fund.code }?.amount ?: 0.0
         val remaining = roundCents((expected - actual).coerceAtLeast(0.0))
+
         FundInvestmentDialog(
             title = fund.code,
             remaining = remaining,
@@ -141,49 +185,325 @@ fun FundScreen(vm: AppViewModel, onBack: () -> Unit, onOpenFund: (String) -> Uni
             },
         )
     }
+
+    if (showHistoricalFundPicker) {
+        HistoricalFundPickerDialog(
+            onDismiss = { showHistoricalFundPicker = false },
+            onSelect = { fund ->
+                historicalFund = fund
+                showHistoricalFundPicker = false
+            }
+        )
+    }
+
+    historicalFund?.let { fund ->
+        HistoricalFundInvestmentDialog(
+            fund = fund,
+            onDismiss = { historicalFund = null },
+            onConfirm = { amount, dateTime ->
+                vm.addHistoricalFundInvestment(
+                    code = fund.code,
+                    amount = amount,
+                    tradeDateTime = dateTime
+                )
+                historicalFund = null
+            }
+        )
+    }
 }
 
 @Composable
-private fun FundNavCard(fund: BuiltInFund, rows: List<com.discount.coupon.data.FundNav>) {
+private fun HistoricalFundPickerDialog(
+    onDismiss: () -> Unit,
+    onSelect: (BuiltInFund) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("选择要补录的基金")
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                builtInFunds.forEach { fund ->
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(fund) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp)
+                        ) {
+                            Text(
+                                fund.code,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                fund.name,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("取消")
+            }
+        }
+    )
+}
+
+@Composable
+private fun HistoricalFundInvestmentDialog(
+    fund: BuiltInFund,
+    onDismiss: () -> Unit,
+    onConfirm: (Double, String) -> Unit
+) {
+    var amountInput by remember { mutableStateOf("") }
+    var dateTimeInput by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("补录历史投入")
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "${fund.code} · ${fund.name}",
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Text(
+                    "输入过去实际投入的金额和时间，系统会查询历史净值并估算份额。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedTextField(
+                    value = amountInput,
+                    onValueChange = {
+                        amountInput = it
+                        error = null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("历史投入金额") },
+                    prefix = { Text("¥") },
+                    placeholder = { Text("例如：1000.00") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal
+                    )
+                )
+
+                OutlinedTextField(
+                    value = dateTimeInput,
+                    onValueChange = {
+                        dateTimeInput = it
+                        error = null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("投入日期和时间") },
+                    placeholder = { Text("2025-06-18 14:30") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Text
+                    )
+                )
+
+                Text(
+                    "时间格式：yyyy-MM-dd HH:mm，精确到分钟。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text(
+                    "历史净值可能与实际成交净值不同，系统会将该笔记录标记为「历史估算」。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                error?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val amount = amountInput.trim().toDoubleOrNull()
+                    val dateTime = dateTimeInput.trim()
+
+                    when {
+                        amount == null ||
+                            amount <= 0 ||
+                            amount.isNaN() ||
+                            amount.isInfinite() -> {
+                            error = "请输入有效的投入金额"
+                        }
+
+                        amount > 100_000_000.0 -> {
+                            error = "单笔金额不能超过 1 亿"
+                        }
+
+                        roundCents(amount) <= 0.0 -> {
+                            error = "金额至少为 ¥0.01"
+                        }
+
+                        !dateTime.matches(
+                            Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}""")
+                        ) -> {
+                            error = "时间格式错误，请使用 yyyy-MM-dd HH:mm"
+                        }
+
+                        else -> {
+                            onConfirm(roundCents(amount), dateTime)
+                        }
+                    }
+                }
+            ) {
+                Text("确认补录")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("取消")
+            }
+        }
+    )
+}
+
+@Composable
+private fun FundNavCard(
+    fund: BuiltInFund,
+    rows: List<com.discount.coupon.data.FundNav>
+) {
     val latest = rows.lastOrNull()
     val change = latest?.dailyGrowthRate
+
     Surface(
-        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .7f)),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = .7f)
+        ),
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(fund.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("${fund.code} · ${fund.tag}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        fund.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "${fund.code} · ${fund.tag}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
+
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(latest?.unitNav?.let { String.format("%.4f", it) } ?: "暂无数据", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(change?.let { String.format("%+.2f%%", it) } ?: "等待同步", color = if ((change ?: 0.0) >= 0) Color(0xFF159B79) else Color(0xFFE06B67), style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        latest?.unitNav?.let {
+                            String.format("%.4f", it)
+                        } ?: "暂无数据",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        change?.let {
+                            String.format("%+.2f%%", it)
+                        } ?: "等待同步",
+                        color = if ((change ?: 0.0) >= 0) {
+                            Color(0xFF159B79)
+                        } else {
+                            Color(0xFFE06B67)
+                        },
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
+
             if (rows.size >= 2) {
                 Spacer(Modifier.height(8.dp))
-                Canvas(Modifier.fillMaxWidth().height(62.dp)) {
+
+                Canvas(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(62.dp)
+                ) {
                     val values = rows.takeLast(30).map { it.unitNav }
                     val min = values.minOrNull() ?: 0.0
                     val max = values.maxOrNull() ?: 1.0
                     val range = (max - min).takeIf { it > 0 } ?: 1.0
                     val path = Path()
+
                     values.forEachIndexed { index, value ->
-                        val x = if (values.size <= 1) 0f else size.width * index / (values.size - 1)
-                        val y = size.height - ((value - min) / range).toFloat() * (size.height - 8f) - 4f
-                        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                        val x = if (values.size <= 1) {
+                            0f
+                        } else {
+                            size.width * index / (values.size - 1)
+                        }
+
+                        val y = size.height -
+                            ((value - min) / range).toFloat() *
+                            (size.height - 8f) - 4f
+
+                        if (index == 0) {
+                            path.moveTo(x, y)
+                        } else {
+                            path.lineTo(x, y)
+                        }
                     }
-                    drawPath(path, color = Color(0xFF13A783), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+
+                    drawPath(
+                        path,
+                        color = Color(0xFF13A783),
+                        style = Stroke(
+                            width = 3.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    )
                 }
             } else {
-                Text("首次同步后将显示净值走势", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
+                Text(
+                    "首次同步后将显示净值走势",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 12.dp)
+                )
             }
+
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("净值日期：${latest?.navDate ?: "尚未获取"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                Text("${rows.size} 条历史记录", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "净值日期：${latest?.navDate ?: "尚未获取"}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Text(
+                    "${rows.size} 条历史记录",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -195,7 +515,12 @@ private fun ReinvestmentCard(total: Double) {
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                brush = Brush.linearGradient(listOf(Color(0xFF2F3A46), Color(0xFF141B22))),
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color(0xFF2F3A46),
+                        Color(0xFF141B22)
+                    )
+                ),
                 shape = RoundedCornerShape(26.dp),
             )
             .padding(horizontal = 20.dp, vertical = 20.dp),
@@ -207,7 +532,9 @@ private fun ReinvestmentCard(total: Double) {
                 style = MaterialTheme.typography.labelMedium,
                 letterSpacing = 1.sp,
             )
+
             Spacer(Modifier.weight(1f))
+
             Surface(
                 color = Color.White.copy(alpha = 0.12f),
                 contentColor = Color.White,
@@ -216,11 +543,16 @@ private fun ReinvestmentCard(total: Double) {
                 Text(
                     text = "自动同步",
                     style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(
+                        horizontal = 9.dp,
+                        vertical = 4.dp
+                    ),
                 )
             }
         }
+
         Spacer(Modifier.height(8.dp))
+
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = "¥",
@@ -229,7 +561,9 @@ private fun ReinvestmentCard(total: Double) {
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = 6.dp),
             )
+
             Spacer(Modifier.width(3.dp))
+
             Text(
                 text = DateUtils.money(total),
                 color = Color.White,
@@ -238,7 +572,9 @@ private fun ReinvestmentCard(total: Double) {
                 maxLines = 1,
             )
         }
+
         Spacer(Modifier.height(10.dp))
+
         Text(
             text = if (total == 0.0) {
                 "目前还没有新增的累计已省，两只基金均为 0；以后新增会自动同步"
@@ -265,9 +601,17 @@ private fun FundCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+        ),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = 16.dp,
+                vertical = 14.dp
+            )
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -282,7 +626,9 @@ private fun FundCard(
                             .size(20.dp),
                     )
                 }
+
                 Spacer(Modifier.width(12.dp))
+
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -290,7 +636,9 @@ private fun FundCard(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                         )
+
                         Spacer(Modifier.width(8.dp))
+
                         Surface(
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -299,92 +647,137 @@ private fun FundCard(
                             Text(
                                 text = fund.tag,
                                 style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(
+                                    horizontal = 6.dp,
+                                    vertical = 2.dp
+                                ),
                             )
                         }
                     }
+
                     Spacer(Modifier.height(4.dp))
+
                     Text(
                         text = fund.name,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+
                 Spacer(Modifier.width(4.dp))
+
                 Icon(
                     Icons.Rounded.ChevronRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+
             Spacer(Modifier.height(12.dp))
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "应投",
+                        "应投",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+
                     Spacer(Modifier.height(2.dp))
+
                     Text(
-                        text = "¥${DateUtils.money(expectedAmount)}",
+                        "¥${DateUtils.money(expectedAmount)}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (expectedAmount > 0) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (expectedAmount > 0) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                 }
+
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "实投",
+                        "实投",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+
                     Spacer(Modifier.height(2.dp))
+
                     Text(
-                        text = "¥${DateUtils.money(actualAmount)}",
+                        "¥${DateUtils.money(actualAmount)}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (actualAmount > 0) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (actualAmount > 0) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                 }
+
                 Button(
                     onClick = onInvest,
                     enabled = expectedAmount - actualAmount > 0.000001,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(
+                        horizontal = 14.dp,
+                        vertical = 8.dp
+                    ),
                 ) {
                     Text("投资")
                 }
             }
-            val remaining = roundCents((expectedAmount - actualAmount).coerceAtLeast(0.0))
-            val progress = if (expectedAmount <= 0.0) 0f
-            else (actualAmount / expectedAmount).toFloat().coerceIn(0f, 1f)
+
+            val remaining = roundCents(
+                (expectedAmount - actualAmount).coerceAtLeast(0.0)
+            )
+
+            val progress = if (expectedAmount <= 0.0) {
+                0f
+            } else {
+                (actualAmount / expectedAmount)
+                    .toFloat()
+                    .coerceIn(0f, 1f)
+            }
+
             Spacer(Modifier.height(12.dp))
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "差额",
+                    "差额",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+
                 Spacer(Modifier.weight(1f))
+
                 Text(
-                    text = "¥${DateUtils.money(remaining)}",
+                    "¥${DateUtils.money(remaining)}",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (remaining > 0) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (remaining > 0) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
+
             Spacer(Modifier.height(4.dp))
+
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(8.dp),
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                color = if (remaining > 0) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.tertiary,
+                color = if (remaining > 0) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.tertiary
+                },
             )
         }
     }
@@ -408,22 +801,37 @@ private fun FundInvestmentDialog(
                 onClick = {
                     val value = input.trim().toDoubleOrNull()
                     val rounded = value?.let { roundCents(it) }
+
                     when {
-                        value == null || value <= 0 -> error = "请输入大于 0 的金额"
-                        value > 100_000_000.0 -> error = "单笔金额不能超过 1 亿"
-                        rounded == null || rounded <= 0.0 -> error = "金额至少为 ¥0.01"
-                        remaining <= 0.0 -> error = "已达到应投资金额，不能超投"
-                        rounded > remaining + 0.000001 -> error = "不能超投，最多可投 ¥${DateUtils.money(remaining)}"
+                        value == null || value <= 0 ->
+                            error = "请输入大于 0 的金额"
+
+                        value > 100_000_000.0 ->
+                            error = "单笔金额不能超过 1 亿"
+
+                        rounded == null || rounded <= 0.0 ->
+                            error = "金额至少为 ¥0.01"
+
+                        remaining <= 0.0 ->
+                            error = "已达到应投资金额，不能超投"
+
+                        rounded > remaining + 0.000001 ->
+                            error = "不能超投，最多可投 ¥${DateUtils.money(remaining)}"
+
                         else -> {
                             onConfirm(rounded)
                             onDismiss()
                         }
                     }
                 },
-            ) { Text("确认投资") }
+            ) {
+                Text("确认投资")
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) {
+                Text("取消")
+            }
         },
         text = {
             Column {
@@ -432,14 +840,21 @@ private fun FundInvestmentDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+
                 Spacer(Modifier.height(8.dp))
+
                 Text(
-                    text = if (remaining <= 0.0) "当前没有可投额度"
-                    else "本次最多可投 ¥${DateUtils.money(remaining)}，不能超投。",
+                    text = if (remaining <= 0.0) {
+                        "当前没有可投额度"
+                    } else {
+                        "本次最多可投 ¥${DateUtils.money(remaining)}，不能超投。"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
+
                 Spacer(Modifier.height(12.dp))
+
                 OutlinedTextField(
                     value = input,
                     onValueChange = {
@@ -452,8 +867,11 @@ private fun FundInvestmentDialog(
                     placeholder = { Text("0.00") },
                     singleLine = true,
                     isError = error != null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal
+                    ),
                 )
+
                 error?.let {
                     Spacer(Modifier.height(8.dp))
                     Text(
