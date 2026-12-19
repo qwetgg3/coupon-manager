@@ -210,8 +210,9 @@ private fun SavingRow(item: ManualSaving, onDelete: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = Color.White.copy(alpha = 0.62f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
+        color = Color.White.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.96f)),
+        shadowElevation = 8.dp,
     ) {
         Row(
             modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
@@ -262,8 +263,9 @@ private fun GlassInfoCard(text: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = Color.White.copy(alpha = 0.56f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.9f)),
+        color = Color.White.copy(alpha = 0.68f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.96f)),
+        shadowElevation = 8.dp,
     ) {
         Text(text, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -274,8 +276,9 @@ private fun CouponSavingRow(title: String, platform: String, amount: Double, tim
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = Color.White.copy(alpha = 0.62f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
+        color = Color.White.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.96f)),
+        shadowElevation = 8.dp,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
