@@ -49,7 +49,7 @@ private val LightColors = lightColorScheme(
     surface = Color(0xFFFCFDFF),
     onSurface = Color(0xFF17233B),
     surfaceVariant = Color(0xFFE7ECF8),
-    onSurfaceVariant = Color(0xFF3D506B),
+    onSurfaceVariant = Color(0xFF344A64),
     outline = Color(0xFFB9C6E0),
     outlineVariant = Color(0xFFC8D4E8),
     error = Color(0xFFCF365A),
@@ -87,7 +87,7 @@ private val AppTypography = Typography(
     bodySmall = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
     labelLarge = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold),
     labelMedium = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold),
-    labelSmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+    labelSmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
 )
 
 private val AppShapes = Shapes(
