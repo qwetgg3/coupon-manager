@@ -2,6 +2,7 @@ package com.discount.coupon.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
@@ -134,10 +136,10 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .liquidGlassBackdrop()
+                .savingsGlassBackdrop()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 110.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 116.dp),
+            verticalArrangement = Arrangement.spacedBy(15.dp),
         ) {
             item {
                 SavingsHeader(manualTotal = manualTotal, usedTotal = usedTotal, couponTotal = couponTotal)
@@ -210,12 +212,19 @@ private fun SavingsHeader(manualTotal: Double, usedTotal: Double, couponTotal: D
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                brush = Brush.linearGradient(listOf(Color(0xDFFFFFFF), Color(0xBFE3F3FF), Color(0xCFEDE7FF))),
-                shape = RoundedCornerShape(26.dp),
+            .shadow(
+                elevation = 22.dp,
+                shape = RoundedCornerShape(28.dp),
+                ambientColor = Color(0xFF688FE0).copy(alpha = 0.22f),
+                spotColor = Color(0xFF8D6DE0).copy(alpha = 0.24f),
             )
+            .background(
+                brush = Brush.linearGradient(listOf(Color(0xEFFFFFFF), Color(0xCFE3F3FF), Color(0xD7E9DFFF), Color(0xD9EEE8FF))),
+                shape = RoundedCornerShape(28.dp),
+            )
+            .border(1.dp, Brush.linearGradient(listOf(Color.White, Color(0xFF9BCBFF).copy(alpha = 0.70f), Color.White)), RoundedCornerShape(28.dp))
             .then(rememberGlassLight(Color(0xFF7655C9)))
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .padding(horizontal = 21.dp, vertical = 21.dp),
     ) {
         GradientText(
             text = "累计已省",
@@ -237,7 +246,7 @@ private fun SavingsHeader(manualTotal: Double, usedTotal: Double, couponTotal: D
         Spacer(Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            horizontalArrangement = Arrangement.spacedBy(11.dp),
         ) {
             SavingsMiniStat(
                 modifier = Modifier.weight(1f),
@@ -264,12 +273,12 @@ private fun SavingsMiniStat(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(15.dp),
-        color = Color.White.copy(alpha = 0.52f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.82f)),
+        shape = RoundedCornerShape(17.dp),
+        color = Color.White.copy(alpha = 0.64f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.96f)),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF526982))
@@ -288,15 +297,15 @@ private fun SavingsMiniStat(
 private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit, onDelete: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        color = Color.White.copy(alpha = 0.70f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.94f)),
-        shadowElevation = 10.dp,
+        shape = RoundedCornerShape(22.dp),
+        color = Color.White.copy(alpha = 0.78f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.98f)),
+        shadowElevation = 14.dp,
     ) {
         Row(
             modifier = Modifier
                 .then(rememberGlassLight(if (entry.isCoupon) Color(0xFF3985C8) else Color(0xFF34A985)))
-                .padding(start = 15.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+                .padding(start = 16.dp, end = 7.dp, top = 14.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
