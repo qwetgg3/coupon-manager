@@ -24,7 +24,7 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
         initialValue = -0.25f,
         targetValue = 1.25f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 12000, easing = LinearEasing),
+            animation = tween(durationMillis = 15000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "ambient-light-position",
@@ -40,7 +40,7 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
         val x = size.width * progress.value
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color.White.copy(alpha = 0.72f), Color(0xFFB9DFFF).copy(alpha = 0.20f), Color.Transparent),
+                listOf(Color.White.copy(alpha = 0.82f), Color(0xFF8FCFFF).copy(alpha = 0.28f), Color.Transparent),
                 center = Offset(x, size.height * 0.18f),
                 radius = size.width * 0.72f,
             ),
@@ -49,7 +49,7 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
         )
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color(0xFFCFC4FF).copy(alpha = 0.20f), Color.Transparent),
+                listOf(Color(0xFFB7A8FF).copy(alpha = 0.26f), Color.Transparent),
                 center = Offset(size.width * (1.15f - progress.value * 0.35f), size.height * 0.82f),
                 radius = size.width * 0.58f,
             ),
@@ -58,10 +58,16 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
         )
         drawRect(
             Brush.linearGradient(
-                listOf(Color.Transparent, Color.White.copy(alpha = 0.12f), Color.Transparent),
-                start = Offset(x - size.width * 0.35f, 0f),
-                end = Offset(x + size.width * 0.35f, size.height),
+                listOf(Color.Transparent, Color.White.copy(alpha = 0.18f), Color.Transparent),
+                start = Offset(x - size.width * 0.32f, 0f),
+                end = Offset(x + size.width * 0.32f, size.height),
             ),
+        )
+        drawLine(
+            color = Color.White.copy(alpha = 0.20f),
+            start = Offset(x - size.width * 0.22f, 0f),
+            end = Offset(x + size.width * 0.12f, size.height),
+            strokeWidth = 1.2f,
         )
     }
 }
