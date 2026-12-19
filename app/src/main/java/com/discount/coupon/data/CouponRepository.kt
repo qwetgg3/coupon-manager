@@ -319,6 +319,13 @@ class CouponRepository(
         refreshFundActual(code, now)
     }
 
+    /**
+     * 修改基金投资金额。
+     *
+     * 如果原记录有有效单位净值，则按新金额重新估算份额。
+     * 如果旧记录没有有效单位净值，则保留原有份额数据，
+     * 不凭空生成份额。
+     */
     suspend fun updateFundInvestment(
         item: FundInvestment,
         amount: Double
@@ -341,8 +348,25 @@ class CouponRepository(
 
         val now = System.currentTimeMillis()
 
+        val validNav = item.unitNav?.takeIf {
+            it > 0.0 && it.isFinite()
+        }
+
+        val updatedShares = validNav?.let {
+            (rounded - item.fee.coerceAtLeast(0.0)) / it
+        }?.takeIf {
+            it > 0.0 && it.isFinite()
+        }
+
         investmentDao.update(
-            item.copy(amount = rounded)
+            item.copy(
+                amount = rounded,
+                shares = if (validNav != null) {
+                    updatedShares
+                } else {
+                    item.shares
+                }
+            )
         )
 
         refreshFundActual(item.code, now)
