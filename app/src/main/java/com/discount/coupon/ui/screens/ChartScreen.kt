@@ -357,8 +357,9 @@ private fun PageControls(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        color = Color.White.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.94f)),
+        shadowElevation = 8.dp,
     ) {
         Column(
             modifier = Modifier
@@ -449,8 +450,9 @@ private fun ChartCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        color = Color.White.copy(alpha = 0.76f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.96f)),
+        shadowElevation = 10.dp,
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
