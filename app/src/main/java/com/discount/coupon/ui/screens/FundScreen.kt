@@ -839,7 +839,7 @@ private fun FundCard(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(22.dp),
-        color = Color.White.copy(alpha = 0.82f),
+        color = Color.White.copy(alpha = 0.70f),
         border = BorderStroke(
             1.dp,
             Color.White.copy(alpha = 0.96f)
@@ -850,7 +850,7 @@ private fun FundCard(
             modifier = Modifier
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFFDCEFFF), Color(0xFFE8E5FF), Color(0xFFE9F8F2))
+                        listOf(Color(0xFFDCEFFF).copy(alpha = 0.82f), Color(0xFFE8E5FF).copy(alpha = 0.82f), Color(0xFFE9F8F2).copy(alpha = 0.82f))
                     ),
                     RoundedCornerShape(22.dp)
                 )
