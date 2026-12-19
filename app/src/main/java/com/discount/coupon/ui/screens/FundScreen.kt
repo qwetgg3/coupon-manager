@@ -1,6 +1,14 @@
 
 package com.discount.coupon.ui.screens
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -280,6 +288,44 @@ fun FundScreen(
     }
 }
 
+
+@Composable
+private fun rememberGlassLight(accent: Color): Modifier {
+    val transition = rememberInfiniteTransition(label = "glass-light")
+    val phase by transition.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "glass-light-phase",
+    )
+    return Modifier.drawBehind {
+        val glowCenter = Offset(size.width * (0.18f + phase * 0.64f), size.height * 0.12f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(accent.copy(alpha = 0.18f), accent.copy(alpha = 0.045f), Color.Transparent),
+                center = glowCenter,
+                radius = size.maxDimension * 0.78f,
+            ),
+            radius = size.maxDimension * 0.78f,
+            center = glowCenter,
+        )
+        val x = size.width * phase
+        drawLine(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.075f), accent.copy(alpha = 0.12f), Color.Transparent),
+                start = Offset(x - size.width * 0.22f, 0f),
+                end = Offset(x + size.width * 0.22f, size.height),
+            ),
+            start = Offset(x - size.width * 0.18f, 0f),
+            end = Offset(x + size.width * 0.18f, size.height),
+            strokeWidth = size.width * 0.22f,
+        )
+    }
+}
+
 @Composable
 private fun FundOverviewHero(
     savedAmount: Double,
@@ -305,6 +351,7 @@ private fun FundOverviewHero(
                         )
                     )
                 )
+                .then(rememberGlassLight(Color(0xFF68DFFF)))
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
