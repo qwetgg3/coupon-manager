@@ -150,16 +150,7 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFFE7F5FF),
-                            Color(0xFFF4F0FF),
-                            Color(0xFFE8FAF5),
-                            Color(0xFFF8FBFF),
-                        ),
-                    ),
-                )
+                .liquidGlassBackdrop()
                 .padding(innerPadding),
         ) {
             HomeHeader(total = coupons.size, onSettings = onSettings)
