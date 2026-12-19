@@ -696,7 +696,7 @@ private fun FundNavCard(
             Modifier
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFFDDF0FF), Color(0xFF111F38), Color(0xFFE9E8FF))
+                        listOf(Color(0xFFDDF0FF), Color(0xFFEAF4FF), Color(0xFFE9E8FF))
                     ),
                     RoundedCornerShape(22.dp)
                 )
