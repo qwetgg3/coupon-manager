@@ -1,3 +1,4 @@
+
 package com.discount.coupon.data
 
 import androidx.room.Dao
@@ -8,8 +9,6 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface FundNavDao {
-    @Query("SELECT * FROM fund_nav_history ORDER BY navDate DESC")
-    fun observeAll(): Flow<List<FundNav>>
 
     @Query("SELECT * FROM fund_nav_history ORDER BY navDate DESC")
     fun observeAll(): Flow<List<FundNav>>
