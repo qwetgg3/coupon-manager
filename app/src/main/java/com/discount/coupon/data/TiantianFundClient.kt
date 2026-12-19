@@ -3,14 +3,15 @@ package com.discount.coupon.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 /**
- * 天天基金移动端历史净值接口。
- * 使用 POST 请求获取历史净值。
+ * 使用东方财富 pingzhongdata JS 数据获取基金历史净值。
  */
 class TiantianFundClient {
 
@@ -23,31 +24,14 @@ class TiantianFundClient {
             "基金代码必须为 6 位数字"
         }
 
-        val size = pageSize.coerceIn(1, 200)
-
         val url = URL(
-            "https://fundmobapi.eastmoney.com/FundMNewApi/FundMNHisNetList"
+            "https://fund.eastmoney.com/pingzhongdata/$code.js"
         )
-
-        val params = listOf(
-            "FCODE" to code,
-            "pageIndex" to "1",
-            "pageSize" to size.toString(),
-            "deviceid" to "coupon-manager-android",
-            "version" to "6.2.4",
-            "plat" to "Android"
-        )
-
-        val requestBody = params.joinToString("&") { (key, value) ->
-            "${URLEncoder.encode(key, "UTF-8")}=" +
-                URLEncoder.encode(value, "UTF-8")
-        }
 
         val connection = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
+            requestMethod = "GET"
             connectTimeout = 15000
             readTimeout = 20000
-            doOutput = true
 
             setRequestProperty(
                 "User-Agent",
@@ -59,80 +43,96 @@ class TiantianFundClient {
             )
             setRequestProperty(
                 "Accept",
-                "application/json, text/plain, */*"
-            )
-            setRequestProperty(
-                "Content-Type",
-                "application/x-www-form-urlencoded; charset=UTF-8"
+                "*/*"
             )
         }
 
         try {
-            connection.outputStream.use { output ->
-                output.write(requestBody.toByteArray(Charsets.UTF_8))
-            }
-
             val status = connection.responseCode
 
-            val responseStream = if (status in 200..299) {
-                connection.inputStream
-            } else {
-                connection.errorStream
-            }
-
-            val body = responseStream?.bufferedReader(Charsets.UTF_8)
-                ?.use { it.readText() }
-                ?: ""
-
             if (status !in 200..299) {
-                error("基金净值请求失败：HTTP $status，$body")
+                error("基金数据请求失败：HTTP $status")
             }
 
-            val root = JSONObject(body)
+            val body = connection.inputStream
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
 
-            val errorCode = root.optInt("ErrCode", 0)
-            if (errorCode != 0) {
-                error(
-                    "基金数据接口返回错误：ErrCode=$errorCode，" +
-                        root.optString("ErrMsg")
-                )
+            val marker = "Data_netWorthTrend"
+            val markerIndex = body.indexOf(marker)
+
+            if (markerIndex < 0) {
+                error("接口数据格式变化：找不到 Data_netWorthTrend")
             }
 
-            val rows = root.optJSONArray("Datas")
-                ?: error("基金数据格式异常：缺少 Datas，返回内容：$body")
+            val arrayStart = body.indexOf('[', markerIndex)
 
-            val result = buildList {
+            if (arrayStart < 0) {
+                error("接口数据格式错误：找不到净值数组")
+            }
+
+            val arrayEnd = body.indexOf("];", arrayStart)
+
+            if (arrayEnd < 0) {
+                error("接口数据格式错误：净值数组没有结束")
+            }
+
+            val jsonText = body.substring(
+                arrayStart,
+                arrayEnd + 1
+            )
+
+            val rows = JSONArray(jsonText)
+
+            if (rows.length() == 0) {
+                error("基金 $code 暂无历史净值数据")
+            }
+
+            val dateFormat = SimpleDateFormat(
+                "yyyy-MM-dd",
+                Locale.US
+            ).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+
+            buildList {
                 for (i in 0 until rows.length()) {
-                    val row = rows.optJSONObject(i) ?: continue
+                    val row = rows.getJSONObject(i)
 
-                    val date = row.optString("FSRQ")
-                    val unit = row.optString("DWJZ")
-                        .toDoubleOrNull()
+                    val timestamp = row.optLong("x", 0L)
+                    val unitNav = row.optDouble("y", Double.NaN)
 
-                    if (date.isBlank() || unit == null || unit <= 0.0) {
+                    if (
+                        timestamp <= 0L ||
+                        unitNav.isNaN() ||
+                        unitNav <= 0.0
+                    ) {
                         continue
+                    }
+
+                    val date = dateFormat.format(timestamp)
+
+                    val growth = if (row.has("equityReturn")) {
+                        row.optDouble("equityReturn", Double.NaN)
+                            .takeIf { !it.isNaN() }
+                    } else {
+                        null
                     }
 
                     add(
                         FundNav(
                             code = code,
                             navDate = date,
-                            unitNav = unit,
-                            accumulatedNav = row.optString("LJJZ")
-                                .toDoubleOrNull(),
-                            dailyGrowthRate = row.optString("JZZZL")
-                                .replace("%", "")
-                                .toDoubleOrNull()
+                            unitNav = unitNav,
+                            accumulatedNav = null,
+                            dailyGrowthRate = growth,
+                            source = "Eastmoney/pingzhongdata"
                         )
                     )
                 }
             }
-
-            if (result.isEmpty()) {
-                error("基金 $code 没有取得有效历史净值数据")
-            }
-
-            result
+                .sortedBy { it.navDate }
+                .takeLast(pageSize)
 
         } finally {
             connection.disconnect()
