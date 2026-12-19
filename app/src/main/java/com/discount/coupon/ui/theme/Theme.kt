@@ -15,19 +15,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.discount.coupon.data.CouponStatus
 
-// The launcher icon remains unchanged; the in-app UI uses a calmer teal palette.
-val CouponRed = Color(0xFFE8402A)
-val CouponRedDark = Color(0xFFB72F1D)
-val CouponOrange = Color(0xFFFF8A3D)
-val Amber = Color(0xFFFFB454)
-val Cream = Color(0xFFF4F8F7)
-private val Teal = Color(0xFF07977E)
-private val TealDark = Color(0xFF075F52)
+val CouponRed = Color(0xFFFF6685)
+val CouponRedDark = Color(0xFFD94367)
+val CouponOrange = Color(0xFFFFA66B)
+val Amber = Color(0xFFFFD080)
+val Cream = Color(0xFFF3F6FF)
 
 object StatusPalette {
-    val unused = Color(0xFF138F5B)
-    val used = Color(0xFF6E6A66)
-    val expired = Color(0xFFC2410C)
+    val unused = Color(0xFF62E6B5)
+    val used = Color(0xFF9AA9C5)
+    val expired = Color(0xFFFF9B78)
 
     fun of(status: CouponStatus): Color = when (status) {
         CouponStatus.UNUSED -> unused
@@ -37,52 +34,52 @@ object StatusPalette {
 }
 
 private val LightColors = lightColorScheme(
-    primary = Teal,
+    primary = Color(0xFF2867D8),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD8F2EC),
-    onPrimaryContainer = Color(0xFF064B40),
-    secondary = Color(0xFF477CBA),
+    primaryContainer = Color(0xFFDCE8FF),
+    onPrimaryContainer = Color(0xFF102E68),
+    secondary = Color(0xFF7655C9),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE1EDFA),
-    onSecondaryContainer = Color(0xFF173B62),
+    secondaryContainer = Color(0xFFECE4FF),
+    onSecondaryContainer = Color(0xFF38216D),
     tertiary = StatusPalette.unused,
-    onTertiary = Color.White,
-    background = Color(0xFFF4F8F6),
-    onBackground = Color(0xFF182A2A),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF182A2A),
-    surfaceVariant = Color(0xFFEAF0EF),
-    onSurfaceVariant = Color(0xFF687977),
-    outline = Color(0xFFD9E7E2),
-    outlineVariant = Color(0xFFE7EFEC),
-    error = Color(0xFFBA1A1A),
+    onTertiary = Color(0xFF062E22),
+    background = Color(0xFFF1F4FC),
+    onBackground = Color(0xFF17233B),
+    surface = Color(0xFFF9FAFF),
+    onSurface = Color(0xFF17233B),
+    surfaceVariant = Color(0xFFE7ECF8),
+    onSurfaceVariant = Color(0xFF66738F),
+    outline = Color(0xFFB9C6E0),
+    outlineVariant = Color(0xFFD7DFF0),
+    error = Color(0xFFCF365A),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF55D6B5),
-    onPrimary = Color(0xFF00382E),
-    primaryContainer = Color(0xFF075B4D),
-    onPrimaryContainer = Color(0xFFB5F2E1),
-    secondary = Color(0xFF8BCFC0),
-    onSecondary = Color(0xFF123B34),
-    secondaryContainer = Color(0xFF254E45),
-    onSecondaryContainer = Color(0xFFC7F1E7),
-    tertiary = Color(0xFF8BD8A9),
-    onTertiary = Color(0xFF063A22),
-    background = Color(0xFF0C1714),
-    onBackground = Color(0xFFE8F3F0),
-    surface = Color(0xFF14221E),
-    onSurface = Color(0xFFE8F3F0),
-    surfaceVariant = Color(0xFF20312D),
-    onSurfaceVariant = Color(0xFFA7BCB6),
-    outline = Color(0xFF526A63),
-    outlineVariant = Color(0xFF2B403A),
-    error = Color(0xFFFFB4AB),
+    primary = Color(0xFF78D8FF),
+    onPrimary = Color(0xFF06283D),
+    primaryContainer = Color(0xFF174B70),
+    onPrimaryContainer = Color(0xFFD0F2FF),
+    secondary = Color(0xFFB9A2FF),
+    onSecondary = Color(0xFF28145C),
+    secondaryContainer = Color(0xFF453477),
+    onSecondaryContainer = Color(0xFFE9DEFF),
+    tertiary = StatusPalette.unused,
+    onTertiary = Color(0xFF062E22),
+    background = Color(0xFF080E1D),
+    onBackground = Color(0xFFEAF0FF),
+    surface = Color(0xFF121D33),
+    onSurface = Color(0xFFEAF0FF),
+    surfaceVariant = Color(0xFF1B2944),
+    onSurfaceVariant = Color(0xFFA4B2D0),
+    outline = Color(0xFF405477),
+    outlineVariant = Color(0xFF2B3C5C),
+    error = Color(0xFFFF8299),
 )
 
 private val AppTypography = Typography(
-    headlineLarge = TextStyle(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold),
-    headlineMedium = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold),
+    headlineLarge = TextStyle(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp),
+    headlineMedium = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
     titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold),
     titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
     bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
@@ -95,9 +92,9 @@ private val AppTypography = Typography(
 
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(26.dp),
+    small = RoundedCornerShape(15.dp),
+    medium = RoundedCornerShape(21.dp),
+    large = RoundedCornerShape(27.dp),
     extraLarge = RoundedCornerShape(32.dp),
 )
 
