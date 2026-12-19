@@ -1,3 +1,4 @@
+
 package com.discount.coupon.ui
 
 import android.app.Application
@@ -32,10 +33,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = appContainer.repository
 
     val fundNavRows = appContainer.database.fundNavDao().observeAll().stateIn(
-        scope = viewModelScope, started = SharingStarted.WhileSubscribed(5_000), initialValue = emptyList()
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
     )
 
-    fun refreshFundNav() { com.discount.coupon.data.FundNavSyncWorker.refreshNow(getApplication()) }
+    fun refreshFundNav() {
+        com.discount.coupon.data.FundNavSyncWorker.refreshNow(getApplication())
+    }
 
     val coupons: StateFlow<List<Coupon>> = repository.coupons.stateIn(
         scope = viewModelScope,
@@ -98,7 +103,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     init {
-        viewModelScope.launch { repository.sweepExpired() }
+        viewModelScope.launch {
+            repository.sweepExpired()
+        }
     }
 
     fun selectTab(tab: CouponStatus) {
@@ -118,7 +125,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshExpiry() {
-        viewModelScope.launch { repository.sweepExpired() }
+        viewModelScope.launch {
+            repository.sweepExpired()
+        }
     }
 
     fun markUsed(coupon: Coupon) {
@@ -151,6 +160,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun addManualSaving(amount: Double, note: String) {
         if (amount <= 0 || amount.isNaN() || amount.isInfinite()) return
+
         viewModelScope.launch {
             repository.addManualSaving(amount, note)
             message = "已补录 ¥${DateUtils.money(amount)}，累计已省已更新"
@@ -166,40 +176,94 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setFundActual(code: String, amount: Double) {
         if (amount < 0 || amount.isNaN() || amount.isInfinite()) return
+
         viewModelScope.launch {
-            runCatching { repository.setFundActual(code, amount) }
-                .onSuccess { message = "已更新 $code 实际投资 ¥${DateUtils.money(amount)}" }
-                .onFailure { message = it.message ?: "无法更新实际投资" }
+            runCatching {
+                repository.setFundActual(code, amount)
+            }.onSuccess {
+                message = "已更新 $code 实际投资 ¥${DateUtils.money(amount)}"
+            }.onFailure {
+                message = it.message ?: "无法更新实际投资"
+            }
         }
     }
 
+    /**
+     * 正常新增基金投资。
+     */
     fun addFundInvestment(code: String, amount: Double) {
         if (amount <= 0 || amount.isNaN() || amount.isInfinite()) return
+
         viewModelScope.launch {
-            runCatching { repository.addFundInvestment(code, amount) }
-                .onSuccess { message = "已为 $code 投入 ¥${DateUtils.money(amount)}，实际投资额已累加" }
-                .onFailure { message = it.message ?: "无法投资" }
+            runCatching {
+                repository.addFundInvestment(code, amount)
+            }.onSuccess {
+                message = "已为 $code 投入 ¥${DateUtils.money(amount)}，实际投资额已累加"
+            }.onFailure {
+                message = it.message ?: "无法投资"
+            }
+        }
+    }
+
+    /**
+     * 补录历史基金投入。
+     *
+     * 时间格式：yyyy-MM-dd HH:mm
+     * 净值和份额由 Repository 自动查询和估算。
+     */
+    fun addHistoricalFundInvestment(
+        code: String,
+        amount: Double,
+        tradeDateTime: String
+    ) {
+        if (amount <= 0 || amount.isNaN() || amount.isInfinite()) {
+            message = "请输入有效的投资金额"
+            return
+        }
+
+        viewModelScope.launch {
+            runCatching {
+                repository.addHistoricalFundInvestment(
+                    code = code,
+                    amount = amount,
+                    tradeDateTime = tradeDateTime
+                )
+            }.onSuccess {
+                message = "已补录 $code 历史投入 ¥${DateUtils.money(amount)}，份额已自动估算"
+            }.onFailure {
+                message = it.message ?: "历史投入补录失败"
+            }
         }
     }
 
     fun updateFundInvestment(item: FundInvestment, amount: Double) {
         if (amount <= 0 || amount.isNaN() || amount.isInfinite()) return
+
         viewModelScope.launch {
-            runCatching { repository.updateFundInvestment(item, amount) }
-                .onSuccess { message = "已修改这笔投资，实际投资额已重算" }
-                .onFailure { message = it.message ?: "修改失败" }
+            runCatching {
+                repository.updateFundInvestment(item, amount)
+            }.onSuccess {
+                message = "已修改这笔投资，实际投资额已重算"
+            }.onFailure {
+                message = it.message ?: "修改失败"
+            }
         }
     }
 
     fun deleteFundInvestment(item: FundInvestment) {
         viewModelScope.launch {
-            runCatching { repository.deleteFundInvestment(item) }
-                .onSuccess { message = "已删除这笔投资，实际投资额已重算" }
-                .onFailure { message = it.message ?: "删除失败" }
+            runCatching {
+                repository.deleteFundInvestment(item)
+            }.onSuccess {
+                message = "已删除这笔投资，实际投资额已重算"
+            }.onFailure {
+                message = it.message ?: "删除失败"
+            }
         }
     }
 
-    fun count(all: List<Coupon>, status: CouponStatus): Int = all.count { it.statusEnum == status }
+    fun count(all: List<Coupon>, status: CouponStatus): Int =
+        all.count { it.statusEnum == status }
 
     fun platforms(all: List<Coupon>): List<String> =
         all.map { it.platform.trim() }
@@ -209,19 +273,33 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun filter(all: List<Coupon>): List<Coupon> {
         val platform = platformFilter
+
         val comparator: Comparator<Coupon> = when (sort) {
-            CouponSort.NEWEST -> compareByDescending { it.createdAt }
-            CouponSort.OLDEST -> compareBy { it.createdAt }
-            CouponSort.AMOUNT_DESC -> compareByDescending<Coupon> { it.amount }.thenByDescending { it.createdAt }
-            CouponSort.AMOUNT_ASC -> compareBy<Coupon> { it.amount }.thenByDescending { it.createdAt }
-            CouponSort.EXPIRY -> compareBy<Coupon> { it.expireAt == null }
-                .thenBy { it.expireAt ?: Long.MAX_VALUE }
-                .thenByDescending { it.createdAt }
+            CouponSort.NEWEST ->
+                compareByDescending { it.createdAt }
+
+            CouponSort.OLDEST ->
+                compareBy { it.createdAt }
+
+            CouponSort.AMOUNT_DESC ->
+                compareByDescending<Coupon> { it.amount }
+                    .thenByDescending { it.createdAt }
+
+            CouponSort.AMOUNT_ASC ->
+                compareBy<Coupon> { it.amount }
+                    .thenByDescending { it.createdAt }
+
+            CouponSort.EXPIRY ->
+                compareBy<Coupon> { it.expireAt == null }
+                    .thenBy { it.expireAt ?: Long.MAX_VALUE }
+                    .thenByDescending { it.createdAt }
         }
+
         return all.asSequence()
             .filter { coupon ->
                 if (selectedTab == CouponStatus.USED) {
-                    coupon.statusEnum == CouponStatus.USED || coupon.statusEnum == CouponStatus.EXPIRED
+                    coupon.statusEnum == CouponStatus.USED ||
+                        coupon.statusEnum == CouponStatus.EXPIRED
                 } else {
                     coupon.statusEnum == CouponStatus.UNUSED
                 }
