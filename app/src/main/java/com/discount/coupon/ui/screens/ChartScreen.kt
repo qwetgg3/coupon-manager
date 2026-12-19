@@ -170,6 +170,7 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .liquidGlassBackdrop()
                 .padding(innerPadding),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -393,21 +394,21 @@ private fun ChartSummaryCard(title: String, total: Double, subtitle: String) {
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                brush = Brush.linearGradient(listOf(Color(0xFF2F3A46), Color(0xFF141B22))),
+                brush = Brush.linearGradient(listOf(Color(0xDFFFFFFF), Color(0xCFE5F2FF), Color(0xDCECE7FF))),
                 shape = RoundedCornerShape(24.dp),
             )
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
         Text(
             text = title,
-            color = Color.White.copy(alpha = 0.85f),
+            color = Color(0xFF24415F),
             style = MaterialTheme.typography.labelMedium,
         )
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = "¥",
-                color = Color.White.copy(alpha = 0.9f),
+                color = Color(0xFF24415F),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = 5.dp),
@@ -415,7 +416,7 @@ private fun ChartSummaryCard(title: String, total: Double, subtitle: String) {
             Spacer(Modifier.width(3.dp))
             Text(
                 text = DateUtils.money(total),
-                color = Color.White,
+                color = Color(0xFF183653),
                 fontSize = 34.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
@@ -424,7 +425,7 @@ private fun ChartSummaryCard(title: String, total: Double, subtitle: String) {
         Spacer(Modifier.height(6.dp))
         Text(
             text = subtitle,
-            color = Color.White.copy(alpha = 0.7f),
+            color = Color(0xFF526A86),
             style = MaterialTheme.typography.labelSmall,
         )
     }
@@ -442,7 +443,7 @@ private fun ChartCard(
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val textMeasurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(color = labelColor, fontSize = 10.sp)
+    val labelStyle = TextStyle(color = labelColor, fontSize = 12.sp)
     val maxValue = remember(series) { max(series.maxOfOrNull { it.amount } ?: 0.0, 1.0) }
 
     Surface(
