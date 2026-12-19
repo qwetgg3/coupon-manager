@@ -135,7 +135,7 @@ fun HomeScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -150,6 +150,16 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFFE7F5FF),
+                            Color(0xFFF4F0FF),
+                            Color(0xFFE8FAF5),
+                            Color(0xFFF8FBFF),
+                        ),
+                    ),
+                )
                 .padding(innerPadding),
         ) {
             HomeHeader(total = coupons.size, onSettings = onSettings)
@@ -309,9 +319,10 @@ private fun SummaryCard(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                brush = Brush.linearGradient(listOf(Color(0xFF0BA889), Color(0xFF087765))),
+                brush = Brush.linearGradient(listOf(Color(0xDFFFFFFF), Color(0xA6DDF2FF), Color(0xBFECE5FF))),
                 shape = RoundedCornerShape(28.dp),
-            ),
+            )
+            .then(Modifier),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             drawCircle(
@@ -330,14 +341,14 @@ private fun SummaryCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "累计已省",
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = Color(0xFF24415F).copy(alpha = 0.88f),
                     style = MaterialTheme.typography.labelMedium,
                     letterSpacing = 1.sp,
                 )
                 Spacer(Modifier.weight(1f))
                 Surface(
-                    color = Color.White.copy(alpha = 0.18f),
-                    contentColor = Color.White,
+                    color = Color(0xFF7CB8E8).copy(alpha = 0.20f),
+                    contentColor = Color(0xFF24415F),
                     shape = RoundedCornerShape(50),
                     modifier = Modifier.clickable(onClick = onAddSaving),
                 ) {
@@ -359,7 +370,7 @@ private fun SummaryCard(
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = "¥",
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = Color(0xFF24415F).copy(alpha = 0.92f),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(bottom = 5.dp),
@@ -367,7 +378,7 @@ private fun SummaryCard(
                 Spacer(Modifier.width(3.dp))
                 Text(
                     text = DateUtils.money(totalSaved),
-                    color = Color.White,
+                    color = Color(0xFF183653),
                     fontSize = 38.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
@@ -389,7 +400,7 @@ private fun SummaryCard(
                             append(DateUtils.money(manualTotal))
                         }
                     },
-                    color = Color.White.copy(alpha = 0.8f),
+                    color = Color(0xFF36516E).copy(alpha = 0.88f),
                     style = MaterialTheme.typography.labelSmall,
                 )
                 Spacer(Modifier.weight(1f))
@@ -399,14 +410,14 @@ private fun SummaryCard(
                 ) {
                     Text(
                         text = "补录明细",
-                        color = Color.White.copy(alpha = 0.9f),
+                        color = Color(0xFF24415F).copy(alpha = 0.92f),
                         style = MaterialTheme.typography.labelSmall,
                     )
                     Icon(
                         Icons.Rounded.ChevronRight,
                         contentDescription = null,
                         modifier = Modifier.size(14.dp),
-                        tint = Color.White.copy(alpha = 0.9f),
+                        tint = Color(0xFF24415F).copy(alpha = 0.92f),
                     )
                 }
             }
@@ -424,8 +435,8 @@ private fun SavingsMiniChartCard(
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
+        color = Color.White.copy(alpha = 0.58f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
