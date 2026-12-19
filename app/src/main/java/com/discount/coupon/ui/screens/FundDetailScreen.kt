@@ -245,7 +245,7 @@ fun FundDetailScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(28.dp),
-                color = Color.White.copy(alpha = 0.84f),
+                color = Color.White.copy(alpha = 0.74f),
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp, Color(0xFF3985C8).copy(alpha = 0.28f)
                 ),
@@ -256,9 +256,9 @@ fun FundDetailScreen(
                         .background(
                             androidx.compose.ui.graphics.Brush.linearGradient(
                                 listOf(
-                                    Color(0xFFDCEEFF),
-                                    Color(0xFFECE7FF),
-                                    Color(0xFFE4F4F0),
+                                    Color(0xFFDCEEFF).copy(alpha = 0.86f),
+                                    Color(0xFFECE7FF).copy(alpha = 0.86f),
+                                    Color(0xFFE4F4F0).copy(alpha = 0.86f),
                                 )
                             )
                         )
