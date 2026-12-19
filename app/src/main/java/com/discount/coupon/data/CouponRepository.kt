@@ -164,7 +164,12 @@ class CouponRepository(
 
     /**
      * 正常新增基金投资。
-     * 保留原来的简便录入方式。
+     *
+     * 保留原来的简便录入方式，只需输入金额。
+     * 自动尝试获取最近公布的有效净值并估算份额。
+     *
+     * 如果网络或净值接口不可用，则仍然保存金额，
+     * 份额和净值留空，避免丢失投资记录。
      */
     suspend fun addFundInvestment(code: String, amount: Double) {
         if (code.isBlank()) return
@@ -181,11 +186,35 @@ class CouponRepository(
 
         val now = System.currentTimeMillis()
 
+        // 尝试获取最近公布的有效净值。
+        // 获取失败时保留原有金额录入能力。
+        val nav = runCatching {
+            TiantianFundClient()
+                .history(code, 120)
+                .filter {
+                    it.unitNav > 0.0 &&
+                        it.unitNav.isFinite()
+                }
+                .maxByOrNull { it.navDate }
+        }.getOrNull()
+
+        val estimatedShares = nav?.let {
+            rounded / it.unitNav
+        }?.takeIf {
+            it > 0.0 && it.isFinite()
+        }
+
         investmentDao.insert(
             FundInvestment(
                 code = code,
                 amount = rounded,
-                createdAt = now
+                createdAt = now,
+                unitNav = nav?.unitNav?.takeIf {
+                    it > 0.0 && it.isFinite()
+                },
+                shares = estimatedShares,
+                fee = 0.0,
+                isEstimated = estimatedShares != null
             )
         )
 
