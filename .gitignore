@@ -1,0 +1,9 @@
+*.iml
+.gradle/
+.kotlin/
+build/
+local.properties
+test-home/
+test-deps/
+captures/
+*.log
