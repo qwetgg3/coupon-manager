@@ -517,18 +517,25 @@ private fun ChartCard(
                 }
 
                 if (count >= 2) {
+                    // Use a gentle Catmull-Rom-to-Bezier conversion. The curve still
+                    // passes through every real data point; only the corners are softened.
+                    val curvePath = smoothCurvePath(points, top, top + plotHeight)
                     val fillPath = Path().apply {
-                        moveTo(points.first().x, top + plotHeight)
-                        points.forEach { lineTo(it.x, it.y) }
+                        addPath(curvePath)
                         lineTo(points.last().x, top + plotHeight)
+                        lineTo(points.first().x, top + plotHeight)
                         close()
                     }
-                    drawPath(fillPath, primary.copy(alpha = 0.12f))
+                    drawPath(
+                        fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(primary.copy(alpha = 0.20f), primary.copy(alpha = 0.015f)),
+                            startY = top,
+                            endY = top + plotHeight,
+                        ),
+                    )
 
-                    val linePath = Path().apply {
-                        moveTo(points.first().x, points.first().y)
-                        points.drop(1).forEach { lineTo(it.x, it.y) }
-                    }
+                    val linePath = curvePath
                     drawPath(
                         path = linePath,
                         color = primary,
@@ -568,6 +575,32 @@ private fun ChartCard(
         }
     }
 }
+
+private fun smoothCurvePath(points: List<Offset>, minY: Float, maxY: Float): Path =
+    Path().apply {
+        if (points.isEmpty()) return@apply
+        moveTo(points.first().x, points.first().y)
+        if (points.size == 1) return@apply
+
+        for (index in 0 until points.lastIndex) {
+            val p0 = points[(index - 1).coerceAtLeast(0)]
+            val p1 = points[index]
+            val p2 = points[index + 1]
+            val p3 = points[(index + 2).coerceAtMost(points.lastIndex)]
+
+            // A restrained 1/6 tangent keeps the curve smooth without creating
+            // exaggerated overshoot around sharp rises or drops.
+            val c1 = Offset(
+                x = p1.x + (p2.x - p0.x) / 6f,
+                y = (p1.y + (p2.y - p0.y) / 6f).coerceIn(minY, maxY),
+            )
+            val c2 = Offset(
+                x = p2.x - (p3.x - p1.x) / 6f,
+                y = (p2.y - (p3.y - p1.y) / 6f).coerceIn(minY, maxY),
+            )
+            cubicTo(c1.x, c1.y, c2.x, c2.y, p2.x, p2.y)
+        }
+    }
 
 private fun DrawScope.drawMarker(center: Offset, color: Color, selected: Boolean) {
     val radius = if (selected) 6.dp.toPx() else 4.dp.toPx()
