@@ -85,9 +85,19 @@ fun FundScreen(
         },
     ) { innerPadding ->
 
+        val actualTotal = actuals.sumOf { it.amount }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF071326),
+                            Color(0xFF0A1730),
+                            Color(0xFF080E1D)
+                        )
+                    )
+                )
                 .padding(innerPadding),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -97,6 +107,14 @@ fun FundScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+
+            item {
+                FundOverviewHero(
+                    savedAmount = total,
+                    expectedAmount = expectedFundAmount(total),
+                    investedAmount = actualTotal
+                )
+            }
 
             item {
                 ReinvestmentCard(total = total)
@@ -218,6 +236,145 @@ fun FundScreen(
                 historicalFund = null
             }
         )
+    }
+}
+
+@Composable
+private fun FundOverviewHero(
+    savedAmount: Double,
+    expectedAmount: Double,
+    investedAmount: Double,
+) {
+    val remaining = (expectedAmount - investedAmount).coerceAtLeast(0.0)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = Color(0xFF101F3B).copy(alpha = 0.96f),
+        border = BorderStroke(1.dp, Color(0xFF62CFFF).copy(alpha = 0.30f)),
+        shadowElevation = 18.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color(0xFF183B70).copy(alpha = 0.72f),
+                            Color(0xFF171F49).copy(alpha = 0.48f),
+                            Color(0xFF101F3B)
+                        )
+                    )
+                )
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "INVESTMENT CENTER",
+                        color = Color(0xFF73D9FF),
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 1.8.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        "基金资产总览",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFF55D6FF).copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, Color(0xFF55D6FF).copy(alpha = 0.35f))
+                ) {
+                    Text(
+                        "PORTFOLIO  ·  02",
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                        color = Color(0xFF8BE3FF),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Column {
+                Text(
+                    "累计优惠再投资",
+                    color = Color(0xFF9EB4D5),
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "¥${DateUtils.money(savedAmount)}",
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FundMetricTile(
+                    title = "计划应投",
+                    amount = expectedAmount,
+                    accent = Color(0xFF73D9FF),
+                    modifier = Modifier.weight(1f)
+                )
+                FundMetricTile(
+                    title = "累计实投",
+                    amount = investedAmount,
+                    accent = Color(0xFFB7A0FF),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("待投入额度", color = Color(0xFF9EB4D5), style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "¥${DateUtils.money(remaining)}",
+                        color = Color(0xFF7DE6C1),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(
+                    "LIVE  TRACKING",
+                    color = Color(0xFF75D9FF),
+                    style = MaterialTheme.typography.labelSmall,
+                    letterSpacing = 1.2.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FundMetricTile(
+    title: String,
+    amount: Double,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(17.dp),
+        color = Color.White.copy(alpha = 0.055f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
+            Text(title, color = Color(0xFF9EB4D5), style = MaterialTheme.typography.labelSmall)
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "¥${DateUtils.money(amount)}",
+                color = accent,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
