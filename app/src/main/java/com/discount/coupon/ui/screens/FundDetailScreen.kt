@@ -560,7 +560,9 @@ fun FundDetailScreen(
                             },
                         )
 
-                        Spacer(Modifier.height(8.dp))                        Canvas(
+                        Spacer(Modifier.height(8.dp))
+
+                        Canvas(
                             Modifier
                                 .fillMaxWidth()
                                 .height(150.dp)
