@@ -1,5 +1,11 @@
 package com.discount.coupon.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateColor
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -80,10 +86,45 @@ fun GradientText(
     ),
     maxLines: Int = Int.MAX_VALUE,
 ) {
+    // Smoothly cycle the gradient stops so the text has a living, flowing color.
+    val transition = rememberInfiniteTransition(label = "gradientText")
+    val animatedBlue by transition.animateColor(
+        initialValue = Color(0xFF2378D5),
+        targetValue = Color(0xFF27B6C5),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "gradientBlue",
+    )
+    val animatedPurple by transition.animateColor(
+        initialValue = Color(0xFF7655C9),
+        targetValue = Color(0xFF397FE0),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "gradientPurple",
+    )
+    val animatedCyan by transition.animateColor(
+        initialValue = Color(0xFF28A9B8),
+        targetValue = Color(0xFF8A58D2),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4600, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "gradientCyan",
+    )
+    val animatedColors = if (colors.size == 3) {
+        listOf(animatedBlue, animatedPurple, animatedCyan)
+    } else {
+        colors
+    }
+
     Text(
         text = text,
         modifier = modifier,
-        style = style.copy(brush = Brush.linearGradient(colors)),
+        style = style.copy(brush = Brush.linearGradient(animatedColors)),
         maxLines = maxLines,
     )
 }
