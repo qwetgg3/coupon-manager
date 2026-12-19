@@ -1,3 +1,4 @@
+
 package com.discount.coupon.data
 
 import android.content.Context
@@ -11,6 +12,10 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.text.ParsePosition
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import kotlin.math.roundToLong
 
 data class ImportResult(
@@ -30,34 +35,23 @@ class CouponRepository(
 ) {
     val coupons: Flow<List<Coupon>> = dao.observeAll()
 
-    /** Savings that came from coupons marked as used. */
     val couponUsedTotal: Flow<Double> = dao.observeUsedTotal()
 
-    /** Savings the user added by hand, one record at a time. */
     val manualSavings: Flow<List<ManualSaving>> = manualDao.observeAll()
     val manualTotal: Flow<Double> = manualDao.observeTotal()
 
-    /** 累计已省 = used coupons + hand-entered records. */
     val usedTotal: Flow<Double> = combine(couponUsedTotal, manualTotal) { coupon, manual ->
         coupon + manual
     }
 
-    /** 每只基金由用户手动录入的实际投资金额（累计值）。 */
     val fundActuals: Flow<List<FundActual>> = actualDao.observeAll()
 
-    /** 每只基金每次投入的金额明细，新记录在前。 */
     val fundInvestments: Flow<List<FundInvestment>> = investmentDao.observeAll()
 
-    /**
-     * The 累计已省 frozen when this feature first ran. Existing users keep their
-     * current fund at 0; only savings made after that point count as reinvestment.
-     */
-    private val baseline: Flow<Double> = fundDao.observe().map { it?.baseline ?: 0.0 }
+    private val baseline: Flow<Double> = fundDao.observe().map {
+        it?.baseline ?: 0.0
+    }
 
-    /**
-     * 优惠再投资金额 = the part of 累计已省 above the baseline, floored at 0.
-     * It rises when coupons are used or savings are added, and never goes negative.
-     */
     val reinvestTotal: Flow<Double> = combine(usedTotal, baseline) { total, base ->
         val extra = total - base
         if (extra <= 0.0) 0.0 else (extra * 100.0).roundToLong() / 100.0
@@ -73,7 +67,11 @@ class CouponRepository(
 
     suspend fun setStatus(coupon: Coupon, status: CouponStatus) {
         val now = System.currentTimeMillis()
-        val usedAt = if (status == CouponStatus.USED) (coupon.usedAt ?: now) else null
+        val usedAt = if (status == CouponStatus.USED) {
+            coupon.usedAt ?: now
+        } else {
+            null
+        }
         dao.updateStatus(coupon.id, status.name, usedAt, now)
     }
 
@@ -83,47 +81,77 @@ class CouponRepository(
     }
 
     suspend fun addManualSaving(amount: Double, note: String) {
-        manualDao.insert(ManualSaving(amount = amount, note = note.trim()))
+        manualDao.insert(
+            ManualSaving(
+                amount = amount,
+                note = note.trim()
+            )
+        )
     }
 
     suspend fun deleteManualSaving(item: ManualSaving) {
         manualDao.deleteById(item.id)
     }
 
-    /** Saves the hand-entered actual investment for one built-in fund. */
     suspend fun setFundActual(code: String, amount: Double) {
         if (code.isBlank()) return
         if (amount < 0.0 || amount.isNaN() || amount.isInfinite()) return
+
         val rounded = roundCents(amount)
         val expected = expectedFundAmount(reinvestTotal.first())
+
         if (rounded > expected + 0.000001) {
-            throw IllegalArgumentException("不能超投，当前应投资金额为 ¥${DateUtils.money(expected)}")
+            throw IllegalArgumentException(
+                "不能超投，当前应投资金额为 ¥${DateUtils.money(expected)}"
+            )
         }
-        actualDao.upsert(FundActual(code = code, amount = rounded, updatedAt = System.currentTimeMillis()))
+
+        actualDao.upsert(
+            FundActual(
+                code = code,
+                amount = rounded,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
     }
 
-    /** 实际投资额由每笔记录求和得出，保存明细与汇总保持一致。 */
     private suspend fun refreshFundActual(code: String, now: Long) {
         val total = roundCents(investmentDao.sumByCode(code))
-        actualDao.upsert(FundActual(code = code, amount = total, updatedAt = now))
+        actualDao.upsert(
+            FundActual(
+                code = code,
+                amount = total,
+                updatedAt = now
+            )
+        )
     }
 
-    /** 校验本次金额加进去后不超过该基金的应投资金额（不允许超投）。 */
-    private suspend fun checkFundLimit(code: String, amount: Double, excludingId: Long? = null) {
+    private suspend fun checkFundLimit(
+        code: String,
+        amount: Double,
+        excludingId: Long? = null
+    ) {
         val expected = expectedFundAmount(reinvestTotal.first())
+
         val otherTotal = roundCents(
             investmentDao.getAllForCode(code)
                 .filter { it.id != excludingId }
                 .sumOf { it.amount }
         )
+
         val newTotal = roundCents(otherTotal + amount)
+
         if (newTotal > expected + 0.000001) {
-            val remaining = roundCents((expected - otherTotal).coerceAtLeast(0.0))
+            val remaining = roundCents(
+                (expected - otherTotal).coerceAtLeast(0.0)
+            )
+
             val message = if (remaining <= 0.0) {
                 "已达到应投资金额，不能超投"
             } else {
                 "不能超投，当前最多还可投入 ¥${DateUtils.money(remaining)}"
             }
+
             throw IllegalArgumentException(message)
         }
     }
@@ -135,42 +163,178 @@ class CouponRepository(
     }
 
     /**
-     * Adds one investment record for [code] and recalculates the cumulative
-     * actual investment from all records. Amounts above expected are rejected.
+     * 正常新增基金投资。
+     * 保留原来的简便录入方式。
      */
     suspend fun addFundInvestment(code: String, amount: Double) {
         if (code.isBlank()) return
+
         requirePositiveAmount(amount)
+
         val rounded = roundCents(amount)
-        if (rounded <= 0.0) throw IllegalArgumentException("金额至少为 ¥0.01")
+
+        if (rounded <= 0.0) {
+            throw IllegalArgumentException("金额至少为 ¥0.01")
+        }
+
         checkFundLimit(code, rounded)
+
         val now = System.currentTimeMillis()
-        investmentDao.insert(FundInvestment(code = code, amount = rounded, createdAt = now))
+
+        investmentDao.insert(
+            FundInvestment(
+                code = code,
+                amount = rounded,
+                createdAt = now
+            )
+        )
+
         refreshFundActual(code, now)
     }
 
-    /** Edits one investment record; the new total must stay within the expected amount. */
-    suspend fun updateFundInvestment(item: FundInvestment, amount: Double) {
-        if (item.code.isBlank()) return
+    /**
+     * 历史基金投入补录。
+     *
+     * 输入格式：yyyy-MM-dd HH:mm
+     * 15:00 之前按当天开始查询。
+     * 15:00 及以后从下一个自然日开始查询。
+     * 非交易日自动寻找之后第一个有效净值日。
+     *
+     * 历史记录自动标记为估算记录。
+     */
+    suspend fun addHistoricalFundInvestment(
+        code: String,
+        amount: Double,
+        tradeDateTime: String
+    ) {
+        if (code.isBlank()) {
+            throw IllegalArgumentException("基金代码不能为空")
+        }
+
         requirePositiveAmount(amount)
+
         val rounded = roundCents(amount)
-        if (rounded <= 0.0) throw IllegalArgumentException("金额至少为 ¥0.01")
-        checkFundLimit(item.code, rounded, excludingId = item.id)
+
+        if (rounded <= 0.0) {
+            throw IllegalArgumentException("金额至少为 ¥0.01")
+        }
+
+        val inputFormat = SimpleDateFormat(
+            "yyyy-MM-dd HH:mm",
+            Locale.US
+        ).apply {
+            isLenient = false
+        }
+
+        val position = ParsePosition(0)
+        val tradeDate = inputFormat.parse(tradeDateTime, position)
+
+        if (
+            tradeDate == null ||
+            position.index != tradeDateTime.length ||
+            inputFormat.format(tradeDate) != tradeDateTime
+        ) {
+            throw IllegalArgumentException(
+                "投入时间格式错误，请使用 yyyy-MM-dd HH:mm"
+            )
+        }
+
+        val calendar = Calendar.getInstance().apply {
+            time = tradeDate
+        }
+
+        val hour = calendar.get(Calendar.HOUR_OF_DAY)
+
+        // 15:00 及以后，使用下一个自然日作为净值查询起点。
+        if (hour >= 15) {
+            calendar.add(Calendar.DAY_OF_MONTH, 1)
+        }
+
+        val lookupDate = SimpleDateFormat(
+            "yyyy-MM-dd",
+            Locale.US
+        ).format(calendar.time)
+
+        checkFundLimit(code, rounded)
+
+        val nav = TiantianFundClient().historyOnOrAfter(
+            code = code,
+            date = lookupDate
+        ) ?: throw IllegalArgumentException(
+            "没有找到投入日期之后的有效基金净值，请稍后重试"
+        )
+
+        // 默认无申购费；以后可以根据实际费用扩展。
+        val fee = 0.0
+        val shares = (rounded - fee) / nav.unitNav
+
+        if (shares <= 0.0 || shares.isNaN() || shares.isInfinite()) {
+            throw IllegalArgumentException("历史份额计算失败")
+        }
+
         val now = System.currentTimeMillis()
-        investmentDao.update(item.copy(amount = rounded))
+
+        investmentDao.insert(
+            FundInvestment(
+                code = code,
+                amount = rounded,
+                createdAt = now,
+                tradeDate = tradeDateTime,
+                unitNav = nav.unitNav,
+                shares = shares,
+                fee = fee,
+                isEstimated = true
+            )
+        )
+
+        refreshFundActual(code, now)
+    }
+
+    suspend fun updateFundInvestment(
+        item: FundInvestment,
+        amount: Double
+    ) {
+        if (item.code.isBlank()) return
+
+        requirePositiveAmount(amount)
+
+        val rounded = roundCents(amount)
+
+        if (rounded <= 0.0) {
+            throw IllegalArgumentException("金额至少为 ¥0.01")
+        }
+
+        checkFundLimit(
+            item.code,
+            rounded,
+            excludingId = item.id
+        )
+
+        val now = System.currentTimeMillis()
+
+        investmentDao.update(
+            item.copy(amount = rounded)
+        )
+
         refreshFundActual(item.code, now)
     }
 
-    /** Deletes one record and recalculates the fund's actual investment. */
     suspend fun deleteFundInvestment(item: FundInvestment) {
         investmentDao.deleteById(item.id)
-        refreshFundActual(item.code, System.currentTimeMillis())
+        refreshFundActual(
+            item.code,
+            System.currentTimeMillis()
+        )
     }
 
-    /** Moves UNUSED coupons whose expiry date has passed into the EXPIRED library. */
     suspend fun sweepExpired(now: Long = System.currentTimeMillis()) {
         dao.findExpired(now).forEach {
-            dao.updateStatus(it.id, CouponStatus.EXPIRED.name, null, now)
+            dao.updateStatus(
+                it.id,
+                CouponStatus.EXPIRED.name,
+                null,
+                now
+            )
         }
     }
 
@@ -184,20 +348,22 @@ class CouponRepository(
     }
 
     /**
-     * Exports coupons, manual savings, fund baseline/actual investments and coupon
-     * photos into one self-contained JSON document. The user can save it to a USB
-     * drive through the system file picker.
+     * 导出全部数据。
+     * 包含历史投资日期、净值、份额、费用和估算标记。
      */
     suspend fun exportJson(): String {
         val root = JSONObject()
+
         root.put("app", "coupon-manager")
-        root.put("formatVersion", 1)
+        root.put("formatVersion", 2)
         root.put("exportedAt", System.currentTimeMillis())
 
         val images = JSONObject()
         val couponArray = JSONArray()
+
         dao.getAll().forEach { coupon ->
             val obj = JSONObject()
+
             obj.put("id", coupon.id)
             obj.put("platform", coupon.platform)
             obj.put("title", coupon.title)
@@ -211,22 +377,33 @@ class CouponRepository(
             obj.put("createdAt", coupon.createdAt)
             obj.put("updatedAt", coupon.updatedAt)
             obj.put("usedAt", coupon.usedAt ?: JSONObject.NULL)
+
             couponArray.put(obj)
 
             val path = coupon.imagePath
+
             if (!path.isNullOrBlank()) {
                 val file = File(path)
+
                 if (file.exists()) {
                     runCatching {
-                        images.put(path, Base64.encodeToString(file.readBytes(), Base64.NO_WRAP))
+                        images.put(
+                            path,
+                            Base64.encodeToString(
+                                file.readBytes(),
+                                Base64.NO_WRAP
+                            )
+                        )
                     }
                 }
             }
         }
+
         root.put("coupons", couponArray)
         root.put("images", images)
 
         val manualArray = JSONArray()
+
         manualDao.getAll().forEach { item ->
             manualArray.put(
                 JSONObject()
@@ -236,11 +413,19 @@ class CouponRepository(
                     .put("createdAt", item.createdAt)
             )
         }
+
         root.put("manualSavings", manualArray)
 
-        root.put("fundSettings", JSONObject().put("baseline", fundDao.get()?.baseline ?: 0.0))
+        root.put(
+            "fundSettings",
+            JSONObject().put(
+                "baseline",
+                fundDao.get()?.baseline ?: 0.0
+            )
+        )
 
         val actualArray = JSONArray()
+
         actualDao.getAll().forEach { item ->
             actualArray.put(
                 JSONObject()
@@ -249,9 +434,11 @@ class CouponRepository(
                     .put("updatedAt", item.updatedAt)
             )
         }
+
         root.put("fundActuals", actualArray)
 
         val investmentArray = JSONArray()
+
         investmentDao.getAll().forEach { item ->
             investmentArray.put(
                 JSONObject()
@@ -259,16 +446,22 @@ class CouponRepository(
                     .put("code", item.code)
                     .put("amount", item.amount)
                     .put("createdAt", item.createdAt)
+                    .put("tradeDate", item.tradeDate ?: JSONObject.NULL)
+                    .put("unitNav", item.unitNav ?: JSONObject.NULL)
+                    .put("shares", item.shares ?: JSONObject.NULL)
+                    .put("fee", item.fee)
+                    .put("isEstimated", item.isEstimated)
             )
         }
+
         root.put("fundInvestments", investmentArray)
 
         return root.toString(2)
     }
 
     /**
-     * Replaces all local data with the backup. Everything is parsed and validated
-     * before the existing data is touched, so a malformed file cannot wipe the app.
+     * 导入备份。
+     * 兼容旧版 formatVersion 1。
      */
     suspend fun importJson(json: String): ImportResult {
         val root = try {
@@ -276,18 +469,25 @@ class CouponRepository(
         } catch (t: Throwable) {
             throw IllegalArgumentException("备份文件不是有效的 JSON")
         }
+
         if (root.optString("app") != "coupon-manager") {
             throw IllegalArgumentException("不是优惠券管家的备份文件")
         }
+
         val format = root.optInt("formatVersion", 1)
-        if (format > 1) {
-            throw IllegalArgumentException("备份文件版本过新，请升级 App 后再导入")
+
+        if (format > 2) {
+            throw IllegalArgumentException(
+                "备份文件版本过新，请升级 App 后再导入"
+            )
         }
 
         val coupons = mutableListOf<Coupon>()
         val couponArray = root.optJSONArray("coupons") ?: JSONArray()
+
         for (i in 0 until couponArray.length()) {
             val o = couponArray.optJSONObject(i) ?: continue
+
             coupons += Coupon(
                 id = o.optLong("id", 0L),
                 platform = o.optString("platform", ""),
@@ -295,80 +495,122 @@ class CouponRepository(
                 amount = o.optDouble("amount", 0.0),
                 threshold = o.optDouble("threshold", 0.0),
                 expireAt = if (o.isNull("expireAt")) null else o.optLong("expireAt"),
-                status = CouponStatus.from(o.optString("status", CouponStatus.UNUSED.name)).name,
-                imagePath = if (o.isNull("imagePath")) null else o.optString("imagePath").takeIf { it.isNotBlank() },
+                status = CouponStatus.from(
+                    o.optString("status", CouponStatus.UNUSED.name)
+                ).name,
+                imagePath = if (o.isNull("imagePath")) {
+                    null
+                } else {
+                    o.optString("imagePath").takeIf { it.isNotBlank() }
+                },
                 note = o.optString("note", ""),
                 ocrText = o.optString("ocrText", ""),
                 createdAt = o.optLong("createdAt", System.currentTimeMillis()),
                 updatedAt = o.optLong("updatedAt", System.currentTimeMillis()),
-                usedAt = if (o.isNull("usedAt")) null else o.optLong("usedAt"),
+                usedAt = if (o.isNull("usedAt")) null else o.optLong("usedAt")
             )
         }
 
         val manualSavings = mutableListOf<ManualSaving>()
         val manualArray = root.optJSONArray("manualSavings") ?: JSONArray()
+
         for (i in 0 until manualArray.length()) {
             val o = manualArray.optJSONObject(i) ?: continue
+
             manualSavings += ManualSaving(
                 id = o.optLong("id", 0L),
                 amount = o.optDouble("amount", 0.0),
                 note = o.optString("note", ""),
-                createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+                createdAt = o.optLong("createdAt", System.currentTimeMillis())
             )
         }
 
         val actuals = mutableListOf<FundActual>()
         val actualArray = root.optJSONArray("fundActuals") ?: JSONArray()
+
         for (i in 0 until actualArray.length()) {
             val o = actualArray.optJSONObject(i) ?: continue
             val code = o.optString("code", "")
+
             if (code.isNotBlank()) {
                 actuals += FundActual(
                     code = code,
                     amount = o.optDouble("amount", 0.0),
-                    updatedAt = o.optLong("updatedAt", System.currentTimeMillis()),
+                    updatedAt = o.optLong(
+                        "updatedAt",
+                        System.currentTimeMillis()
+                    )
                 )
             }
         }
 
         val investments = mutableListOf<FundInvestment>()
         val investmentArray = root.optJSONArray("fundInvestments") ?: JSONArray()
+
         for (i in 0 until investmentArray.length()) {
             val o = investmentArray.optJSONObject(i) ?: continue
+
             val code = o.optString("code", "")
             val amount = o.optDouble("amount", 0.0)
+
             if (code.isNotBlank() && amount > 0.0) {
                 investments += FundInvestment(
                     id = o.optLong("id", 0L),
                     code = code,
                     amount = amount,
-                    createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+                    createdAt = o.optLong(
+                        "createdAt",
+                        System.currentTimeMillis()
+                    ),
+                    tradeDate = if (o.isNull("tradeDate")) {
+                        null
+                    } else {
+                        o.optString("tradeDate").takeIf { it.isNotBlank() }
+                    },
+                    unitNav = if (o.isNull("unitNav")) {
+                        null
+                    } else {
+                        o.optDouble("unitNav").takeIf { it > 0.0 }
+                    },
+                    shares = if (o.isNull("shares")) {
+                        null
+                    } else {
+                        o.optDouble("shares").takeIf { it > 0.0 }
+                    },
+                    fee = o.optDouble("fee", 0.0),
+                    isEstimated = o.optBoolean("isEstimated", false)
                 )
             }
         }
+
         if (investments.isEmpty() && actuals.any { it.amount > 0.0 }) {
-            // Backups made by older versions only stored the cumulative amount;
-            // turn it into a single record so the history list stays consistent.
             actuals.filter { it.amount > 0.0 }.forEach { item ->
                 investments += FundInvestment(
                     code = item.code,
                     amount = item.amount,
-                    createdAt = item.updatedAt,
+                    createdAt = item.updatedAt
                 )
             }
         }
 
-        val baseline = root.optJSONObject("fundSettings")?.optDouble("baseline", 0.0) ?: 0.0
+        val baseline = root.optJSONObject("fundSettings")
+            ?.optDouble("baseline", 0.0) ?: 0.0
 
         val imageBytes = mutableMapOf<String, ByteArray>()
+
         root.optJSONObject("images")?.let { images ->
             val keys = images.keys()
+
             while (keys.hasNext()) {
                 val key = keys.next()
                 val encoded = images.optString(key, "")
+
                 if (encoded.isNotBlank()) {
                     runCatching {
-                        imageBytes[key] = Base64.decode(encoded, Base64.DEFAULT)
+                        imageBytes[key] = Base64.decode(
+                            encoded,
+                            Base64.DEFAULT
+                        )
                     }
                 }
             }
@@ -382,18 +624,33 @@ class CouponRepository(
         ImageStore.clearAll(context)
 
         val restoredPaths = mutableMapOf<String, String>()
+
         imageBytes.forEach { (oldPath, bytes) ->
             runCatching {
-                restoredPaths[oldPath] = ImageStore.restoreBackupBytes(context, bytes)
+                restoredPaths[oldPath] =
+                    ImageStore.restoreBackupBytes(context, bytes)
             }
         }
+
         dao.insertAll(
             coupons.map { coupon ->
-                coupon.copy(imagePath = coupon.imagePath?.let { restoredPaths[it] })
+                coupon.copy(
+                    imagePath = coupon.imagePath?.let {
+                        restoredPaths[it]
+                    }
+                )
             }
         )
+
         manualDao.insertAll(manualSavings)
-        fundDao.upsert(FundSettings(id = 1, baseline = baseline))
+
+        fundDao.upsert(
+            FundSettings(
+                id = 1,
+                baseline = baseline
+            )
+        )
+
         actualDao.insertAll(actuals)
         investmentDao.insertAll(investments)
 
@@ -401,7 +658,7 @@ class CouponRepository(
             coupons = coupons.size,
             manualSavings = manualSavings.size,
             fundActuals = actuals.size,
-            fundInvestments = investments.size,
+            fundInvestments = investments.size
         )
     }
 }
