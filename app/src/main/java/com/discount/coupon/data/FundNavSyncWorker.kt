@@ -20,8 +20,9 @@ class FundNavSyncWorker(
         val dao = app.container.database.fundNavDao()
         val client = TiantianFundClient()
 
-        val codes = (builtInFunds.map { it.code } + dao.investedCodes())
-            .distinct()
+        // 只同步当前支持的内置基金
+        // 不再从历史投资记录中自动添加已停用的基金
+        val codes = builtInFunds.map { it.code }.distinct()
 
         var updatedCount = 0
         val failedCodes = mutableListOf<String>()
