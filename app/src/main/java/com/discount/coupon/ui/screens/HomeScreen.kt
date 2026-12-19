@@ -262,35 +262,47 @@ fun HomeScreen(
 
 @Composable
 private fun HomeHeader(total: Int, onSettings: () -> Unit) {
-    Row(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 22.dp, end = 14.dp, top = 10.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = Color.White.copy(alpha = 0.64f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.96f)),
+        shadowElevation = 9.dp,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "优惠券管家",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-            )
-            Text(
-                text = if (total == 0) "开始记录你的第一张优惠券" else "共 $total 张优惠券，别让它们悄悄过期",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(rememberGlassLight(Color(0xFF3985C8)))
+                .padding(start = 17.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onSettings) {
-                Icon(
-                    Icons.Rounded.Settings,
-                    contentDescription = "设置",
-                    tint = MaterialTheme.colorScheme.onSurface,
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "优惠券管家",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF183653),
                 )
+                Text(
+                    text = if (total == 0) "开始记录你的第一张优惠券" else "共 $total 张优惠券，别让它们悄悄过期",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF405875),
+                )
+            }
+            Surface(
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.78f),
+                border = BorderStroke(1.dp, Color(0xFFBBD9F2).copy(alpha = 0.75f)),
+            ) {
+                IconButton(onClick = onSettings) {
+                    Icon(
+                        Icons.Rounded.Settings,
+                        contentDescription = "设置",
+                        tint = Color(0xFF315B88),
+                    )
+                }
             }
         }
     }
@@ -797,7 +809,7 @@ private fun CouponCard(
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
                             text = "¥",
-                            fontSize = 12.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = amountColor.copy(alpha = 0.85f),
                             modifier = Modifier.padding(bottom = 3.dp),
