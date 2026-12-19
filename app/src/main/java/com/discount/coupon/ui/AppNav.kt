@@ -67,16 +67,16 @@ fun DiscountNavHost(vm: AppViewModel) {
                         .background(
                             Brush.linearGradient(
                                 listOf(
-                                    Color(0xFF1B3155).copy(alpha = 0.98f),
-                                    Color(0xFF101D35).copy(alpha = 0.98f),
-                                    Color(0xFF211D43).copy(alpha = 0.98f),
+                                    Color(0xEFFFFFFF),
+                                    Color(0xBFEAF3FF),
+                                    Color(0xDFF2ECFF),
                                 )
                             ),
                             RoundedCornerShape(25.dp)
                         ),
                     shape = RoundedCornerShape(25.dp),
                     color = Color.Transparent,
-                    border = BorderStroke(1.dp, Color(0xFF71D9FF).copy(alpha = 0.30f)),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
                     shadowElevation = 20.dp,
                 ) {
                     NavigationBar(
@@ -108,11 +108,11 @@ fun DiscountNavHost(vm: AppViewModel) {
                                 label = { Text(destination.label) },
                                 alwaysShowLabel = true,
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color(0xFF8BE7FF),
-                                    selectedTextColor = Color(0xFF8BE7FF),
-                                    indicatorColor = Color(0xFF5BCFFF).copy(alpha = 0.18f),
-                                    unselectedIconColor = Color(0xFF91A5C5),
-                                    unselectedTextColor = Color(0xFF91A5C5),
+                                    selectedIconColor = Color(0xFF2867D8),
+                                    selectedTextColor = Color(0xFF2867D8),
+                                    indicatorColor = Color(0xFF78B9F5).copy(alpha = 0.20f),
+                                    unselectedIconColor = Color(0xFF667B98),
+                                    unselectedTextColor = Color(0xFF667B98),
                                 ),
                             )
                         }
