@@ -1,3 +1,4 @@
+
 package com.discount.coupon.ui.screens
 
 import androidx.compose.foundation.Canvas
@@ -71,7 +72,9 @@ fun FundDetailScreen(
     val actuals by vm.fundActuals.collectAsStateWithLifecycle()
     val investments by vm.fundInvestments.collectAsStateWithLifecycle()
     val allNav by vm.fundNavRows.collectAsStateWithLifecycle()
-    val navHistory = remember(allNav, fund.code) { allNav.filter { it.code == fund.code }.sortedBy { it.navDate } }
+    val navHistory = remember(allNav, fund.code) {
+        allNav.filter { it.code == fund.code }.sortedBy { it.navDate }
+    }
     val latestNav = navHistory.lastOrNull()
     val actual = actuals.firstOrNull { it.code == fund.code }?.amount ?: 0.0
     val expected = expectedFundAmount(total)
@@ -123,19 +126,49 @@ fun FundDetailScreen(
             }
 
             Surface(
-                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 1.dp,
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("最新单位净值", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(latestNav?.let { String.format("%.4f", it.unitNav) } ?: "等待首次同步", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text(
+                                "最新单位净值",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                latestNav?.let {
+                                    String.format("%.4f", it.unitNav)
+                                } ?: "等待首次同步",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("日涨跌幅", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(latestNav?.dailyGrowthRate?.let { String.format("%+.2f%%", it) } ?: "--", color = if ((latestNav?.dailyGrowthRate ?: 0.0) >= 0) Color(0xFF159B79) else Color(0xFFE06B67), fontWeight = FontWeight.Bold)
-                            Text("净值日期 ${latestNav?.navDate ?: "--"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "日涨跌幅",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                latestNav?.dailyGrowthRate?.let {
+                                    String.format("%+.2f%%", it)
+                                } ?: "--",
+                                color = if ((latestNav?.dailyGrowthRate ?: 0.0) >= 0) {
+                                    Color(0xFF159B79)
+                                } else {
+                                    Color(0xFFE06B67)
+                                },
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "净值日期 ${latestNav?.navDate ?: "--"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                     if (navHistory.size >= 2) {
@@ -148,21 +181,52 @@ fun FundDetailScreen(
                             val path = Path()
                             values.forEachIndexed { index, value ->
                                 val x = size.width * index / (values.size - 1)
-                                val y = size.height - ((value - min) / range).toFloat() * (size.height - 10f) - 5f
+                                val y = size.height -
+                                    ((value - min) / range).toFloat() *
+                                    (size.height - 10f) - 5f
                                 if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
                             }
-                            drawPath(path, Color(0xFF13A783), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+                            drawPath(
+                                path,
+                                Color(0xFF13A783),
+                                style = Stroke(
+                                    width = 3.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                            )
                         }
                     } else {
-                        Text("同步到历史净值后，将在这里显示走势。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
+                        Text(
+                            "同步到历史净值后，将在这里显示走势。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 16.dp)
+                        )
                     }
-                    Text("数据来源：天天基金历史净值 · ${navHistory.size} 条记录", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "数据来源：天天基金历史净值 · ${navHistory.size} 条记录",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     navHistory.takeLast(5).asReversed().forEach { row ->
-                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
-                        Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f)
+                        )
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(row.navDate, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
                             Text(String.format("%.4f", row.unitNav), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-                            Text(row.dailyGrowthRate?.let { String.format("%+.2f%%", it) } ?: "--", style = MaterialTheme.typography.labelMedium, color = if ((row.dailyGrowthRate ?: 0.0) >= 0) Color(0xFF159B79) else Color(0xFFE06B67))
+                            Text(
+                                row.dailyGrowthRate?.let { String.format("%+.2f%%", it) } ?: "--",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if ((row.dailyGrowthRate ?: 0.0) >= 0) {
+                                    Color(0xFF159B79)
+                                } else {
+                                    Color(0xFFE06B67)
+                                }
+                            )
                         }
                     }
                 }
@@ -220,8 +284,11 @@ fun FundDetailScreen(
                             text = "¥${DateUtils.money(actual)}",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = if (actual > 0) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (actual > 0) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             maxLines = 1,
                         )
                         Spacer(Modifier.height(8.dp))
@@ -256,8 +323,11 @@ fun FundDetailScreen(
                             text = "差额 ¥${DateUtils.money(remaining)}",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (remaining > 0) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (remaining > 0) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -267,8 +337,11 @@ fun FundDetailScreen(
                             .fillMaxWidth()
                             .height(10.dp),
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        color = if (remaining > 0) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.tertiary,
+                        color = if (remaining > 0) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.tertiary
+                        },
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -326,8 +399,10 @@ fun FundDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
+                                    // 历史补录优先显示交易时间；普通买入仍显示创建时间
                                     Text(
-                                        text = DateUtils.formatDateTime(item.createdAt),
+                                        text = item.tradeDate?.takeIf { it.isNotBlank() }
+                                            ?: DateUtils.formatDateTime(item.createdAt),
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                     Text(
@@ -442,7 +517,9 @@ private fun FundInvestmentDialog(
                         }
                     }
                 },
-            ) { Text(if (isEdit) "保存修改" else "确认投资") }
+            ) {
+                Text(if (isEdit) "保存修改" else "确认投资")
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("取消") }
@@ -460,9 +537,13 @@ private fun FundInvestmentDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = if (remaining <= 0.0) "当前没有可投额度"
-                    else if (isEdit) "这笔投资最多可填 ¥${DateUtils.money(remaining)}"
-                    else "本次最多可投 ¥${DateUtils.money(remaining)}，不能超投。",
+                    text = if (remaining <= 0.0) {
+                        "当前没有可投额度"
+                    } else if (isEdit) {
+                        "这笔投资最多可填 ¥${DateUtils.money(remaining)}"
+                    } else {
+                        "本次最多可投 ¥${DateUtils.money(remaining)}，不能超投。"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
