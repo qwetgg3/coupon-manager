@@ -58,10 +58,6 @@ import com.discount.coupon.ui.components.ConfirmDialog
 import com.discount.coupon.ui.components.ScreenTopBar
 import com.discount.coupon.util.DateUtils
 
-/**
- * 基金二级页：显示该基金的应投资金额（自动 = 优惠再投资金额 / 2）
- * 与用户手动录入的实际投资金额；实际投资按笔累加并保留每次记录。
- */
 @Composable
 fun FundDetailScreen(
     vm: AppViewModel,
@@ -72,6 +68,7 @@ fun FundDetailScreen(
     val actuals by vm.fundActuals.collectAsStateWithLifecycle()
     val investments by vm.fundInvestments.collectAsStateWithLifecycle()
     val allNav by vm.fundNavRows.collectAsStateWithLifecycle()
+
     val navHistory = remember(allNav, fund.code) {
         allNav.filter { it.code == fund.code }.sortedBy { it.navDate }
     }
@@ -79,16 +76,60 @@ fun FundDetailScreen(
     val actual = actuals.firstOrNull { it.code == fund.code }?.amount ?: 0.0
     val expected = expectedFundAmount(total)
     val remaining = roundCents((expected - actual).coerceAtLeast(0.0))
-    val progress = if (expected <= 0.0) 0f else (actual / expected).toFloat().coerceIn(0f, 1f)
+    val progress = if (expected <= 0.0) 0f else
+        (actual / expected).toFloat().coerceIn(0f, 1f)
+
     val records = remember(investments, fund.code) {
         investments.filter { it.code == fund.code }
     }
+
+    // 仅使用具有有效净值和份额的记录计算持仓盈亏。
+    val pricedRecords = remember(records) {
+        records.filter {
+            val shares = it.shares
+            val nav = it.unitNav
+            shares != null && shares.isFinite() && shares > 0.0 &&
+                nav != null && nav.isFinite() && nav > 0.0
+        }
+    }
+
+    val totalInvestedCost = roundCents(
+        records.sumOf { it.amount }
+    )
+
+    val pricedCost = roundCents(
+        pricedRecords.sumOf { it.amount }
+    )
+
+    val totalShares = pricedRecords.sumOf {
+        it.shares ?: 0.0
+    }
+
+    val estimatedMarketValue = latestNav
+        ?.unitNav
+        ?.takeIf { it.isFinite() && it > 0.0 }
+        ?.let { totalShares * it }
+
+    val estimatedProfitLoss = estimatedMarketValue?.let {
+        roundCents(it - pricedCost)
+    }
+
+    val estimatedReturnRate =
+        if (pricedCost > 0.0 && estimatedProfitLoss != null) {
+            estimatedProfitLoss / pricedCost * 100.0
+        } else {
+            null
+        }
+
+    val recordsWithoutShares = records.size - pricedRecords.size
+
     var showInvest by remember { mutableStateOf(false) }
     var editingRecord by remember { mutableStateOf<FundInvestment?>(null) }
     var deletingRecord by remember { mutableStateOf<FundInvestment?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(title = "基金详情", onBack = onBack)
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -125,6 +166,7 @@ fun FundDetailScreen(
                 }
             }
 
+            // 最新净值及历史走势
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
@@ -171,6 +213,7 @@ fun FundDetailScreen(
                             )
                         }
                     }
+
                     if (navHistory.size >= 2) {
                         Spacer(Modifier.height(12.dp))
                         Canvas(Modifier.fillMaxWidth().height(130.dp)) {
@@ -179,13 +222,17 @@ fun FundDetailScreen(
                             val max = values.maxOrNull() ?: 1.0
                             val range = (max - min).takeIf { it > 0 } ?: 1.0
                             val path = Path()
+
                             values.forEachIndexed { index, value ->
                                 val x = size.width * index / (values.size - 1)
                                 val y = size.height -
                                     ((value - min) / range).toFloat() *
                                     (size.height - 10f) - 5f
-                                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+
+                                if (index == 0) path.moveTo(x, y)
+                                else path.lineTo(x, y)
                             }
+
                             drawPath(
                                 path,
                                 Color(0xFF13A783),
@@ -203,11 +250,13 @@ fun FundDetailScreen(
                             modifier = Modifier.padding(vertical = 16.dp)
                         )
                     }
+
                     Text(
                         "数据来源：天天基金历史净值 · ${navHistory.size} 条记录",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+
                     navHistory.takeLast(5).asReversed().forEach { row ->
                         HorizontalDivider(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f)
@@ -216,10 +265,20 @@ fun FundDetailScreen(
                             Modifier.fillMaxWidth().padding(vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(row.navDate, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-                            Text(String.format("%.4f", row.unitNav), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
                             Text(
-                                row.dailyGrowthRate?.let { String.format("%+.2f%%", it) } ?: "--",
+                                row.navDate,
+                                Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Text(
+                                String.format("%.4f", row.unitNav),
+                                Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Text(
+                                row.dailyGrowthRate?.let {
+                                    String.format("%+.2f%%", it)
+                                } ?: "--",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if ((row.dailyGrowthRate ?: 0.0) >= 0) {
                                     Color(0xFF159B79)
@@ -228,6 +287,119 @@ fun FundDetailScreen(
                                 }
                             )
                         }
+                    }
+                }
+            }
+
+            // 新增：累计投入、持仓市值、浮动盈亏和收益率
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 1.dp,
+                shadowElevation = 1.dp,
+            ) {
+                Column(Modifier.padding(18.dp)) {
+                    Text(
+                        "持仓盈亏",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "累计投入成本",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                "¥${DateUtils.money(totalInvestedCost)}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "可估算持仓市值",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                estimatedMarketValue?.let {
+                                    "¥${DateUtils.money(it)}"
+                                } ?: "--",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    )
+                    Spacer(Modifier.height(12.dp))
+
+                    Text(
+                        "浮动盈亏（已知份额部分）",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Text(
+                        estimatedProfitLoss?.let {
+                            "${if (it > 0) "+" else ""}¥${DateUtils.money(it)}"
+                        } ?: "--",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = when {
+                            estimatedProfitLoss == null ->
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            estimatedProfitLoss >= 0.0 ->
+                                Color(0xFF159B79)
+                            else ->
+                                Color(0xFFE06B67)
+                        },
+                    )
+
+                    Text(
+                        estimatedReturnRate?.let {
+                            "收益率 ${if (it > 0) "+" else ""}${String.format("%.2f", it)}%"
+                        } ?: "收益率 --",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    if (recordsWithoutShares > 0) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "有 $recordsWithoutShares 笔旧投资记录缺少有效净值或份额。这些记录已计入累计投入成本，但暂不计入市值和盈亏；当前盈亏属于部分估算。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
+                    }
+
+                    if (latestNav == null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "等待最新净值同步，暂时无法计算持仓市值。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "按净值日期 ${latestNav.navDate} 估算。公布净值已反映日常管理费，不重复扣除管理费。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -265,6 +437,7 @@ fun FundDetailScreen(
                         )
                     }
                 }
+
                 Card(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(20.dp),
@@ -384,6 +557,7 @@ fun FundDetailScreen(
                         )
                     }
                     Spacer(Modifier.height(8.dp))
+
                     if (records.isEmpty()) {
                         Text(
                             text = "还没有投资记录，点击上方「投资」录入本次金额。",
@@ -399,7 +573,6 @@ fun FundDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    // 历史补录优先显示交易时间；普通买入仍显示创建时间
                                     Text(
                                         text = item.tradeDate?.takeIf { it.isNotBlank() }
                                             ?: DateUtils.formatDateTime(item.createdAt),
@@ -410,7 +583,15 @@ fun FundDetailScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
+                                    if (item.isEstimated) {
+                                        Text(
+                                            "历史估算",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.tertiary,
+                                        )
+                                    }
                                 }
+
                                 Text(
                                     text = "+¥${DateUtils.money(item.amount)}",
                                     style = MaterialTheme.typography.titleSmall,
@@ -433,6 +614,7 @@ fun FundDetailScreen(
                                     )
                                 }
                             }
+
                             if (index < records.lastIndex) {
                                 HorizontalDivider(
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
@@ -458,8 +640,13 @@ fun FundDetailScreen(
     }
 
     editingRecord?.let { item ->
-        val others = roundCents(records.filter { it.id != item.id }.sumOf { it.amount })
-        val maxAmount = roundCents((expected - others).coerceAtLeast(0.0))
+        val others = roundCents(
+            records.filter { it.id != item.id }.sumOf { it.amount }
+        )
+        val maxAmount = roundCents(
+            (expected - others).coerceAtLeast(0.0)
+        )
+
         FundInvestmentDialog(
             title = fund.code,
             remaining = maxAmount,
@@ -505,12 +692,23 @@ private fun FundInvestmentDialog(
                 onClick = {
                     val value = input.trim().toDoubleOrNull()
                     val rounded = value?.let { roundCents(it) }
+
                     when {
-                        value == null || value <= 0 -> error = "请输入大于 0 的金额"
-                        value > 100_000_000.0 -> error = "单笔金额不能超过 1 亿"
-                        rounded == null || rounded <= 0.0 -> error = "金额至少为 ¥0.01"
-                        remaining <= 0.0 -> error = "已达到应投资金额，不能超投"
-                        rounded > remaining + 0.000001 -> error = "不能超投，最多可填 ¥${DateUtils.money(remaining)}"
+                        value == null || value <= 0 ->
+                            error = "请输入大于 0 的金额"
+
+                        value > 100_000_000.0 ->
+                            error = "单笔金额不能超过 1 亿"
+
+                        rounded == null || rounded <= 0.0 ->
+                            error = "金额至少为 ¥0.01"
+
+                        remaining <= 0.0 ->
+                            error = "已达到应投资金额，不能超投"
+
+                        rounded > remaining + 0.000001 ->
+                            error = "不能超投，最多可填 ¥${DateUtils.money(remaining)}"
+
                         else -> {
                             onConfirm(rounded)
                             onDismiss()
@@ -555,12 +753,16 @@ private fun FundInvestmentDialog(
                         error = null
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(if (isEdit) "修改后的投资金额" else "本次投资金额") },
+                    label = {
+                        Text(if (isEdit) "修改后的投资金额" else "本次投资金额")
+                    },
                     prefix = { Text("¥") },
                     placeholder = { Text("0.00") },
                     singleLine = true,
                     isError = error != null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal
+                    ),
                 )
                 error?.let {
                     Spacer(Modifier.height(8.dp))
