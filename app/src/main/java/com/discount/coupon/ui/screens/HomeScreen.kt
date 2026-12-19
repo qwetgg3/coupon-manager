@@ -513,8 +513,8 @@ private fun FundEntryCard(total: Double, onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        color = Color.White.copy(alpha = 0.58f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -620,7 +620,7 @@ private fun LibraryTabs(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(18.dp))
+            .background(Color.White.copy(alpha = 0.38f), RoundedCornerShape(18.dp))
             .padding(4.dp),
     ) {
         listOf(CouponStatus.UNUSED, CouponStatus.USED).forEach { status ->
@@ -634,7 +634,7 @@ private fun LibraryTabs(
                 modifier = Modifier
                     .weight(1f)
                     .background(
-                        color = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                        color = if (isSelected) Color.White.copy(alpha = 0.78f) else Color.Transparent,
                         shape = RoundedCornerShape(14.dp),
                     )
                     .clickable { onSelect(status) },
@@ -705,8 +705,8 @@ private fun FilterRow(
         Box {
             Surface(
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                color = Color.White.copy(alpha = 0.62f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.9f)),
                 modifier = Modifier.clickable { sortMenuOpen = true },
             ) {
                 Row(
@@ -763,8 +763,8 @@ private fun CouponCard(
     var menuOpen by remember { mutableStateOf(false) }
     val statusColor = StatusPalette.of(status)
     val panelColor = when (status) {
-        CouponStatus.UNUSED -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+        CouponStatus.UNUSED -> Color(0xFFBDE8FF).copy(alpha = 0.58f)
+        else -> Color(0xFFDCE6F2).copy(alpha = 0.52f)
     }
     val amountColor = when (status) {
         CouponStatus.UNUSED -> CouponRed
