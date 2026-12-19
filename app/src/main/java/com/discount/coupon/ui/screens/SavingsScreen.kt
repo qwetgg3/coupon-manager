@@ -251,40 +251,102 @@ private fun SavingsHeader(manualTotal: Double, usedTotal: Double, couponTotal: D
 
 @Composable
 private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit, onDelete: () -> Unit) {
+    val accent = if (entry.isCoupon) Color(0xFF3985C8) else Color(0xFF269A78)
+    val pale = if (entry.isCoupon) Color(0xFFEAF4FF) else Color(0xFFE8F7F1)
+    val note = entry.title
+    val manualCategory = when {
+        note.startsWith("银行立减金") -> "银行优惠"
+        note.startsWith("支付宝立减金") -> "支付宝"
+        note.startsWith("微信立减金") -> "微信"
+        note.startsWith("活动收入") -> "活动收入"
+        else -> "其他收入"
+    }
+    val manualDetail = when {
+        note.startsWith("银行立减金 · ") -> note.removePrefix("银行立减金 · ")
+        note.startsWith("银行立减金") -> note
+        note == "支付宝立减金" || note == "微信立减金" || note == "活动收入" -> "补充入账"
+        else -> note
+    }
+
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        color = Color.White.copy(alpha = 0.70f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.94f)),
-        shadowElevation = 10.dp,
+        shape = RoundedCornerShape(22.dp),
+        color = Color.White.copy(alpha = 0.78f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.96f)),
+        shadowElevation = 9.dp,
     ) {
-        Row(
-            modifier = Modifier.then(rememberGlassLight(if (entry.isCoupon) Color(0xFF3985C8) else Color(0xFF34A985))).padding(start = 15.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier
+                .then(rememberGlassLight(accent))
+                .padding(horizontal = 15.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (entry.isCoupon) Color(0xFF3C91D8).copy(alpha = 0.13f)
-                    else Color(0xFF238B69).copy(alpha = 0.13f),
-            ) {
-                Icon(
-                    imageVector = if (entry.isCoupon) Icons.Rounded.Savings else Icons.Rounded.Add,
-                    contentDescription = null,
-                    modifier = Modifier.padding(9.dp).size(20.dp),
-                    tint = if (entry.isCoupon) Color(0xFF2867A8) else Color(0xFF16734F),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(entry.title, style = MaterialTheme.typography.bodyLarge, color = Color(0xFF172B45), fontWeight = FontWeight.SemiBold, maxLines = 2)
-                Text(entry.subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFF405875), maxLines = 2)
-            }
-            Spacer(Modifier.width(8.dp))
-            Text("+¥${DateUtils.money(entry.amount)}", style = MaterialTheme.typography.titleMedium, color = Color(0xFF08764F), fontWeight = FontWeight.Bold)
-            if (entry.manualSaving != null) {
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "删除这笔补录", modifier = Modifier.size(19.dp), tint = Color(0xFF52627D))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = RoundedCornerShape(11.dp), color = pale) {
+                    Icon(
+                        imageVector = if (entry.isCoupon) Icons.Rounded.Savings else Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.padding(9.dp).size(20.dp),
+                        tint = accent,
+                    )
                 }
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = if (entry.isCoupon) entry.title else manualCategory,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color(0xFF172B45),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = if (entry.isCoupon) entry.subtitle.substringBefore(" · ") else manualDetail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF526982),
+                        maxLines = 1,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "+¥${DateUtils.money(entry.amount)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color(0xFF08764F),
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = if (entry.isCoupon) "优惠抵扣" else "收入补充",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accent,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (entry.manualSaving != null) {
+                    IconButton(onClick = onDelete) {
+                        Icon(Icons.Rounded.Delete, contentDescription = "删除这笔补录", modifier = Modifier.size(18.dp), tint = Color(0xFF718198))
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(shape = RoundedCornerShape(50), color = pale) {
+                    Text(
+                        text = if (entry.isCoupon) "优惠券记录" else "补充记录",
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accent,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = DateUtils.formatShortDate(entry.timestamp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF718198),
+                )
+                Spacer(Modifier.width(5.dp))
+                Text("›", color = Color(0xFF91A0B2), style = MaterialTheme.typography.titleMedium)
             }
         }
     }
