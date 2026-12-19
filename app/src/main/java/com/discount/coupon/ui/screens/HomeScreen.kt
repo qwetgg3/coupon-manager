@@ -77,6 +77,7 @@ import com.discount.coupon.ui.AppViewModel
 import com.discount.coupon.ui.CouponSort
 import com.discount.coupon.ui.components.ConfirmDialog
 import com.discount.coupon.ui.components.EmptyState
+import com.discount.coupon.ui.components.GradientText
 import com.discount.coupon.ui.components.ManualSavingDialog
 import com.discount.coupon.ui.components.PlatformBadge
 import com.discount.coupon.ui.components.StatusPill
@@ -279,11 +280,9 @@ private fun HomeHeader(total: Int, onSettings: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                GradientText(
                     text = "优惠券管家",
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF183653),
                 )
                 Text(
                     text = if (total == 0) "开始记录你的第一张优惠券" else "共 $total 张优惠券，别让它们悄悄过期",
@@ -379,11 +378,9 @@ private fun SummaryCard(
                     modifier = Modifier.padding(bottom = 5.dp),
                 )
                 Spacer(Modifier.width(3.dp))
-                Text(
+                GradientText(
                     text = DateUtils.money(totalSaved),
-                    color = Color(0xFF183653),
-                    fontSize = 38.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.headlineLarge.copy(fontSize = 38.sp),
                     maxLines = 1,
                 )
             }
