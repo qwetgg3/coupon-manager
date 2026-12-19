@@ -52,6 +52,16 @@ import com.discount.coupon.ui.components.ScreenTopBar
 import com.discount.coupon.ui.theme.StatusPalette
 import com.discount.coupon.util.DateUtils
 
+private data class SavingsTimelineEntry(
+    val id: String,
+    val timestamp: Long,
+    val title: String,
+    val subtitle: String,
+    val amount: Double,
+    val isCoupon: Boolean,
+    val manualSaving: ManualSaving? = null,
+)
+
 /**
  * Ledger of hand-entered savings. Every record can be reviewed and removed,
  * which keeps the 累计已省 total explainable.
@@ -61,6 +71,31 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val savings by vm.manualSavings.collectAsStateWithLifecycle()
     val coupons by vm.coupons.collectAsStateWithLifecycle()
     val usedCoupons = remember(coupons) { coupons.filter { it.statusEnum == com.discount.coupon.data.CouponStatus.USED }.sortedByDescending { it.usedAt ?: it.updatedAt } }
+    val timeline = remember(savings, usedCoupons) {
+        val couponEntries = usedCoupons.map { coupon ->
+            val time = coupon.usedAt ?: coupon.updatedAt
+            SavingsTimelineEntry(
+                id = "coupon-${coupon.id}",
+                timestamp = time,
+                title = coupon.title.ifBlank { "优惠券" },
+                subtitle = "${coupon.platform.ifBlank { "优惠券" }} · ${DateUtils.formatDateTime(time)}",
+                amount = coupon.amount,
+                isCoupon = true,
+            )
+        }
+        val manualEntries = savings.map { saving ->
+            SavingsTimelineEntry(
+                id = "manual-${saving.id}",
+                timestamp = saving.createdAt,
+                title = saving.note.ifBlank { "手动补录" },
+                subtitle = "手动补录 · ${DateUtils.formatDateTime(saving.createdAt)}",
+                amount = saving.amount,
+                isCoupon = false,
+                manualSaving = saving,
+            )
+        }
+        (couponEntries + manualEntries).sortedByDescending { it.timestamp }
+    }
     val couponTotal by vm.couponUsedTotal.collectAsStateWithLifecycle()
     val manualTotal by vm.manualTotal.collectAsStateWithLifecycle()
     val usedTotal by vm.usedTotal.collectAsStateWithLifecycle()
@@ -104,39 +139,24 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
             }
 
             item {
-                SavingsSectionTitle(title = "优惠券省钱", subtitle = "已使用优惠券自动计入累计金额")
+                SavingsSectionTitle(title = "省钱记录", subtitle = "优惠券与手动补录按发生时间统一排列")
             }
-            if (usedCoupons.isEmpty()) {
-                item {
-                    GlassInfoCard(text = "还没有已使用的优惠券。回到首页，在优惠券卡片上点击「标记已用」，这里就会自动汇总。")
-                }
-            } else {
-                items(usedCoupons, key = { "coupon-${it.id}" }) { coupon ->
-                    CouponSavingRow(
-                        title = coupon.title.ifBlank { "优惠券" },
-                        platform = coupon.platform,
-                        amount = coupon.amount,
-                        timestamp = coupon.usedAt ?: coupon.updatedAt,
-                    )
-                }
-            }
-
-            item {
-                SavingsSectionTitle(title = "手动补录", subtitle = "结账抹零、现金优惠等没有对应优惠券的省钱")
-            }
-            if (savings.isEmpty()) {
+            if (timeline.isEmpty()) {
                 item {
                     EmptyState(
                         icon = Icons.Rounded.Savings,
-                        title = "还没有手动补录",
-                        subtitle = "优惠券省钱已在上方自动汇总；其他优惠可单笔记在这里",
+                        title = "还没有省钱记录",
+                        subtitle = "已使用的优惠券和手动补录都会自动显示在这里",
                         actionLabel = "新增补录",
                         onAction = { showDialog = true },
                     )
                 }
             } else {
-                items(savings, key = { it.id }) { item ->
-                    SavingRow(item = item, onDelete = { pendingDelete = item })
+                items(timeline, key = { it.id }) { entry ->
+                    SavingsTimelineRow(
+                        entry = entry,
+                        onDelete = { entry.manualSaving?.let { pendingDelete = it } },
+                    )
                 }
             }
         }
@@ -202,6 +222,47 @@ private fun SavingsHeader(manualTotal: Double, usedTotal: Double, couponTotal: D
             color = Color(0xFF34516F),
             style = MaterialTheme.typography.labelSmall,
         )
+    }
+}
+
+@Composable
+private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onDelete: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White.copy(alpha = 0.80f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.98f)),
+        shadowElevation = 10.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 15.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (entry.isCoupon) Color(0xFF3C91D8).copy(alpha = 0.13f)
+                    else Color(0xFF238B69).copy(alpha = 0.13f),
+            ) {
+                Icon(
+                    imageVector = if (entry.isCoupon) Icons.Rounded.Savings else Icons.Rounded.Add,
+                    contentDescription = null,
+                    modifier = Modifier.padding(9.dp).size(20.dp),
+                    tint = if (entry.isCoupon) Color(0xFF2867A8) else Color(0xFF16734F),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(entry.title, style = MaterialTheme.typography.bodyLarge, color = Color(0xFF172B45), fontWeight = FontWeight.SemiBold, maxLines = 2)
+                Text(entry.subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFF405875), maxLines = 2)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text("+¥${DateUtils.money(entry.amount)}", style = MaterialTheme.typography.titleMedium, color = Color(0xFF08764F), fontWeight = FontWeight.Bold)
+            if (entry.manualSaving != null) {
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Rounded.Delete, contentDescription = "删除这笔补录", modifier = Modifier.size(19.dp), tint = Color(0xFF52627D))
+                }
+            }
+        }
     }
 }
 
