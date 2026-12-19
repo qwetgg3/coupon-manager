@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     # The version-bump commit made by a manual download build should not start a duplicate build.
-    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'chore: bump app version for download')
+    if: ${{ github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'chore: bump app version for download') }}
     runs-on: ubuntu-latest
 
     steps:
