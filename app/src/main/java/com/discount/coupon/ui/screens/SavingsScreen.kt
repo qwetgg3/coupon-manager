@@ -94,7 +94,7 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Brush.linearGradient(listOf(Color(0xFFE6F4FF), Color(0xFFF4EEFF), Color(0xFFE8F8F2), Color(0xFFF8FBFF))))
+                .liquidGlassBackdrop()
                 .padding(innerPadding),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
