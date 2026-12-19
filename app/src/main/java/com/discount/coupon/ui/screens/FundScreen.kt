@@ -68,6 +68,11 @@ fun FundScreen(
     val actuals by vm.fundActuals.collectAsStateWithLifecycle()
     val navRows by vm.fundNavRows.collectAsStateWithLifecycle()
 
+    // 基金专区只保留这两只基金
+    val supportedFunds = builtInFunds.filter {
+        it.code == "020602" || it.code == "008163"
+    }
+
     var investingFund by remember { mutableStateOf<BuiltInFund?>(null) }
     var showHistoricalFundPicker by remember { mutableStateOf(false) }
     var historicalFund by remember { mutableStateOf<BuiltInFund?>(null) }
@@ -131,7 +136,7 @@ fun FundScreen(
                 }
             }
 
-            items(builtInFunds) { fund ->
+            items(supportedFunds) { fund ->
                 val rows = navRows
                     .filter { it.code == fund.code }
                     .sortedBy { it.navDate }
@@ -147,7 +152,7 @@ fun FundScreen(
                 )
             }
 
-            items(builtInFunds) { fund ->
+            items(supportedFunds) { fund ->
                 FundCard(
                     fund = fund,
                     expectedAmount = expectedFundAmount(total),
@@ -217,6 +222,10 @@ private fun HistoricalFundPickerDialog(
     onDismiss: () -> Unit,
     onSelect: (BuiltInFund) -> Unit
 ) {
+    val supportedFunds = builtInFunds.filter {
+        it.code == "020602" || it.code == "008163"
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -226,7 +235,7 @@ private fun HistoricalFundPickerDialog(
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                builtInFunds.forEach { fund ->
+                supportedFunds.forEach { fund ->
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
