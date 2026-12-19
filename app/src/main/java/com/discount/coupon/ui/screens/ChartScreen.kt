@@ -196,9 +196,9 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
                     Text(deltaText, color = if (delta >= 0) Color(0xFF168C78) else Color(0xFFB45B65), style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SummaryMetric("优惠券", SavingStats.couponTotal(periodEntries))
-                        SummaryMetric("手动补录", SavingStats.manualTotal(periodEntries))
-                        SummaryMetric("记录笔数", periodEntries.size.toDouble(), count = true)
+                        SummaryMetric("优惠券", SavingStats.couponTotal(periodEntries), modifier = Modifier.weight(1f))
+                        SummaryMetric("手动补录", SavingStats.manualTotal(periodEntries), modifier = Modifier.weight(1f))
+                        SummaryMetric("记录笔数", periodEntries.size.toDouble(), count = true, modifier = Modifier.weight(1f))
                     }
                 }
             }
