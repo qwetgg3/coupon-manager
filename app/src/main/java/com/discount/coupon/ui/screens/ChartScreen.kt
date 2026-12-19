@@ -164,7 +164,7 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = { ScreenTopBar(title = "省钱曲线", onBack = onBack) },
     ) { innerPadding ->
         LazyColumn(
