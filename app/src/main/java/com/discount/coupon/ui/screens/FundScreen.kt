@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -89,12 +90,12 @@ fun FundScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = 8.dp,
-                bottom = 40.dp
+                start = 16.dp,
+                end = 16.dp,
+                top = 10.dp,
+                bottom = 44.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
 
             item {
@@ -118,8 +119,9 @@ fun FundScreen(
                     Column(Modifier.weight(1f)) {
                         Text(
                             "净值行情",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
                             "天天基金历史净值 · 自动同步",
@@ -146,9 +148,11 @@ fun FundScreen(
 
             item {
                 Text(
-                    text = "内置基金",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 8.dp, start = 2.dp),
+                    text = "我的基金",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 10.dp, start = 2.dp),
                 )
             }
 
@@ -404,12 +408,14 @@ private fun FundNavCard(
     val change = latest?.dailyGrowthRate
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(10.dp, RoundedCornerShape(22.dp)),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
         border = BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = .7f)
+            MaterialTheme.colorScheme.outline.copy(alpha = .55f)
         ),
     ) {
         Column(Modifier.padding(14.dp)) {
@@ -484,7 +490,7 @@ private fun FundNavCard(
 
                     drawPath(
                         path,
-                        color = Color(0xFF13A783),
+                        color = Color(0xFF55D6FF),
                         style = Stroke(
                             width = 3.dp.toPx(),
                             cap = StrokeCap.Round
@@ -526,12 +532,14 @@ private fun ReinvestmentCard(total: Double) {
             .background(
                 brush = Brush.linearGradient(
                     listOf(
-                        Color(0xFF2F3A46),
-                        Color(0xFF141B22)
+                        Color(0xFF243F82),
+                        Color(0xFF182B58),
+                        Color(0xFF101A35)
                     )
                 ),
                 shape = RoundedCornerShape(26.dp),
             )
+            .shadow(16.dp, RoundedCornerShape(26.dp))
             .padding(horizontal = 20.dp, vertical = 20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -608,11 +616,11 @@ private fun FundCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
         border = BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.58f)
         ),
     ) {
         Column(
@@ -624,8 +632,8 @@ private fun FundCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                    contentColor = MaterialTheme.colorScheme.primary,
+                    color = Color(0xFF4C83FF).copy(alpha = 0.16f),
+                    contentColor = Color(0xFF78B7FF),
                 ) {
                     Icon(
                         Icons.Rounded.Savings,
