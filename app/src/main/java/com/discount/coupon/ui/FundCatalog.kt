@@ -1,3 +1,4 @@
+
 package com.discount.coupon.ui
 
 data class BuiltInFund(
@@ -17,11 +18,7 @@ val builtInFunds = listOf(
         name = "南方标普中国A股大盘红利低波50ETF联接A",
         tag = "ETF联接",
     ),
-    BuiltInFund(
-        code = "510300",
-        name = "沪深300ETF（场内）",
-        tag = "场内ETF",
-    ),
 )
 
-fun findBuiltInFund(code: String): BuiltInFund? = builtInFunds.firstOrNull { it.code == code }
+fun findBuiltInFund(code: String): BuiltInFund? =
+    builtInFunds.firstOrNull { it.code == code }
