@@ -342,11 +342,12 @@ private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit,
                     )
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
+                    GradientText(
                         text = "+¥${DateUtils.money(entry.amount)}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color(0xFF08764F),
-                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                        ),
+                        maxLines = 1,
                     )
                     Text(
                         text = if (entry.isCoupon) "优惠抵扣" else "收入补充",
