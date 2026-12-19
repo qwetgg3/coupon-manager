@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,9 @@ import com.discount.coupon.util.DateUtils
 @Composable
 fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val savings by vm.manualSavings.collectAsStateWithLifecycle()
+    val coupons by vm.coupons.collectAsStateWithLifecycle()
+    val usedCoupons = remember(coupons) { coupons.filter { it.statusEnum == com.discount.coupon.data.CouponStatus.USED }.sortedByDescending { it.usedAt ?: it.updatedAt } }
+    val couponTotal by vm.couponUsedTotal.collectAsStateWithLifecycle()
     val manualTotal by vm.manualTotal.collectAsStateWithLifecycle()
     val usedTotal by vm.usedTotal.collectAsStateWithLifecycle()
 
@@ -75,7 +79,7 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = { ScreenTopBar(title = "手动补录", onBack = onBack) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
@@ -91,20 +95,42 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .background(Brush.linearGradient(listOf(Color(0xFFE6F4FF), Color(0xFFF4EEFF), Color(0xFFE8F8F2), Color(0xFFF8FBFF))))
                 .padding(innerPadding),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                SavingsHeader(manualTotal = manualTotal, usedTotal = usedTotal)
+                SavingsHeader(manualTotal = manualTotal, usedTotal = usedTotal, couponTotal = couponTotal)
             }
 
+            item {
+                SavingsSectionTitle(title = "优惠券省钱", subtitle = "已使用优惠券自动计入累计金额")
+            }
+            if (usedCoupons.isEmpty()) {
+                item {
+                    GlassInfoCard(text = "还没有已使用的优惠券。回到首页，在优惠券卡片上点击「标记已用」，这里就会自动汇总。")
+                }
+            } else {
+                items(usedCoupons, key = { "coupon-${it.id}" }) { coupon ->
+                    CouponSavingRow(
+                        title = coupon.title.ifBlank { "优惠券" },
+                        platform = coupon.platform,
+                        amount = coupon.amount,
+                        timestamp = coupon.usedAt ?: coupon.updatedAt,
+                    )
+                }
+            }
+
+            item {
+                SavingsSectionTitle(title = "手动补录", subtitle = "结账抹零、现金优惠等没有对应优惠券的省钱")
+            }
             if (savings.isEmpty()) {
                 item {
                     EmptyState(
                         icon = Icons.Rounded.Savings,
                         title = "还没有手动补录",
-                        subtitle = "结账抹零、现金优惠等没有对应优惠券的省钱，都可以单笔记在这里",
+                        subtitle = "优惠券省钱已在上方自动汇总；其他优惠可单笔记在这里",
                         actionLabel = "新增补录",
                         onAction = { showDialog = true },
                     )
@@ -137,19 +163,19 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun SavingsHeader(manualTotal: Double, usedTotal: Double) {
+private fun SavingsHeader(manualTotal: Double, usedTotal: Double, couponTotal: Double) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                brush = Brush.linearGradient(listOf(Color(0xFF2FB57A), Color(0xFF138F5B))),
+                brush = Brush.linearGradient(listOf(Color(0xDFFFFFFF), Color(0xBFE3F3FF), Color(0xCFEDE7FF))),
                 shape = RoundedCornerShape(26.dp),
             )
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
         Text(
-            text = "手动补录总额",
-            color = Color.White.copy(alpha = 0.85f),
+            text = "累计已省",
+            color = Color(0xFF34516F),
             style = MaterialTheme.typography.labelMedium,
             letterSpacing = 1.sp,
         )
@@ -157,7 +183,7 @@ private fun SavingsHeader(manualTotal: Double, usedTotal: Double) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = "¥",
-                color = Color.White.copy(alpha = 0.9f),
+                color = Color(0xFF34516F),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = 5.dp),
@@ -165,7 +191,7 @@ private fun SavingsHeader(manualTotal: Double, usedTotal: Double) {
             Spacer(Modifier.width(3.dp))
             Text(
                 text = DateUtils.money(manualTotal),
-                color = Color.White,
+                color = Color(0xFF183653),
                 fontSize = 34.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
@@ -173,8 +199,8 @@ private fun SavingsHeader(manualTotal: Double, usedTotal: Double) {
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "累计已省 ¥${DateUtils.money(usedTotal)}（含手动补录；和基金投入分开计算）",
-            color = Color.White.copy(alpha = 0.85f),
+            text = "优惠券 ¥${DateUtils.money(couponTotal)}  ·  手动补录 ¥${DateUtils.money(manualTotal)}",
+            color = Color(0xFF34516F),
             style = MaterialTheme.typography.labelSmall,
         )
     }
@@ -185,8 +211,8 @@ private fun SavingRow(item: ManualSaving, onDelete: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        color = Color.White.copy(alpha = 0.62f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
     ) {
         Row(
             modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
@@ -219,6 +245,52 @@ private fun SavingRow(item: ManualSaving, onDelete: () -> Unit) {
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+
+@Composable
+private fun SavingsSectionTitle(title: String, subtitle: String) {
+    Column(modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun GlassInfoCard(text: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White.copy(alpha = 0.56f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.9f)),
+    ) {
+        Text(text, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun CouponSavingRow(title: String, platform: String, amount: Double, timestamp: Long) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White.copy(alpha = 0.62f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF62B99A).copy(alpha = 0.16f)) {
+                Icon(Icons.Rounded.Savings, contentDescription = null, modifier = Modifier.padding(9.dp).size(20.dp), tint = Color(0xFF238B69))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text("${platform.ifBlank { "优惠券" }} · ${DateUtils.formatDateTime(timestamp)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text("+¥${DateUtils.money(amount)}", style = MaterialTheme.typography.titleMedium, color = Color(0xFF16845F), fontWeight = FontWeight.Bold)
         }
     }
 }
