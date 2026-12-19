@@ -73,259 +73,197 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private enum class DayView(val label: String) {
-    FIRST_HALF("上半月"),
-    SECOND_HALF("下半月"),
-    WEEK("最近一周"),
-}
-
-private enum class MarkerMode {
-    ALL,
-    NONE,
-}
-
-private data class DayRange(val start: LocalDate, val end: LocalDate)
+private enum class MarkerMode { ALL, NONE }
 
 @Composable
 fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
     val coupons by vm.coupons.collectAsStateWithLifecycle()
     val manualSavings by vm.manualSavings.collectAsStateWithLifecycle()
     val zone = remember { ZoneId.systemDefault() }
-    val today = remember { LocalDate.now() }
+    val today = remember { LocalDate.now(zone) }
     val entries = remember(coupons, manualSavings) { SavingStats.entries(coupons, manualSavings) }
-
-    var granularity by remember { mutableStateOf(ChartGranularity.DAY) }
-    var dayView by remember { mutableStateOf(DayView.FIRST_HALF) }
-    var monthPage by remember { mutableStateOf(Int.MAX_VALUE) }
-    var yearPage by remember { mutableStateOf(Int.MAX_VALUE) }
-    var weekDetail by remember { mutableStateOf<DayRange?>(null) }
+    var granularity by remember { mutableStateOf(ChartGranularity.MONTH) }
+    var periodOffset by remember { mutableStateOf(0) }
     var selectedKey by remember { mutableStateOf<String?>(null) }
 
-    val daySeries = remember(entries, dayView, today) {
-        when (dayView) {
-            DayView.FIRST_HALF -> SavingStats.daySeries(entries, today.minusDays(29), today.minusDays(15), zone)
-            DayView.SECOND_HALF -> SavingStats.daySeries(entries, today.minusDays(14), today, zone)
-            DayView.WEEK -> SavingStats.daySeries(entries, today.minusDays(6), today, zone)
+    val month = remember(today, periodOffset) { java.time.YearMonth.from(today).plusMonths(periodOffset.toLong()) }
+    val year = remember(today, periodOffset) { today.year + periodOffset }
+    val weekStart = remember(today, periodOffset) {
+        today.minusDays((today.dayOfWeek.value - 1).toLong()).plusWeeks(periodOffset.toLong())
+    }
+    val currentSeries = remember(entries, granularity, month, year, weekStart) {
+        when (granularity) {
+            ChartGranularity.WEEK -> SavingStats.daySeries(entries, weekStart, weekStart.plusDays(6), zone)
+            ChartGranularity.MONTH -> SavingStats.daySeries(entries, month.atDay(1), month.atEndOfMonth(), zone)
+            ChartGranularity.YEAR -> SavingStats.monthSeries(entries, java.time.YearMonth.of(year, 1), java.time.YearMonth.of(year, 12), zone)
+            ChartGranularity.ALL -> {
+                val first = entries.minOfOrNull { java.time.Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate() }
+                    ?.let { java.time.YearMonth.from(it) } ?: java.time.YearMonth.from(today)
+                SavingStats.monthSeries(entries, first, java.time.YearMonth.from(today), zone)
+            }
         }
     }
-    val monthBuckets = remember(entries, today) { SavingStats.bucketedSeries(entries, 7, today, zone) }
-    val yearBuckets = remember(entries, today) { SavingStats.bucketedSeries(entries, 15, today, zone) }
-    val monthPageCount = ((monthBuckets.size + 11) / 12).coerceAtLeast(1)
-    val monthCurrentPage = monthPage.coerceIn(0, monthPageCount - 1)
-    val monthPagePoints = remember(monthBuckets, monthCurrentPage) {
-        monthBuckets.drop(monthCurrentPage * 12).take(12)
+    val periodEntries = remember(entries, granularity, month, year, weekStart) {
+        when (granularity) {
+            ChartGranularity.WEEK -> entries.filter { val d = java.time.Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate(); !d.isBefore(weekStart) && !d.isAfter(weekStart.plusDays(6)) }
+            ChartGranularity.MONTH -> entries.filter { java.time.YearMonth.from(java.time.Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate()) == month }
+            ChartGranularity.YEAR -> entries.filter { java.time.Instant.ofEpochMilli(it.time).atZone(zone).year == year }
+            ChartGranularity.ALL -> entries
+        }
     }
-    val yearPageCount = ((yearBuckets.size + 23) / 24).coerceAtLeast(1)
-    val yearCurrentPage = yearPage.coerceIn(0, yearPageCount - 1)
-    val yearPagePoints = remember(yearBuckets, yearCurrentPage) {
-        yearBuckets.drop(yearCurrentPage * 24).take(24)
+    val previousEntries = remember(entries, granularity, month, year, weekStart) {
+        when (granularity) {
+            ChartGranularity.WEEK -> entries.filter { val d = java.time.Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate(); !d.isBefore(weekStart.minusWeeks(1)) && d.isBefore(weekStart) }
+            ChartGranularity.MONTH -> {
+                val previous = month.minusMonths(1)
+                entries.filter { java.time.YearMonth.from(java.time.Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate()) == previous }
+            }
+            ChartGranularity.YEAR -> entries.filter { java.time.Instant.ofEpochMilli(it.time).atZone(zone).year == year - 1 }
+            ChartGranularity.ALL -> emptyList()
+        }
     }
-    val weekDetailSeries = remember(entries, weekDetail) {
-        weekDetail?.let { SavingStats.daySeries(entries, it.start, it.end, zone) } ?: emptyList()
+    val total = SavingStats.total(periodEntries)
+    val previousTotal = SavingStats.total(previousEntries)
+    val delta = total - previousTotal
+    val deltaText = if (granularity == ChartGranularity.ALL) "全部历史累计" else {
+        val sign = if (delta >= 0) "+" else "−"
+        "较上一周期 $sign¥${DateUtils.money(kotlin.math.abs(delta))}"
     }
-
-    val currentSeries = when (granularity) {
-        ChartGranularity.DAY -> daySeries
-        ChartGranularity.MONTH -> if (weekDetail != null) weekDetailSeries else monthPagePoints
-        ChartGranularity.YEAR -> yearPagePoints
+    val rangeText = when (granularity) {
+        ChartGranularity.WEEK -> "${weekStart} 至 ${weekStart.plusDays(6)}"
+        ChartGranularity.MONTH -> "${month.year}年${month.monthValue}月"
+        ChartGranularity.YEAR -> "${year}年"
+        ChartGranularity.ALL -> "从第一笔省钱记录至今"
     }
-    val markerMode = if (granularity == ChartGranularity.YEAR) MarkerMode.NONE else MarkerMode.ALL
-    val total = remember(currentSeries) { currentSeries.sumOf { it.amount } }
-    val activePeriods = remember(currentSeries) { currentSeries.count { it.amount > 0 } }
     val selectedPoint = currentSeries.firstOrNull { it.key == selectedKey }
-
-    val rangeText = when {
-        granularity == ChartGranularity.DAY -> when (dayView) {
-            DayView.FIRST_HALF -> "最近一个月的上半月（${dateRange(today.minusDays(29), today.minusDays(15))}，15 天）"
-            DayView.SECOND_HALF -> "最近一个月的下半月（${dateRange(today.minusDays(14), today)}，15 天）"
-            DayView.WEEK -> "最近一周（${dateRange(today.minusDays(6), today)}，7 天）"
-        }
-        granularity == ChartGranularity.MONTH && weekDetail != null ->
-            "${dateRange(weekDetail!!.start, weekDetail!!.end)}，每天一个数据点"
-        granularity == ChartGranularity.MONTH ->
-            "${pageRangeText(monthPagePoints)}（每 7 天一个数据点，每 12 个点一页）"
-        else ->
-            "${pageRangeText(yearPagePoints)}（每 15 天一个数据点，每 24 个点一页）"
-    }
-    val chartTitle = when {
-        granularity == ChartGranularity.DAY -> "金额趋势"
-        granularity == ChartGranularity.MONTH && weekDetail != null -> "7天每日曲线"
-        granularity == ChartGranularity.MONTH -> "每7天金额趋势"
-        else -> "每15天金额趋势"
-    }
-    val hint = when {
-        granularity == ChartGranularity.DAY ->
-            "点击数据点查看当天的优惠券与补录明细。"
-        granularity == ChartGranularity.MONTH && weekDetail != null ->
-            "这是所选 7 天的每日曲线，点击数据点查看当天明细。"
-        granularity == ChartGranularity.MONTH ->
-            "点击每 7 天的数据点，查看该 7 天的每日曲线。"
-        else ->
-            "每年曲线以 15 天为一个数据点，每 24 个点生成一页，不显示可点击数据点。"
-    }
+    val sources = remember(periodEntries) { SavingStats.sourceTotals(periodEntries).take(6) }
 
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = { ScreenTopBar(title = "省钱曲线", onBack = onBack) },
+        topBar = { ScreenTopBar(title = "省钱数据中心", onBack = onBack) },
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .liquidGlassBackdrop()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize().liquidGlassBackdrop().padding(innerPadding),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                Text(
-                    text = "已使用优惠券与手动补录会出现在曲线中；已过期优惠券不计入金额。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     ChartGranularity.entries.forEach { option ->
                         FilterChip(
                             selected = granularity == option,
-                            onClick = {
-                                granularity = option
-                                selectedKey = null
-                                weekDetail = null
-                            },
+                            onClick = { granularity = option; periodOffset = 0; selectedKey = null },
                             label = { Text(option.label) },
                         )
                     }
                 }
             }
-
-            if (granularity == ChartGranularity.DAY) {
+            if (granularity != ChartGranularity.ALL) {
                 item {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White.copy(alpha = 0.70f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.90f)),
                     ) {
-                        DayView.entries.forEach { option ->
-                            FilterChip(
-                                selected = dayView == option,
-                                onClick = {
-                                    dayView = option
-                                    selectedKey = null
-                                },
-                                label = { Text(option.label) },
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            TextButton(onClick = { periodOffset--; selectedKey = null }) { Text("‹ 上一周期") }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(rangeText, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text(if (periodOffset == 0) "当前周期" else "${kotlin.math.abs(periodOffset)} 个周期前", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = { periodOffset++; selectedKey = null }, enabled = periodOffset < 0) { Text("下一周期 ›") }
                         }
                     }
                 }
             }
-
-            if (granularity == ChartGranularity.MONTH) {
-                item {
-                    if (weekDetail != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedButton(
-                                onClick = {
-                                    weekDetail = null
-                                    selectedKey = null
-                                },
-                            ) { Text("返回每月曲线") }
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = "7天每日曲线",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    } else {
-                        PageControls(
-                            page = monthCurrentPage,
-                            pageCount = monthPageCount,
-                            rangeText = pageRangeText(monthPagePoints),
-                            onPrev = {
-                                monthPage = (monthCurrentPage - 1).coerceAtLeast(0)
-                                selectedKey = null
-                            },
-                            onNext = {
-                                monthPage = (monthCurrentPage + 1).coerceAtMost(monthPageCount - 1)
-                                selectedKey = null
-                            },
-                        )
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(Brush.linearGradient(listOf(Color(0xEFFFFFFF), Color(0xDDE4F2FF), Color(0xDDEBE7FF))), RoundedCornerShape(24.dp))
+                        .then(rememberGlassLight(Color(0xFF3985C8)))
+                        .padding(18.dp),
+                ) {
+                    Text(if (granularity == ChartGranularity.ALL) "累计实际省钱" else "本周期实际省钱", color = Color(0xFF36516D), style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(5.dp))
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("¥", color = Color(0xFF36516D), fontSize = 19.sp, modifier = Modifier.padding(bottom = 5.dp))
+                        GradientText(DateUtils.money(total), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 36.sp), maxLines = 1)
+                    }
+                    Text(deltaText, color = if (delta >= 0) Color(0xFF168C78) else Color(0xFFB45B65), style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SummaryMetric("优惠券", SavingStats.couponTotal(periodEntries))
+                        SummaryMetric("手动补录", SavingStats.manualTotal(periodEntries))
+                        SummaryMetric("记录笔数", periodEntries.size.toDouble(), count = true)
                     }
                 }
             }
-
-            if (granularity == ChartGranularity.YEAR) {
-                item {
-                    PageControls(
-                        page = yearCurrentPage,
-                        pageCount = yearPageCount,
-                        rangeText = pageRangeText(yearPagePoints),
-                        onPrev = {
-                            yearPage = (yearCurrentPage - 1).coerceAtLeast(0)
-                            selectedKey = null
-                        },
-                        onNext = {
-                            yearPage = (yearCurrentPage + 1).coerceAtMost(yearPageCount - 1)
-                            selectedKey = null
-                        },
-                    )
-                }
-            }
-
-            item {
-                Text(
-                    text = rangeText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            item {
-                ChartSummaryCard(
-                    title = "${granularity.label}合计",
-                    total = total,
-                    subtitle = "当前视图共 $activePeriods 个周期有省钱记录",
-                )
-            }
-
             item {
                 ChartCard(
                     series = currentSeries,
                     selectedKey = selectedKey,
-                    markerMode = markerMode,
-                    title = chartTitle,
-                    onSelect = { key ->
-                        if (granularity == ChartGranularity.MONTH && weekDetail == null) {
-                            val bucket = monthPagePoints.firstOrNull { it.key == key }
-                            val start = bucket?.startDate
-                            val end = bucket?.endDate
-                            if (start != null && end != null) {
-                                weekDetail = DayRange(start, end)
-                                selectedKey = null
-                            }
-                        } else if (granularity != ChartGranularity.YEAR) {
-                            selectedKey = key
-                        }
+                    markerMode = MarkerMode.ALL,
+                    title = when (granularity) {
+                        ChartGranularity.WEEK -> "近7天每日变化"
+                        ChartGranularity.MONTH -> "本月每日变化"
+                        ChartGranularity.YEAR -> "年度月度变化"
+                        ChartGranularity.ALL -> "历史月度变化"
                     },
+                    onSelect = { selectedKey = it },
                 )
             }
-
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(Color.White.copy(alpha = 0.76f), RoundedCornerShape(22.dp))
+                        .then(rememberGlassLight(Color(0xFF168C78)))
+                        .padding(16.dp),
+                ) {
+                    Text("省钱来源", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(10.dp))
+                    if (sources.isEmpty()) {
+                        Text("当前周期暂无记录", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        sources.forEach { (name, amount) ->
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 5.dp)) {
+                                Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                Text("¥${DateUtils.money(amount)}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            }
+                            val fraction = if (total > 0) (amount / total).toFloat().coerceIn(0f, 1f) else 0f
+                            androidx.compose.foundation.layout.Box(
+                                Modifier.fillMaxWidth().height(6.dp).background(Color(0xFFE7EDF4), RoundedCornerShape(50))
+                            ) {
+                                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(fraction).height(6.dp).background(Color(0xFF279D91), RoundedCornerShape(50)))
+                            }
+                        }
+                    }
+                }
+            }
             item {
                 Text(
-                    text = hint,
+                    "统计口径：已使用优惠券按实际使用时间计入；手动补录按记录时间计入；已过期优惠券不计入。月份和年份均按自然日历统计。",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
     }
+    if (selectedPoint != null) {
+        SavingDetailDialog(point = selectedPoint, onDismiss = { selectedKey = null })
+    }
+}
 
-    if (selectedPoint != null && granularity != ChartGranularity.YEAR) {
-        SavingDetailDialog(
-            point = selectedPoint,
-            onDismiss = { selectedKey = null },
-        )
+@Composable
+private fun SummaryMetric(label: String, value: Double, count: Boolean = false) {
+    Column(
+        modifier = Modifier.weight(1f).background(Color.White.copy(alpha = 0.52f), RoundedCornerShape(14.dp)).padding(10.dp)
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF526A86), maxLines = 1)
+        Text(if (count) value.toInt().toString() else "¥${DateUtils.money(value)}", style = MaterialTheme.typography.titleSmall, color = Color(0xFF24415F), fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
