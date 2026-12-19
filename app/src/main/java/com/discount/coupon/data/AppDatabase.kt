@@ -1,0 +1,127 @@
+package com.discount.coupon.data
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+@Database(
+    entities = [
+        Coupon::class,
+        ManualSaving::class,
+        FundSettings::class,
+        FundActual::class,
+        FundInvestment::class,
+        FundNav::class,
+    ],
+    version = 7,
+    exportSchema = false,
+)
+abstract class AppDatabase : RoomDatabase() {
+
+    abstract fun couponDao(): CouponDao
+
+    abstract fun manualSavingDao(): ManualSavingDao
+
+    abstract fun fundSettingsDao(): FundSettingsDao
+
+    abstract fun fundActualDao(): FundActualDao
+
+    abstract fun fundInvestmentDao(): FundInvestmentDao
+
+    abstract fun fundNavDao(): FundNavDao
+
+    companion object {
+        /** v1 stored only coupons; v2 adds the hand-entered savings ledger. */
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `manual_savings` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`amount` REAL NOT NULL, " +
+                        "`note` TEXT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL)"
+                )
+            }
+        }
+
+        /** v3 briefly stored per-fund amounts; v4 replaces them with a baseline. */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) = Unit
+        }
+
+        /**
+         * v4 links 优惠再投资金额 back to 累计已省, but freezes today's total as a
+         * baseline so the fund starts at 0 and only future savings flow in.
+         */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `fund_settings` (" +
+                        "`id` INTEGER NOT NULL, " +
+                        "`baseline` REAL NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "INSERT OR REPLACE INTO `fund_settings` (`id`, `baseline`) " +
+                        "SELECT 1, " +
+                        "COALESCE((SELECT SUM(`amount`) FROM `coupons` WHERE `status` = 'USED'), 0) + " +
+                        "COALESCE((SELECT SUM(`amount`) FROM `manual_savings`), 0)"
+                )
+                db.execSQL("DROP TABLE IF EXISTS `fund_positions`")
+            }
+        }
+
+        /** v5 adds per-fund actual investment amounts (manually entered). */
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `fund_actuals` (" +
+                        "`code` TEXT NOT NULL, " +
+                        "`amount` REAL NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`code`))"
+                )
+            }
+        }
+
+        /** v6 adds per-investment records so actual investment accumulates over time. */
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `fund_investments` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`code` TEXT NOT NULL, " +
+                        "`amount` REAL NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "INSERT INTO `fund_investments` (`code`, `amount`, `createdAt`) " +
+                        "SELECT `code`, `amount`, `updatedAt` FROM `fund_actuals` WHERE `amount` > 0"
+                )
+            }
+        }
+
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `fund_nav_history` (`code` TEXT NOT NULL, `navDate` TEXT NOT NULL, `unitNav` REAL NOT NULL, `accumulatedNav` REAL, `dailyGrowthRate` REAL, `source` TEXT NOT NULL, `fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`code`, `navDate`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_fund_nav_history_code_navDate` ON `fund_nav_history` (`code`, `navDate`)")
+            }
+        }
+
+        /**
+         * Builds a database instance. Caching lives in [com.discount.coupon.AppContainer]
+         * so every Application (and every Robolectric test) gets its own instance.
+         */
+        fun create(context: Context): AppDatabase =
+            Room.databaseBuilder(
+                context.applicationContext,
+                AppDatabase::class.java,
+                "discount.db"
+            )
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .build()
+    }
+}

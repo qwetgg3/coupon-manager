@@ -1,0 +1,224 @@
+package com.discount.coupon.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.discount.coupon.data.ManualSaving
+import com.discount.coupon.ui.AppViewModel
+import com.discount.coupon.ui.components.ConfirmDialog
+import com.discount.coupon.ui.components.EmptyState
+import com.discount.coupon.ui.components.ManualSavingDialog
+import com.discount.coupon.ui.components.ScreenTopBar
+import com.discount.coupon.ui.theme.StatusPalette
+import com.discount.coupon.util.DateUtils
+
+/**
+ * Ledger of hand-entered savings. Every record can be reviewed and removed,
+ * which keeps the 累计已省 total explainable.
+ */
+@Composable
+fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
+    val savings by vm.manualSavings.collectAsStateWithLifecycle()
+    val manualTotal by vm.manualTotal.collectAsStateWithLifecycle()
+    val usedTotal by vm.usedTotal.collectAsStateWithLifecycle()
+
+    var showDialog by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<ManualSaving?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(vm.message) {
+        val message = vm.message
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            vm.consumeMessage()
+        }
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { ScreenTopBar(title = "手动补录", onBack = onBack) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { showDialog = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                text = { Text("新增补录", fontWeight = FontWeight.SemiBold) },
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 110.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                SavingsHeader(manualTotal = manualTotal, usedTotal = usedTotal)
+            }
+
+            if (savings.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = Icons.Rounded.Savings,
+                        title = "还没有手动补录",
+                        subtitle = "结账抹零、现金优惠等没有对应优惠券的省钱，都可以单笔记在这里",
+                        actionLabel = "新增补录",
+                        onAction = { showDialog = true },
+                    )
+                }
+            } else {
+                items(savings, key = { it.id }) { item ->
+                    SavingRow(item = item, onDelete = { pendingDelete = item })
+                }
+            }
+        }
+    }
+
+    if (showDialog) {
+        ManualSavingDialog(
+            onDismiss = { showDialog = false },
+            onConfirm = { amount, note -> vm.addManualSaving(amount, note) },
+        )
+    }
+
+    pendingDelete?.let { item ->
+        ConfirmDialog(
+            title = "删除这笔补录",
+            message = "删除后，「累计已省」会相应减少 ¥${DateUtils.money(item.amount)}。",
+            confirmText = "删除",
+            destructive = true,
+            onConfirm = { vm.deleteManualSaving(item) },
+            onDismiss = { pendingDelete = null },
+        )
+    }
+}
+
+@Composable
+private fun SavingsHeader(manualTotal: Double, usedTotal: Double) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                brush = Brush.linearGradient(listOf(Color(0xFF2FB57A), Color(0xFF138F5B))),
+                shape = RoundedCornerShape(26.dp),
+            )
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+    ) {
+        Text(
+            text = "手动补录总额",
+            color = Color.White.copy(alpha = 0.85f),
+            style = MaterialTheme.typography.labelMedium,
+            letterSpacing = 1.sp,
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = "¥",
+                color = Color.White.copy(alpha = 0.9f),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 5.dp),
+            )
+            Spacer(Modifier.width(3.dp))
+            Text(
+                text = DateUtils.money(manualTotal),
+                color = Color.White,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "累计已省 ¥${DateUtils.money(usedTotal)}（含手动补录；和基金投入分开计算）",
+            color = Color.White.copy(alpha = 0.85f),
+            style = MaterialTheme.typography.labelSmall,
+        )
+    }
+}
+
+@Composable
+private fun SavingRow(item: ManualSaving, onDelete: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.note.ifBlank { "手动补录" },
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = DateUtils.formatDateTime(item.createdAt),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = "+¥${DateUtils.money(item.amount)}",
+                style = MaterialTheme.typography.titleMedium,
+                color = StatusPalette.unused,
+                fontWeight = FontWeight.Bold,
+            )
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Rounded.Delete,
+                    contentDescription = "删除这笔补录",
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
