@@ -79,7 +79,7 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
 
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = { ScreenTopBar(title = "手动补录", onBack = onBack) },
+        topBar = { ScreenTopBar(title = "省钱明细", onBack = onBack) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -189,7 +189,7 @@ private fun SavingsHeader(manualTotal: Double, usedTotal: Double, couponTotal: D
             )
             Spacer(Modifier.width(3.dp))
             Text(
-                text = DateUtils.money(manualTotal),
+                text = DateUtils.money(usedTotal),
                 color = Color(0xFF183653),
                 fontSize = 34.sp,
                 fontWeight = FontWeight.ExtraBold,
