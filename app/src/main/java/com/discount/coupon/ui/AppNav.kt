@@ -1,6 +1,7 @@
 package com.discount.coupon.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -19,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
@@ -60,11 +62,22 @@ fun DiscountNavHost(vm: AppViewModel) {
         bottomBar = {
             if (showBottomBar) {
                 Surface(
-                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+                    modifier = Modifier
+                        .padding(start = 14.dp, end = 14.dp, bottom = 8.dp)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0xFF1B3155).copy(alpha = 0.98f),
+                                    Color(0xFF101D35).copy(alpha = 0.98f),
+                                    Color(0xFF211D43).copy(alpha = 0.98f),
+                                )
+                            ),
+                            RoundedCornerShape(25.dp)
+                        ),
                     shape = RoundedCornerShape(25.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-                    shadowElevation = 16.dp,
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, Color(0xFF71D9FF).copy(alpha = 0.30f)),
+                    shadowElevation = 20.dp,
                 ) {
                     NavigationBar(
                         containerColor = Color.Transparent,
@@ -95,11 +108,11 @@ fun DiscountNavHost(vm: AppViewModel) {
                                 label = { Text(destination.label) },
                                 alwaysShowLabel = true,
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    selectedIconColor = Color(0xFF8BE7FF),
+                                    selectedTextColor = Color(0xFF8BE7FF),
+                                    indicatorColor = Color(0xFF5BCFFF).copy(alpha = 0.18f),
+                                    unselectedIconColor = Color(0xFF91A5C5),
+                                    unselectedTextColor = Color(0xFF91A5C5),
                                 ),
                             )
                         }
