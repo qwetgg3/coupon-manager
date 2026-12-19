@@ -17,7 +17,7 @@ fun expectedFundAmount(reinvestTotal: Double): Double =
  * 单笔基金投资记录。
  *
  * 旧记录保留原金额和创建时间；
- * 历史补录记录可以保存投入日期，并根据历史净值估算份额。
+ * 历史补录记录保存投入时间、净值和估算份额。
  */
 @Entity(tableName = "fund_investments")
 data class FundInvestment(
@@ -26,19 +26,19 @@ data class FundInvestment(
 
     val code: String,
 
-    /** 实际投入金额，单位：元。 */
+    /** 实际投入金额，单位：元，精确到分。 */
     val amount: Double,
 
     /** 记录创建时间，保留兼容旧数据。 */
     val createdAt: Long = System.currentTimeMillis(),
 
-    /** 投入日期，格式 yyyy-MM-dd；旧记录默认空。 */
+    /** 投入时间，格式 yyyy-MM-dd HH:mm；旧记录为空。 */
     val tradeDate: String? = null,
 
-    /** 买入确认单位净值；尚未确认时为空。 */
+    /** 买入确认或历史估算单位净值。 */
     val unitNav: Double? = null,
 
-    /** 买入份额；尚未计算时为空。 */
+    /** 买入或历史估算份额。 */
     val shares: Double? = null,
 
     /** 实际申购费用，单位：元。 */
