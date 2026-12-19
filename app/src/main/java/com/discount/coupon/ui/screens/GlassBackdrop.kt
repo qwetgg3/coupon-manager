@@ -32,7 +32,7 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
     drawBehind {
         drawRect(
             Brush.linearGradient(
-                listOf(Color(0xFFE8F5FF), Color(0xFFF2EDFF), Color(0xFFE7F8F2), Color(0xFFF8FBFF)),
+                listOf(Color(0xFFDDF0FF), Color(0xFFE9E1FF), Color(0xFFDDF5EA), Color(0xFFF7FBFF)),
                 start = Offset.Zero,
                 end = Offset(size.width, size.height),
             ),
@@ -40,7 +40,7 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
         val x = size.width * progress.value
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color.White.copy(alpha = 0.82f), Color(0xFF8FCFFF).copy(alpha = 0.28f), Color.Transparent),
+                listOf(Color.White.copy(alpha = 0.92f), Color(0xFF65B9F2).copy(alpha = 0.42f), Color.Transparent),
                 center = Offset(x, size.height * 0.18f),
                 radius = size.width * 0.72f,
             ),
@@ -49,7 +49,7 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
         )
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color(0xFFB7A8FF).copy(alpha = 0.26f), Color.Transparent),
+                listOf(Color(0xFF9B83F5).copy(alpha = 0.38f), Color.Transparent),
                 center = Offset(size.width * (1.15f - progress.value * 0.35f), size.height * 0.82f),
                 radius = size.width * 0.58f,
             ),
@@ -58,13 +58,13 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
         )
         drawRect(
             Brush.linearGradient(
-                listOf(Color.Transparent, Color.White.copy(alpha = 0.18f), Color.Transparent),
+                listOf(Color.Transparent, Color.White.copy(alpha = 0.28f), Color.Transparent),
                 start = Offset(x - size.width * 0.32f, 0f),
                 end = Offset(x + size.width * 0.32f, size.height),
             ),
         )
         drawLine(
-            color = Color.White.copy(alpha = 0.20f),
+            color = Color(0xFF8BCBFF).copy(alpha = 0.34f),
             start = Offset(x - size.width * 0.22f, 0f),
             end = Offset(x + size.width * 0.12f, size.height),
             strokeWidth = 1.2f,
