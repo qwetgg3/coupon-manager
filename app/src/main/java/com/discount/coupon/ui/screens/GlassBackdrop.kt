@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
@@ -118,6 +119,7 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
                 end = Offset(beamX + size.width * 0.24f, size.height),
             )
         )
+        drawRainDroplets(progress)
     }
 }
 
@@ -265,5 +267,56 @@ internal fun Modifier.savingsGlassBackdrop(): Modifier = composed {
                 end = Offset(size.width * (0.52f - phase * 0.35f), size.height),
             )
         )
+        drawRainDroplets(phase)
+    }
+}
+
+
+/**
+ * Subtle animated water beads and rain trails on the glass plane.
+ * Positions drift slowly with the ambient light phase; highlights remain
+ * small enough to keep text and controls readable.
+ */
+private fun DrawScope.drawRainDroplets(phase: Float) {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return
+
+    for (i in 0 until 42) {
+        val seed = i.toFloat()
+        val baseX = ((seed * 0.6180339f + 0.11f) % 1f) * w
+        val baseY = ((seed * 0.371f + 0.07f) % 1f) * h
+        val drift = (phase * 0.055f * h)
+        val y = (baseY + drift + h) % h
+        val radius = (1.5f + (i % 4) * 0.72f).dp.toPx()
+        val alpha = 0.12f + (i % 5) * 0.025f
+        val center = Offset(baseX, y)
+
+        drawCircle(
+            color = Color(0xFF79B9E8).copy(alpha = alpha),
+            radius = radius,
+            center = center,
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = alpha + 0.22f),
+            radius = radius * 0.58f,
+            center = Offset(baseX - radius * 0.28f, y - radius * 0.30f),
+        )
+        drawLine(
+            color = Color.White.copy(alpha = alpha * 0.72f),
+            start = Offset(baseX - radius * 0.35f, y - radius * 0.72f),
+            end = Offset(baseX + radius * 0.24f, y - radius * 0.24f),
+            strokeWidth = (0.55f).dp.toPx(),
+        )
+
+        if (i % 3 == 0) {
+            val trail = (5f + (i % 4) * 2f).dp.toPx()
+            drawLine(
+                color = Color(0xFF8BC7EE).copy(alpha = alpha * 0.48f),
+                start = Offset(baseX + radius * 1.5f, y + radius),
+                end = Offset(baseX + radius * 1.5f + trail * 0.34f, y + radius + trail),
+                strokeWidth = 0.8.dp.toPx(),
+            )
+        }
     }
 }
