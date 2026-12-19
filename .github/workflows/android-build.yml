@@ -30,8 +30,8 @@ jobs:
           path = Path("app/build.gradle.kts")
           content = path.read_text(encoding="utf-8")
 
-          code_match = re.search(r"versionCode = (\\d+)", content)
-          name_match = re.search(r'versionName = "(\\d+)\\.(\\d+)\\.(\\d+)"', content)
+          code_match = re.search(r"versionCode = (\d+)", content)
+          name_match = re.search(r'versionName = "(\d+)\.(\d+)\.(\d+)"', content)
           if not code_match or not name_match:
               raise SystemExit("无法识别 app/build.gradle.kts 中的版本号")
 
@@ -39,9 +39,9 @@ jobs:
           major, minor, patch = map(int, name_match.groups())
           next_name = f"{major}.{minor}.{patch + 1}"
 
-          content = re.sub(r"versionCode = \\d+", f"versionCode = {next_code}", content, count=1)
+          content = re.sub(r"versionCode = \d+", f"versionCode = {next_code}", content, count=1)
           content = re.sub(
-              r'versionName = "\\d+\\.\\d+\\.\\d+"',
+              r'versionName = "\d+\.\d+\.\d+"',
               f'versionName = "{next_name}"',
               content,
               count=1,
