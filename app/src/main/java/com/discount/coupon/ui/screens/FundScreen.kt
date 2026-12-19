@@ -132,7 +132,9 @@ fun FundScreen(
                     border = BorderStroke(1.dp, Color(0xFF9B8AFF).copy(alpha = 0.24f)),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
+                        modifier = Modifier
+                            .then(rememberGlassLight(Color(0xFFB7A0FF)))
+                            .padding(horizontal = 15.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -164,6 +166,7 @@ fun FundScreen(
                     Row(
                         modifier = Modifier
                             .clickable { showHistoricalFundPicker = true }
+                            .then(rememberGlassLight(Color(0xFF68DFFF)))
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
