@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -53,6 +54,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -65,6 +67,26 @@ import com.discount.coupon.data.CouponStatus
 import com.discount.coupon.ui.screens.rememberGlassLight
 import com.discount.coupon.ui.theme.StatusPalette
 import java.io.File
+
+@Composable
+fun GradientText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleLarge,
+    colors: List<Color> = listOf(
+        Color(0xFF2378D5),
+        Color(0xFF7655C9),
+        Color(0xFF28A9B8),
+    ),
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    Text(
+        text = text,
+        modifier = modifier,
+        style = style.copy(brush = Brush.linearGradient(colors)),
+        maxLines = maxLines,
+    )
+}
 
 @Composable
 fun ScreenTopBar(
@@ -100,10 +122,9 @@ fun ScreenTopBar(
                     )
                 }
             }
-            Text(
+            GradientText(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
-                color = Color(0xFF183653),
                 modifier = Modifier
                     .weight(1f)
                     .padding(start = if (onBack == null) 16.dp else 2.dp),
