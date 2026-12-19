@@ -64,6 +64,7 @@ import com.discount.coupon.data.roundCents
 import com.discount.coupon.ui.AppViewModel
 import com.discount.coupon.ui.BuiltInFund
 import com.discount.coupon.ui.builtInFunds
+import com.discount.coupon.ui.components.GradientText
 import com.discount.coupon.ui.components.ScreenTopBar
 import com.discount.coupon.util.DateUtils
 
@@ -353,11 +354,9 @@ private fun FundOverviewHero(
                     style = MaterialTheme.typography.labelMedium
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(
+                GradientText(
                     "¥${DateUtils.money(savedAmount)}",
-                    color = Color(0xFF183653),
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold
                 )
             }
             Row(
@@ -830,11 +829,9 @@ private fun ReinvestmentCard(total: Double) {
 
             Spacer(Modifier.width(3.dp))
 
-            Text(
+            GradientText(
                 text = DateUtils.money(total),
-                color = Color(0xFF183653),
-                fontSize = 40.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 40.sp),
                 maxLines = 1,
             )
         }
