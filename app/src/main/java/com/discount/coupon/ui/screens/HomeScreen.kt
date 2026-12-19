@@ -313,7 +313,7 @@ private fun SummaryCard(
                 brush = Brush.linearGradient(listOf(Color(0xDFFFFFFF), Color(0xA6DDF2FF), Color(0xBFECE5FF))),
                 shape = RoundedCornerShape(28.dp),
             )
-            .then(Modifier),
+            .then(rememberGlassLight(Color(0xFF3985C8))),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             drawCircle(
@@ -430,7 +430,7 @@ private fun SavingsMiniChartCard(
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
         shadowElevation = 10.dp,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.then(rememberGlassLight(Color(0xFF7655C9))).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("近7天省钱趋势", style = MaterialTheme.typography.titleMedium)
