@@ -71,28 +71,44 @@ fun ScreenTopBar(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    Row(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 14.dp)
             .statusBarsPadding()
-            .height(60.dp)
-            .padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(top = 6.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White.copy(alpha = 0.76f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.94f)),
+        shadowElevation = 8.dp,
     ) {
-        if (onBack != null) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
-            }
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .padding(start = if (onBack == null) 16.dp else 2.dp),
-            maxLines = 1,
-        )
-        actions()
+                .fillMaxWidth()
+                .height(54.dp)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "返回",
+                        tint = Color(0xFF315B88),
+                    )
+                }
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = Color(0xFF183653),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = if (onBack == null) 16.dp else 2.dp),
+                maxLines = 1,
+            )
+            actions()
+        }
     }
 }
 
