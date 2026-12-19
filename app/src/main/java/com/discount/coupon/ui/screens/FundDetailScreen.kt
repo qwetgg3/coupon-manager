@@ -1,4 +1,3 @@
-
 package com.discount.coupon.ui.screens
 
 import androidx.compose.foundation.Canvas
@@ -128,28 +127,56 @@ fun FundDetailScreen(
     val recordsWithoutShares = records.size - pricedRecords.size
 
     // 按历史净值日回算当时已投入的份额和估算盈亏。
-    // 历史补录按交易日期计入，普通投资记录从创建日期之后开始计入。
+    // 历史补录沿用 Repository 的 15:00 截止规则。
     val profitHistory = remember(navHistory, pricedRecords) {
-        val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            .apply { isLenient = false }
+
+        val tradeDateFormat = SimpleDateFormat(
+            "yyyy-MM-dd HH:mm",
+            Locale.US
+        ).apply {
             isLenient = false
         }
 
         val datedRecords = pricedRecords.mapNotNull { item ->
-            val hasTradeDate = !item.tradeDate.isNullOrBlank()
+            val tradeDateText = item.tradeDate?.takeIf {
+                it.isNotBlank()
+            }
 
-            val dateText = item.tradeDate
-                ?.takeIf { it.length >= 10 }
-                ?.take(10)
-                ?: dateFormat.format(Date(item.createdAt))
+            if (tradeDateText != null) {
+                val parsedTradeDate = runCatching {
+                    tradeDateFormat.parse(tradeDateText)
+                        ?.takeIf {
+                            tradeDateFormat.format(it) == tradeDateText
+                        }
+                }.getOrNull() ?: return@mapNotNull null
 
-            val normalizedDate = runCatching {
-                dateFormat.parse(dateText)?.let {
-                    dateFormat.format(it)
+                val calendar = java.util.Calendar.getInstance().apply {
+                    time = parsedTradeDate
                 }
-            }.getOrNull()
 
-            normalizedDate?.let {
-                Triple(item, it, hasTradeDate)
+                // 15:00 及以后，从下一自然日开始计入。
+                if (
+                    calendar.get(java.util.Calendar.HOUR_OF_DAY) >= 15
+                ) {
+                    calendar.add(
+                        java.util.Calendar.DAY_OF_MONTH,
+                        1
+                    )
+                }
+
+                Triple(
+                    item,
+                    dayFormat.format(calendar.time),
+                    true
+                )
+            } else {
+                Triple(
+                    item,
+                    dayFormat.format(Date(item.createdAt)),
+                    false
+                )
             }
         }
 
@@ -158,11 +185,12 @@ fun FundDetailScreen(
                 return@mapNotNull null
             }
 
-            val eligible = datedRecords.filter { (_, date, hasTradeDate) ->
-                if (hasTradeDate) {
-                    date <= nav.navDate
+            val eligible = datedRecords.filter {
+                    (_, eligibleDate, isHistorical) ->
+                if (isHistorical) {
+                    nav.navDate >= eligibleDate
                 } else {
-                    date < nav.navDate
+                    nav.navDate > eligibleDate
                 }
             }.map { it.first }
 
@@ -170,20 +198,31 @@ fun FundDetailScreen(
                 return@mapNotNull null
             }
 
-            val shares = eligible.sumOf { it.shares ?: 0.0 }
-            val cost = eligible.sumOf { it.amount }
+            val shares = eligible.sumOf {
+                it.shares ?: 0.0
+            }
+
+            val cost = eligible.sumOf {
+                it.amount
+            }
 
             if (shares <= 0.0 || !shares.isFinite()) {
                 return@mapNotNull null
             }
 
-            nav.navDate to roundCents(shares * nav.unitNav - cost)
+            nav.navDate to roundCents(
+                shares * nav.unitNav - cost
+            )
         }
     }
 
     var showInvest by remember { mutableStateOf(false) }
-    var editingRecord by remember { mutableStateOf<FundInvestment?>(null) }
-    var deletingRecord by remember { mutableStateOf<FundInvestment?>(null) }
+    var editingRecord by remember {
+        mutableStateOf<FundInvestment?>(null)
+    }
+    var deletingRecord by remember {
+        mutableStateOf<FundInvestment?>(null)
+    }
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(title = "基金详情", onBack = onBack)
@@ -247,6 +286,7 @@ fun FundDetailScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
+
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
                                 "日涨跌幅",
@@ -257,7 +297,9 @@ fun FundDetailScreen(
                                 latestNav?.dailyGrowthRate?.let {
                                     String.format("%+.2f%%", it)
                                 } ?: "--",
-                                color = if ((latestNav?.dailyGrowthRate ?: 0.0) >= 0) {
+                                color = if (
+                                    (latestNav?.dailyGrowthRate ?: 0.0) >= 0
+                                ) {
                                     Color(0xFF159B79)
                                 } else {
                                     Color(0xFFE06B67)
@@ -274,21 +316,35 @@ fun FundDetailScreen(
 
                     if (navHistory.size >= 2) {
                         Spacer(Modifier.height(12.dp))
-                        Canvas(Modifier.fillMaxWidth().height(130.dp)) {
-                            val values = navHistory.takeLast(60).map { it.unitNav }
+                        Canvas(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(130.dp)
+                        ) {
+                            val values = navHistory
+                                .takeLast(60)
+                                .map { it.unitNav }
+
                             val min = values.minOrNull() ?: 0.0
                             val max = values.maxOrNull() ?: 1.0
-                            val range = (max - min).takeIf { it > 0 } ?: 1.0
+                            val range = (max - min)
+                                .takeIf { it > 0 } ?: 1.0
+
                             val path = Path()
 
                             values.forEachIndexed { index, value ->
-                                val x = size.width * index / (values.size - 1)
+                                val x = size.width * index /
+                                    (values.size - 1)
+
                                 val y = size.height -
                                     ((value - min) / range).toFloat() *
                                     (size.height - 10f) - 5f
 
-                                if (index == 0) path.moveTo(x, y)
-                                else path.lineTo(x, y)
+                                if (index == 0) {
+                                    path.moveTo(x, y)
+                                } else {
+                                    path.lineTo(x, y)
+                                }
                             }
 
                             drawPath(
@@ -320,7 +376,9 @@ fun FundDetailScreen(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f)
                         )
                         Row(
-                            Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -338,7 +396,9 @@ fun FundDetailScreen(
                                     String.format("%+.2f%%", it)
                                 } ?: "--",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if ((row.dailyGrowthRate ?: 0.0) >= 0) {
+                                color = if (
+                                    (row.dailyGrowthRate ?: 0.0) >= 0
+                                ) {
                                     Color(0xFF159B79)
                                 } else {
                                     Color(0xFFE06B67)
@@ -500,9 +560,7 @@ fun FundDetailScreen(
                             },
                         )
 
-                        Spacer(Modifier.height(8.dp))
-
-                        Canvas(
+                        Spacer(Modifier.height(8.dp))                        Canvas(
                             Modifier
                                 .fillMaxWidth()
                                 .height(150.dp)
@@ -885,17 +943,25 @@ private fun FundInvestmentDialog(
     onDismiss: () -> Unit,
     onConfirm: (Double) -> Unit,
 ) {
-    var input by remember(initialAmount) { mutableStateOf(initialAmount) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var input by remember(initialAmount) {
+        mutableStateOf(initialAmount)
+    }
+    var error by remember {
+        mutableStateOf<String?>(null)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isEdit) "编辑投资 · $title" else "投资 · $title") },
+        title = {
+            Text(if (isEdit) "编辑投资 · $title" else "投资 · $title")
+        },
         confirmButton = {
             TextButton(
                 onClick = {
                     val value = input.trim().toDoubleOrNull()
-                    val rounded = value?.let { roundCents(it) }
+                    val rounded = value?.let {
+                        roundCents(it)
+                    }
 
                     when {
                         value == null || value <= 0 ->
@@ -924,7 +990,9 @@ private fun FundInvestmentDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) {
+                Text("取消")
+            }
         },
         text = {
             Column {
@@ -958,7 +1026,10 @@ private fun FundInvestmentDialog(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     label = {
-                        Text(if (isEdit) "修改后的投资金额" else "本次投资金额")
+                        Text(
+                            if (isEdit) "修改后的投资金额"
+                            else "本次投资金额"
+                        )
                     },
                     prefix = { Text("¥") },
                     placeholder = { Text("0.00") },
