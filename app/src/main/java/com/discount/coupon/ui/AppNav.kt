@@ -1,7 +1,12 @@
 package com.discount.coupon.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -11,18 +16,19 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -41,7 +47,7 @@ import com.discount.coupon.ui.screens.SettingsScreen
 private data class MainDestination(
     val route: String,
     val label: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val icon: ImageVector,
 )
 
 @Composable
@@ -63,58 +69,76 @@ fun DiscountNavHost(vm: AppViewModel) {
             if (showBottomBar) {
                 Surface(
                     modifier = Modifier
-                        .padding(start = 14.dp, end = 14.dp, bottom = 8.dp)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    Color(0xEFFFFFFF),
-                                    Color(0xBFEAF3FF),
-                                    Color(0xDFF2ECFF),
-                                )
-                            ),
-                            RoundedCornerShape(25.dp)
-                        ),
-                    shape = RoundedCornerShape(25.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
-                    shadowElevation = 20.dp,
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+                    shape = RoundedCornerShape(27.dp),
+                    color = Color.White.copy(alpha = 0.78f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp, Color.White.copy(alpha = 0.96f)
+                    ),
+                    shadowElevation = 18.dp,
                 ) {
-                    NavigationBar(
-                        containerColor = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        tonalElevation = 0.dp,
+                    Row(
+                        modifier = Modifier.padding(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         destinations.forEach { destination ->
                             val selected = currentRoute == destination.route
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    if (!selected) {
-                                        navController.navigate(destination.route) {
-                                            popUpTo(navController.graph.startDestinationId) {
-                                                saveState = true
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(58.dp)
+                                    .clickable {
+                                        if (!selected) {
+                                            navController.navigate(destination.route) {
+                                                popUpTo(navController.graph.startDestinationId) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
                                             }
-                                            launchSingleTop = true
-                                            restoreState = true
                                         }
-                                    }
-                                },
-                                icon = {
+                                    },
+                                shape = RoundedCornerShape(21.dp),
+                                color = Color.Transparent,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .background(
+                                            if (selected) {
+                                                Brush.linearGradient(
+                                                    listOf(
+                                                        Color(0xFFDCEEFF),
+                                                        Color(0xFFECE7FF),
+                                                        Color(0xFFDDF5F0),
+                                                    )
+                                                )
+                                            } else {
+                                                Brush.linearGradient(
+                                                    listOf(Color.Transparent, Color.Transparent)
+                                                )
+                                            }
+                                        )
+                                        .padding(vertical = 7.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
                                     Icon(
                                         imageVector = destination.icon,
                                         contentDescription = destination.label,
+                                        tint = if (selected) Color(0xFF2469C9) else Color(0xFF637792),
                                     )
-                                },
-                                label = { Text(destination.label) },
-                                alwaysShowLabel = true,
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color(0xFF2867D8),
-                                    selectedTextColor = Color(0xFF2867D8),
-                                    indicatorColor = Color(0xFF78B9F5).copy(alpha = 0.20f),
-                                    unselectedIconColor = Color(0xFF667B98),
-                                    unselectedTextColor = Color(0xFF667B98),
-                                ),
-                            )
+                                    Text(
+                                        text = destination.label,
+                                        color = if (selected) Color(0xFF245FAE) else Color(0xFF60738D),
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
