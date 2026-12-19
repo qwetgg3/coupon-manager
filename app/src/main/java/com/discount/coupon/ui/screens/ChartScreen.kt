@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.discount.coupon.ui.AppViewModel
+import com.discount.coupon.ui.components.GradientText
 import com.discount.coupon.ui.components.ScreenTopBar
 import com.discount.coupon.util.ChartGranularity
 import com.discount.coupon.util.DateUtils
@@ -417,11 +418,9 @@ private fun ChartSummaryCard(title: String, total: Double, subtitle: String) {
                 modifier = Modifier.padding(bottom = 5.dp),
             )
             Spacer(Modifier.width(3.dp))
-            Text(
+            GradientText(
                 text = DateUtils.money(total),
-                color = Color(0xFF183653),
-                fontSize = 34.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 34.sp),
                 maxLines = 1,
             )
         }
