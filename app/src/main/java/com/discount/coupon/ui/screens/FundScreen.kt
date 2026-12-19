@@ -152,7 +152,8 @@ fun FundScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(17.dp),
-                    color = Color(0xFF183653).copy(alpha = 0.76f),
+                    color = Color.White.copy(alpha = 0.78f),
+                    shadowElevation = 10.dp,
                     border = BorderStroke(1.dp, Color(0xFF3985C8).copy(alpha = 0.26f)),
                 ) {
                     Row(
@@ -687,10 +688,10 @@ private fun FundNavCard(
             .fillMaxWidth()
             .shadow(10.dp, RoundedCornerShape(22.dp)),
         shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF183653).copy(alpha = 0.78f),
+        color = Color.White.copy(alpha = 0.80f),
         border = BorderStroke(
             1.dp,
-            Color(0xFF3985C8).copy(alpha = .25f)
+            Color.White.copy(alpha = 0.96f)
         ),
     ) {
         Column(
@@ -908,17 +909,18 @@ private fun FundCard(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF183653).copy(alpha = 0.82f),
+        color = Color.White.copy(alpha = 0.82f),
         border = BorderStroke(
             1.dp,
-            Color(0xFF3985C8).copy(alpha = 0.28f)
+            Color.White.copy(alpha = 0.96f)
         ),
+        shadowElevation = 12.dp,
     ) {
         Column(
             modifier = Modifier
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFFDCEFFF), Color(0xFF111F38), Color(0xFFE9E8FF))
+                        listOf(Color(0xFFDCEFFF), Color(0xFFE8E5FF), Color(0xFFE9F8F2))
                     ),
                     RoundedCornerShape(22.dp)
                 )
@@ -929,7 +931,7 @@ private fun FundCard(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = Color(0xFF4C83FF).copy(alpha = 0.16f),
-                    contentColor = Color(0xFF78B7FF),
+                    contentColor = Color(0xFF3985C8),
                 ) {
                     Icon(
                         Icons.Rounded.Savings,
@@ -1085,7 +1087,7 @@ private fun FundCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(8.dp),
-                trackColor = Color(0xFF263958),
+                trackColor = Color(0xFFDCE7F4),
                 color = if (remaining > 0) Color(0xFF3985C8) else Color(0xFF65E6BC),
             )
         }
