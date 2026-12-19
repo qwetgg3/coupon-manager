@@ -113,18 +113,24 @@ fun DiscountNavHost(vm: AppViewModel) {
                                         }
                                     },
                                 shape = RoundedCornerShape(21.dp),
-                                color = Color.Transparent,
+                                color = if (selected) Color.White.copy(alpha = 0.66f) else Color.Transparent,
+                                border = if (selected) androidx.compose.foundation.BorderStroke(
+                                    1.dp, Color.White.copy(alpha = 0.98f)
+                                ) else null,
+                                shadowElevation = if (selected) 5.dp else 0.dp,
                             ) {
                                 Column(
                                     modifier = Modifier
                                         .background(
                                             if (selected) {
                                                 Brush.linearGradient(
-                                                    listOf(
-                                                        Color(0xFFDCEEFF),
-                                                        Color(0xFFECE7FF),
-                                                        Color(0xFFDDF5F0),
-                                                    )
+                                                    colors = listOf(
+                                                        Color(0xFFF4FAFF),
+                                                        Color(0xFFE7F0FF),
+                                                        Color(0xFFF1ECFF),
+                                                    ),
+                                                    start = androidx.compose.ui.geometry.Offset.Zero,
+                                                    end = androidx.compose.ui.geometry.Offset(0f, 150f),
                                                 )
                                             } else {
                                                 Brush.linearGradient(
