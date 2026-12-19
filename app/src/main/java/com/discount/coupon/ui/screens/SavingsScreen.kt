@@ -2,6 +2,7 @@ package com.discount.coupon.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,6 +31,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,7 +81,7 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 id = "coupon-${coupon.id}",
                 timestamp = time,
                 title = coupon.title.ifBlank { "优惠券" },
-                subtitle = "${coupon.platform.ifBlank { "优惠券" }} · ${DateUtils.formatDateTime(time)}",
+                subtitle = "${coupon.platform.ifBlank { "优惠券" }} · ${DateUtils.formatShortDate(time)}",
                 amount = coupon.amount,
                 isCoupon = true,
             )
@@ -87,8 +90,8 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
             SavingsTimelineEntry(
                 id = "manual-${saving.id}",
                 timestamp = saving.createdAt,
-                title = saving.note.ifBlank { "手动补录" },
-                subtitle = "手动补录 · ${DateUtils.formatDateTime(saving.createdAt)}",
+                title = saving.note.ifBlank { "其他收入" },
+                subtitle = DateUtils.formatShortDate(saving.createdAt),
                 amount = saving.amount,
                 isCoupon = false,
                 manualSaving = saving,
@@ -102,6 +105,7 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
 
     var showDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ManualSaving?>(null) }
+    var selectedEntry by remember { mutableStateOf<SavingsTimelineEntry?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(vm.message) {
@@ -155,6 +159,7 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 items(timeline, key = { it.id }) { entry ->
                     SavingsTimelineRow(
                         entry = entry,
+                        onClick = { selectedEntry = entry },
                         onDelete = { entry.manualSaving?.let { pendingDelete = it } },
                     )
                 }
@@ -166,6 +171,24 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
         ManualSavingDialog(
             onDismiss = { showDialog = false },
             onConfirm = { amount, note -> vm.addManualSaving(amount, note) },
+        )
+    }
+
+    selectedEntry?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { selectedEntry = null },
+            title = { Text("记录详情") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(entry.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("金额：¥${DateUtils.money(entry.amount)}")
+                    Text("时间：${DateUtils.formatFullDateTime(entry.timestamp)}")
+                    Text(if (entry.isCoupon) "类型：优惠券" else "类型：手动记录")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedEntry = null }) { Text("关闭") }
+            },
         )
     }
 
@@ -227,9 +250,9 @@ private fun SavingsHeader(manualTotal: Double, usedTotal: Double, couponTotal: D
 }
 
 @Composable
-private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onDelete: () -> Unit) {
+private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit, onDelete: () -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         color = Color.White.copy(alpha = 0.70f),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.94f)),
