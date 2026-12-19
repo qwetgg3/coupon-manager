@@ -1,11 +1,16 @@
 package com.discount.coupon.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -20,17 +25,32 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
 /**
- * Records one hand-entered saving. The amount is added to 累计已省 and kept as
- * an individual record so it can be reviewed or deleted later.
+ * Records one hand-entered saving. The selected source is stored in the
+ * existing note field, so no database migration is needed.
  */
 @Composable
 fun ManualSavingDialog(
     onDismiss: () -> Unit,
     onConfirm: (amount: Double, note: String) -> Unit,
 ) {
+    val categories = listOf("银行立减金", "支付宝立减金", "微信立减金", "活动收入", "自定义")
+    val banks = listOf(
+        "工商银行", "农业银行", "中国银行", "建设银行", "交通银行",
+        "邮储银行", "招商银行", "浦发银行", "兴业银行",
+    )
+
     var amountText by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf(categories.first()) }
+    var bank by remember { mutableStateOf(banks.first()) }
+    var bankMenuExpanded by remember { mutableStateOf(false) }
+    var customNote by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+
+    val resolvedNote = when (category) {
+        "银行立减金" -> "$category · $bank"
+        "自定义" -> customNote.trim()
+        else -> category
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -57,15 +77,79 @@ fun ManualSavingDialog(
                     isError = error != null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it.take(60) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("备注（可选）") },
-                    placeholder = { Text("例如：超市结账抹零") },
-                    singleLine = true,
-                )
+                Spacer(Modifier.height(14.dp))
+                Text("备注类型", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    categories.take(2).forEach { option ->
+                        FilterChip(
+                            selected = category == option,
+                            onClick = { category = option; error = null },
+                            label = { Text(option) },
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    categories.drop(2).take(2).forEach { option ->
+                        FilterChip(
+                            selected = category == option,
+                            onClick = { category = option; error = null },
+                            label = { Text(option) },
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = category == "自定义",
+                        onClick = { category = "自定义"; error = null },
+                        label = { Text("自定义备注") },
+                    )
+                }
+
+                if (category == "银行立减金") {
+                    Spacer(Modifier.height(8.dp))
+                    Text("选择银行", style = MaterialTheme.typography.labelMedium)
+                    androidx.compose.foundation.layout.Box {
+                        TextButton(onClick = { bankMenuExpanded = true }) {
+                            Text("$bank  ▾")
+                        }
+                        DropdownMenu(
+                            expanded = bankMenuExpanded,
+                            onDismissRequest = { bankMenuExpanded = false },
+                        ) {
+                            banks.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    onClick = {
+                                        bank = option
+                                        bankMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (category == "自定义") {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = customNote,
+                        onValueChange = { customNote = it.take(60); error = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("自定义备注") },
+                        placeholder = { Text("例如：商场活动返现") },
+                        singleLine = true,
+                        isError = error != null,
+                    )
+                } else {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "记录备注：$resolvedNote",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
                 error?.let {
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -83,8 +167,9 @@ fun ManualSavingDialog(
                     when {
                         value == null || value <= 0 -> error = "请输入大于 0 的金额"
                         value > 1_000_000 -> error = "单笔金额不能超过 100 万"
+                        category == "自定义" && customNote.isBlank() -> error = "请输入自定义备注"
                         else -> {
-                            onConfirm(Math.round(value * 100.0) / 100.0, note)
+                            onConfirm(Math.round(value * 100.0) / 100.0, resolvedNote)
                             onDismiss()
                         }
                     }
