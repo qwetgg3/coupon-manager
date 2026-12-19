@@ -190,6 +190,7 @@ private fun SavingsHeader(manualTotal: Double, usedTotal: Double, couponTotal: D
                 brush = Brush.linearGradient(listOf(Color(0xDFFFFFFF), Color(0xBFE3F3FF), Color(0xCFEDE7FF))),
                 shape = RoundedCornerShape(26.dp),
             )
+            .then(rememberGlassLight(Color(0xFF7655C9)))
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
         Text(
@@ -235,7 +236,7 @@ private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onDelete: () -> Unit
         shadowElevation = 10.dp,
     ) {
         Row(
-            modifier = Modifier.padding(start = 15.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+            modifier = Modifier.then(rememberGlassLight(if (entry.isCoupon) Color(0xFF3985C8) else Color(0xFF34A985))).padding(start = 15.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
