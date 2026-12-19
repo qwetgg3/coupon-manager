@@ -1,5 +1,7 @@
 package com.discount.coupon.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -89,6 +92,11 @@ fun DiscountNavHost(vm: AppViewModel) {
                     ) {
                         destinations.forEach { destination ->
                             val selected = currentRoute == destination.route
+                            val iconScale by animateFloatAsState(
+                                targetValue = if (selected) 1.10f else 1f,
+                                animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+                                label = "navigation-icon-scale",
+                            )
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
@@ -132,6 +140,10 @@ fun DiscountNavHost(vm: AppViewModel) {
                                         imageVector = destination.icon,
                                         contentDescription = destination.label,
                                         tint = if (selected) Color(0xFF2469C9) else Color(0xFF637792),
+                                        modifier = Modifier.graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        },
                                     )
                                     Text(
                                         text = destination.label,
