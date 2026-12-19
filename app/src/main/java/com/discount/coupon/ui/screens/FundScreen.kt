@@ -658,17 +658,23 @@ private fun FundNavCard(
                         fontWeight = FontWeight.Bold
                     )
 
-                    Text(
-                        change?.let {
-                            String.format("%+.2f%%", it)
-                        } ?: "等待同步",
-                        color = if ((change ?: 0.0) >= 0) {
-                            Color(0xFF159B79)
-                        } else {
-                            Color(0xFFE06B67)
-                        },
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                    val changeColor = if ((change ?: 0.0) >= 0) {
+                        Color(0xFF128565)
+                    } else {
+                        Color(0xFFD44F5C)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = changeColor.copy(alpha = 0.10f),
+                        border = BorderStroke(1.dp, changeColor.copy(alpha = 0.16f)),
+                    ) {
+                        Text(
+                            change?.let { String.format("%+.2f%%", it) } ?: "等待同步",
+                            color = changeColor,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
 
@@ -704,6 +710,27 @@ private fun FundNavCard(
                         }
                     }
 
+                    val areaPath = Path().apply {
+                        addPath(path)
+                        lineTo(size.width, size.height)
+                        lineTo(0f, size.height)
+                        close()
+                    }
+                    drawPath(
+                        path = areaPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF3985C8).copy(alpha = 0.24f),
+                                Color(0xFF3985C8).copy(alpha = 0.015f),
+                            ),
+                        ),
+                    )
+                    drawLine(
+                        color = Color(0xFF6E91B8).copy(alpha = 0.12f),
+                        start = Offset(0f, size.height - 1.dp.toPx()),
+                        end = Offset(size.width, size.height - 1.dp.toPx()),
+                        strokeWidth = 1.dp.toPx(),
+                    )
                     drawPath(
                         path,
                         color = Color(0xFF3985C8).copy(alpha = 0.18f),
