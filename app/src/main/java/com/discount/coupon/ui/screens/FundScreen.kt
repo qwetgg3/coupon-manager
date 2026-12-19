@@ -87,7 +87,7 @@ fun FundScreen(
     var historicalFund by remember { mutableStateOf<BuiltInFund?>(null) }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             ScreenTopBar(title = "基金专区", onBack = onBack)
         },
