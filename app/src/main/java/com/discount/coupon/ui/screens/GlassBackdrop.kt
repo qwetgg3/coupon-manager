@@ -197,3 +197,73 @@ internal fun rememberGlassLight(accent: Color): Modifier {
         )
     }
 }
+
+
+/** Stronger crossed light field reserved for the savings ledger. */
+internal fun Modifier.savingsGlassBackdrop(): Modifier = composed {
+    val transition = rememberInfiniteTransition(label = "savings-cross-light")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 14500, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "savings-light-phase",
+    )
+    drawBehind {
+        drawRect(
+            Brush.linearGradient(
+                colors = listOf(Color(0xFFEAF5FF), Color(0xFFF0ECFF), Color(0xFFE6F7F1), Color(0xFFFFF4EA)),
+                start = Offset.Zero,
+                end = Offset(size.width, size.height),
+            )
+        )
+        val radius = size.width * 0.82f
+        val blueCenter = Offset(size.width * (0.08f + phase * 0.76f), size.height * 0.12f)
+        drawCircle(
+            Brush.radialGradient(
+                listOf(Color(0xFF65BFFF).copy(alpha = 0.48f), Color(0xFF65BFFF).copy(alpha = 0.13f), Color.Transparent),
+                center = blueCenter,
+                radius = radius,
+            ),
+            radius = radius,
+            center = blueCenter,
+        )
+        val violetCenter = Offset(size.width * (0.94f - phase * 0.70f), size.height * 0.48f)
+        drawCircle(
+            Brush.radialGradient(
+                listOf(Color(0xFF9A78F4).copy(alpha = 0.35f), Color(0xFF9A78F4).copy(alpha = 0.10f), Color.Transparent),
+                center = violetCenter,
+                radius = size.width * 0.72f,
+            ),
+            radius = size.width * 0.72f,
+            center = violetCenter,
+        )
+        val mintCenter = Offset(size.width * (0.16f + phase * 0.55f), size.height * 0.91f)
+        drawCircle(
+            Brush.radialGradient(
+                listOf(Color(0xFF50D5B0).copy(alpha = 0.30f), Color.Transparent),
+                center = mintCenter,
+                radius = size.width * 0.66f,
+            ),
+            radius = size.width * 0.66f,
+            center = mintCenter,
+        )
+        val beam = size.width * (0.12f + phase * 0.78f)
+        drawRect(
+            Brush.linearGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.42f), Color(0xFF8ABEFF).copy(alpha = 0.12f), Color.Transparent),
+                start = Offset(beam - size.width * 0.30f, 0f),
+                end = Offset(beam + size.width * 0.16f, size.height),
+            )
+        )
+        drawRect(
+            Brush.linearGradient(
+                colors = listOf(Color.Transparent, Color(0xFFB69AFF).copy(alpha = 0.13f), Color.White.copy(alpha = 0.24f), Color.Transparent),
+                start = Offset(size.width * (0.92f - phase * 0.35f), 0f),
+                end = Offset(size.width * (0.52f - phase * 0.35f), size.height),
+            )
+        )
+    }
+}
