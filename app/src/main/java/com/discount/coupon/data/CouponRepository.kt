@@ -31,6 +31,8 @@ class CouponRepository(
     private val fundDao: FundSettingsDao,
     private val actualDao: FundActualDao,
     private val investmentDao: FundInvestmentDao,
+    private val dividendDao: FundDividendDao,
+    private val navDao: FundNavDao,
     private val context: Context,
 ) {
     val coupons: Flow<List<Coupon>> = dao.observeAll()
@@ -47,6 +49,8 @@ class CouponRepository(
     val fundActuals: Flow<List<FundActual>> = actualDao.observeAll()
 
     val fundInvestments: Flow<List<FundInvestment>> = investmentDao.observeAll()
+
+    val fundDividends: Flow<List<FundDividend>> = dividendDao.observeAll()
 
     private val baseline: Flow<Double> = fundDao.observe().map {
         it?.baseline ?: 0.0
@@ -384,6 +388,44 @@ class CouponRepository(
         )
     }
 
+
+    suspend fun registerFundDividend(code: String, recordDate: String, exDate: String, amountPerShare: Double, source: String = "Eastmoney/F10") {
+        require(code.matches(Regex("\\d{6}"))) { "基金代码无效" }
+        require(recordDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && exDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "分红日期格式无效" }
+        require(amountPerShare > 0.0 && amountPerShare.isFinite()) { "每份分红金额无效" }
+        val key = code + "|" + recordDate + "|" + amountPerShare.toString()
+        dividendDao.insert(FundDividend(code = code, eventKey = key, recordDate = recordDate, exDate = exDate, amountPerShare = amountPerShare, source = source))
+        val event = dividendDao.getAllForCode(code).firstOrNull { it.eventKey == key } ?: return
+        if (event.status == "PENDING") {
+            val investments = investmentDao.getAllForCode(code)
+            val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val tradeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+            val eligibleShares = investments.sumOf { item ->
+                val eligibleDate = item.tradeDate?.takeIf { it.isNotBlank() }?.let { raw ->
+                    runCatching {
+                        val parsed = tradeFormat.parse(raw) ?: return@runCatching null
+                        val cal = Calendar.getInstance().apply { time = parsed }
+                        if (cal.get(Calendar.HOUR_OF_DAY) >= 15) cal.add(Calendar.DAY_OF_MONTH, 1)
+                        dayFormat.format(cal.time)
+                    }.getOrNull()
+                } ?: dayFormat.format(java.util.Date(item.createdAt))
+                if (eligibleDate <= recordDate) item.shares?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0 else 0.0
+            }
+            if (eligibleShares > 0.0) dividendDao.updateEntitlement(event.id, eligibleShares, roundCents(eligibleShares * amountPerShare))
+        }
+    }
+
+    suspend fun confirmFundDividendReinvestment(id: Long, confirmationNav: Double) {
+        require(confirmationNav > 0.0 && confirmationNav.isFinite()) { "再投资确认净值无效" }
+        val event = dividendDao.observeAll().first().firstOrNull { it.id == id }
+            ?: throw IllegalArgumentException("找不到这笔分红记录")
+        require(event.status != "CONFIRMED") { "这笔分红已经确认，不能重复入账" }
+        val amount = event.dividendAmount ?: throw IllegalArgumentException("尚未计算出分红权益，请先核对登记日持仓")
+        val shares = amount / confirmationNav
+        require(shares > 0.0 && shares.isFinite()) { "新增份额计算失败" }
+        dividendDao.confirmReinvestment(id, confirmationNav, shares, System.currentTimeMillis())
+    }
+
     suspend fun sweepExpired(now: Long = System.currentTimeMillis()) {
         dao.findExpired(now).forEach {
             dao.updateStatus(
@@ -401,6 +443,7 @@ class CouponRepository(
         fundDao.deleteAll()
         actualDao.deleteAll()
         investmentDao.deleteAll()
+        dividendDao.deleteAll()
         ImageStore.clearAll(context)
     }
 
