@@ -21,13 +21,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -51,7 +49,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.discount.coupon.data.ManualSaving
 import com.discount.coupon.ui.AppViewModel
-import com.discount.coupon.ui.components.ConfirmDialog
 import com.discount.coupon.ui.components.EmptyState
 import com.discount.coupon.ui.components.GradientText
 import com.discount.coupon.ui.components.ManualSavingDialog
@@ -115,7 +112,6 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val couponTotal = rawCouponTotal + couponLikeManualTotal
 
     var showDialog by remember { mutableStateOf(false) }
-    var pendingDelete by remember { mutableStateOf<ManualSaving?>(null) }
     var selectedEntry by remember { mutableStateOf<SavingsTimelineEntry?>(null) }
     var sortByAmount by remember { mutableStateOf(false) }
     val displayedTimeline = remember(timeline, sortByAmount) {
@@ -159,7 +155,7 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    SavingsSectionTitle(title = "省钱记录", subtitle = "优惠券与手动补录统一展示，可按金额快速筛选")
+                    SavingsSectionTitle(title = "省钱记录", subtitle = "每笔收益按来源分类展示")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = !sortByAmount, onClick = { sortByAmount = false }, label = { Text("按时间") })
                         FilterChip(selected = sortByAmount, onClick = { sortByAmount = true }, label = { Text("金额从高到低") })
@@ -171,7 +167,7 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     EmptyState(
                         icon = Icons.Rounded.Savings,
                         title = "还没有省钱记录",
-                        subtitle = "已使用的优惠券和手动补录都会自动显示在这里",
+                        subtitle = "已使用的优惠券和补充收入都会自动显示在这里",
                         actionLabel = "新增补录",
                         onAction = { showDialog = true },
                     )
@@ -181,7 +177,6 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     SavingsTimelineRow(
                         entry = entry,
                         onClick = { selectedEntry = entry },
-                        onDelete = { entry.manualSaving?.let { pendingDelete = it } },
                     )
                 }
             }
@@ -204,7 +199,6 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     Text(entry.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text("金额：¥${DateUtils.money(entry.amount)}")
                     Text("时间：${DateUtils.formatFullDateTime(entry.timestamp)}")
-                    Text(if (entry.isCoupon) "类型：优惠券" else "类型：手动记录")
                 }
             },
             confirmButton = {
@@ -213,16 +207,6 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
         )
     }
 
-    pendingDelete?.let { item ->
-        ConfirmDialog(
-            title = "删除这笔补录",
-            message = "删除后，「累计已省」会相应减少 ¥${DateUtils.money(item.amount)}。",
-            confirmText = "删除",
-            destructive = true,
-            onConfirm = { vm.deleteManualSaving(item) },
-            onDismiss = { pendingDelete = null },
-        )
-    }
 }
 
 @Composable
@@ -312,7 +296,7 @@ private fun SavingsMiniStat(
 }
 
 @Composable
-private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit) {
     val amountColor = when {
         entry.amount >= 200 -> Color(0xFFE6007E)
         entry.amount >= 100 -> Color(0xFFB52BE8)
@@ -358,27 +342,7 @@ private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit,
                 modifier = Modifier.weight(1f).padding(start = 13.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        shape = RoundedCornerShape(7.dp),
-                        color = amountColor.copy(alpha = 0.12f),
-                    ) {
-                        Text(
-                            if (entry.isCoupon) "优惠券" else "手动补录",
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                            color = amountColor,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    if (entry.manualSaving != null) {
-                        IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "删除这笔补录", modifier = Modifier.size(18.dp), tint = Color(0xFF52627D))
-                        }
-                    }
-                }
-                Spacer(Modifier.height(5.dp))
+                Spacer(Modifier.height(3.dp))
                 Text(
                     entry.title,
                     style = MaterialTheme.typography.titleSmall,
