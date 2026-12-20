@@ -141,7 +141,7 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
 
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = { ScreenTopBar(title = "省钱数据中心", onBack = onBack) },
+        topBar = { ScreenTopBar(title = "统计", onBack = onBack) },
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().liquidGlassBackdrop().padding(innerPadding),

@@ -84,10 +84,6 @@ import com.discount.coupon.ui.components.StatusPill
 import com.discount.coupon.ui.theme.CouponRed
 import com.discount.coupon.ui.theme.StatusPalette
 import com.discount.coupon.util.DateUtils
-import com.discount.coupon.util.SavingPoint
-import com.discount.coupon.util.SavingStats
-import java.time.LocalDate
-import java.time.ZoneId
 
 @Composable
 fun HomeScreen(
@@ -105,13 +101,6 @@ fun HomeScreen(
     val couponUsedTotal by vm.couponUsedTotal.collectAsStateWithLifecycle()
     val manualTotal by vm.manualTotal.collectAsStateWithLifecycle()
     val manualSavings by vm.manualSavings.collectAsStateWithLifecycle()
-    val reinvestTotal by vm.reinvestTotal.collectAsStateWithLifecycle()
-    val recentSeries = remember(coupons, manualSavings) {
-        val entries = SavingStats.entries(coupons, manualSavings)
-        val today = LocalDate.now()
-        SavingStats.daySeries(entries, today.minusDays(6), today, ZoneId.systemDefault())
-    }
-
     val selectedTab = vm.selectedTab
     val platformFilter = vm.platformFilter
     val sort = vm.sort
@@ -154,7 +143,7 @@ fun HomeScreen(
                 .liquidGlassBackdrop()
                 .padding(innerPadding),
         ) {
-            HomeHeader(total = coupons.size, onSettings = onSettings)
+            HomeHeader(unusedCount = counts[CouponStatus.UNUSED] ?: 0, onSettings = onSettings)
 
             LazyColumn(
                 modifier = Modifier
@@ -173,21 +162,6 @@ fun HomeScreen(
                         onAddSaving = { showSavingDialog = true },
                         onOpenSavings = onOpenSavings,
                     )
-                }
-
-                item {
-                    SavingsMiniChartCard(
-                        series = recentSeries,
-                        onClick = onOpenCharts,
-                    )
-                }
-
-                item {
-                    FundEntryCard(total = reinvestTotal, onClick = onOpenFunds)
-                }
-
-                item {
-                    ChartEntryCard(onClick = onOpenCharts)
                 }
 
                 item {
@@ -262,7 +236,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeHeader(total: Int, onSettings: () -> Unit) {
+private fun HomeHeader(unusedCount: Int, onSettings: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -280,14 +254,11 @@ private fun HomeHeader(total: Int, onSettings: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                GradientText(
-                    text = "优惠券管家",
-                    style = MaterialTheme.typography.headlineMedium,
-                )
                 Text(
-                    text = if (total == 0) "开始记录你的第一张优惠券" else "共 $total 张优惠券，别让它们悄悄过期",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF405875),
+                    text = "未使用优惠券 $unusedCount 张",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF294B70),
                 )
             }
             Surface(
