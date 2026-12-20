@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.discount.coupon.data.ManualSaving
 
 /**
  * Records one hand-entered saving. The selected source is stored in the
