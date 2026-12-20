@@ -103,9 +103,12 @@ fun HomeScreen(
 ) {
     val coupons by vm.coupons.collectAsStateWithLifecycle()
     val usedTotal by vm.usedTotal.collectAsStateWithLifecycle()
-    val couponUsedTotal by vm.couponUsedTotal.collectAsStateWithLifecycle()
-    val manualTotal by vm.manualTotal.collectAsStateWithLifecycle()
     val manualSavings by vm.manualSavings.collectAsStateWithLifecycle()
+    val savingEntries = remember(coupons, manualSavings) {
+        SavingStats.entries(coupons, manualSavings)
+    }
+    val couponTotal = remember(savingEntries) { SavingStats.couponTotal(savingEntries) }
+    val manualTotal = remember(savingEntries) { SavingStats.manualTotal(savingEntries) }
     val selectedTab = vm.selectedTab
     val platformFilter = vm.platformFilter
     val sort = vm.sort
@@ -119,8 +122,7 @@ fun HomeScreen(
         val zone = java.time.ZoneId.systemDefault()
         val today = java.time.LocalDate.now(zone)
         val sevenDaysAgo = today.minusDays(6)
-        val entries = SavingStats.entries(coupons, manualSavings)
-        SavingStats.daySeries(entries, sevenDaysAgo, today, zone)
+        SavingStats.daySeries(savingEntries, sevenDaysAgo, today, zone)
     }
     val expiringSoon = remember(coupons) {
         coupons.filter { coupon ->
@@ -173,7 +175,7 @@ fun HomeScreen(
                 item {
                     SummaryCard(
                         totalSaved = usedTotal,
-                        couponTotal = couponUsedTotal,
+                        couponTotal = couponTotal,
                         manualTotal = manualTotal,
                         unusedCount = counts[CouponStatus.UNUSED] ?: 0,
                         usedCount = mergedUsedCount,
