@@ -112,9 +112,13 @@ jobs:
           keyPassword=$ANDROID_KEY_PASSWORD
           EOF
 
-      # Keep Robolectric UI/repository tests out of this CI gate until its Maven runtime cache is provisioned.
-      - name: Run pure unit regression tests
-        run: gradle :app:testDebugUnitTest --tests com.discount.coupon.SavingStatsTest --stacktrace
+      # Robolectric resolves Android runtime artifacts under user.home/.m2/repository.
+      # app/build.gradle.kts points user.home at test-home, so create the repository first.
+      - name: Prepare Robolectric runtime cache
+        run: mkdir -p "$GITHUB_WORKSPACE/test-home/.m2/repository"
+
+      - name: Run unit and UI regression tests
+        run: gradle :app:testDebugUnitTest --stacktrace
 
       - name: Build APK
         run: gradle :app:assembleDebug --stacktrace
