@@ -11,6 +11,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -59,6 +61,7 @@ import com.discount.coupon.ui.screens.HomeScreen
 import com.discount.coupon.ui.screens.SavingsScreen
 import com.discount.coupon.ui.screens.SettingsScreen
 import com.discount.coupon.ui.screens.rememberGlassLight
+import com.discount.coupon.ui.screens.rememberRainGlassOverlay
 import com.discount.coupon.ui.components.GradientText
 
 private data class MainDestination(
@@ -335,5 +338,11 @@ fun DiscountNavHost(
                 SettingsScreen(onBack = { navController.popBackStack() })
             }
         }
+        // Shared foreground crystal rain across every destination.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(rememberRainGlassOverlay())
+        )
     }
 }
