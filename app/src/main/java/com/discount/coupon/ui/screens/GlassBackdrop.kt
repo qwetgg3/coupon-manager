@@ -457,56 +457,115 @@ internal fun Modifier.savingsGlassBackdrop(): Modifier = composed {
     }
 }
 
-/** Fine rain beads with a white specular highlight and short water trail. */
+/**
+ * Crystal raindrops: each bead uses the same teardrop silhouette, refractive
+ * color volume, bright rim and studio highlight as the hero droplet, scaled
+ * into a varied rainfall field. Different fall speeds create natural depth.
+ */
 private fun DrawScope.drawRainDroplets(phase: Float, shimmer: Float) {
     val w = size.width
     val h = size.height
     if (w <= 0f || h <= 0f) return
 
-    for (i in 0 until 64) {
+    for (i in 0 until 30) {
         val seed = i.toFloat()
-        val baseX = ((seed * 0.6180339f + 0.11f) % 1f) * w
-        val baseY = ((seed * 0.371f + 0.07f) % 1f) * h
-        val drift = phase * (0.10f + (i % 5) * 0.016f) * h
-        val y = (baseY + drift + h) % h
-        val radius = (1.35f + (i % 5) * 0.72f).dp.toPx()
-        val alpha = (0.16f + (i % 5) * 0.025f) * (0.82f + shimmer * 0.35f)
-        val center = Offset(baseX, y)
+        val x = ((seed * 0.6180339f + 0.11f) % 1f) * w
+        val fall = (phase * (0.72f + (i % 6) * 0.105f) + (seed * 0.173f) % 1f) % 1f
+        val radius = (3.0f + (i % 5) * 1.05f).dp.toPx()
+        val dropWidth = radius * (0.78f + (i % 3) * 0.08f)
+        val dropHeight = radius * (2.65f + (i % 4) * 0.22f)
+        val y = fall * (h + dropHeight * 2f) - dropHeight
+        val alpha = (0.48f + (i % 4) * 0.075f) * (0.88f + shimmer * 0.28f)
+        val centerY = y + dropHeight * 0.12f
 
-        drawCircle(
-            brush = Brush.radialGradient(
+        // A short refracted wake makes the falling direction legible.
+        drawLine(
+            brush = Brush.verticalGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = alpha * 0.95f),
-                    Color(0xFF7CBDEB).copy(alpha = alpha * 0.62f),
-                    Color(0xFF6BA8D8).copy(alpha = alpha * 0.12f),
+                    Color(0xFFBDEEFF).copy(alpha = alpha * 0.46f),
+                    Color(0xFF7CCBFF).copy(alpha = alpha * 0.20f),
+                    Color.Transparent,
                 ),
-                center = Offset(baseX - radius * 0.22f, y - radius * 0.26f),
-                radius = radius * 2.4f,
+                startY = y + dropHeight * 0.72f,
+                endY = y + dropHeight * 2.05f,
             ),
-            radius = radius,
-            center = center,
-        )
-        drawCircle(
-            color = Color.White.copy(alpha = alpha + 0.20f),
-            radius = radius * 0.38f,
-            center = Offset(baseX - radius * 0.30f, y - radius * 0.34f),
+            start = Offset(x, y + dropHeight * 0.72f),
+            end = Offset(x, y + dropHeight * 2.05f),
+            strokeWidth = (0.75f + (i % 3) * 0.25f).dp.toPx(),
         )
 
-        if (i % 2 == 0) {
-            val trail = (8f + (i % 4) * 3f).dp.toPx()
+        val silhouette = Path().apply {
+            moveTo(x, y - dropHeight * 0.5f)
+            cubicTo(
+                x + dropWidth * 0.42f, y - dropHeight * 0.08f,
+                x + dropWidth * 0.72f, centerY + dropHeight * 0.22f,
+                x + dropWidth * 0.52f, centerY + dropHeight * 0.39f,
+            )
+            cubicTo(
+                x + dropWidth * 0.25f, y + dropHeight * 0.67f,
+                x - dropWidth * 0.25f, y + dropHeight * 0.67f,
+                x - dropWidth * 0.52f, centerY + dropHeight * 0.39f,
+            )
+            cubicTo(
+                x - dropWidth * 0.72f, centerY + dropHeight * 0.22f,
+                x - dropWidth * 0.42f, y - dropHeight * 0.08f,
+                x, y - dropHeight * 0.5f,
+            )
+            close()
+        }
+
+        drawPath(
+            path = silhouette,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = alpha * 0.88f),
+                    Color(0xFF8DEBFF).copy(alpha = alpha * 0.70f),
+                    Color(0xFF668FFF).copy(alpha = alpha * 0.54f),
+                    Color(0xFFC9A8FF).copy(alpha = alpha * 0.52f),
+                    Color.White.copy(alpha = alpha * 0.72f),
+                ),
+                start = Offset(x - dropWidth, y - dropHeight * 0.5f),
+                end = Offset(x + dropWidth, y + dropHeight * 0.72f),
+            ),
+        )
+        drawPath(
+            path = silhouette,
+            color = Color.White.copy(alpha = alpha * 0.88f),
+            style = Stroke(width = (0.55f + (i % 2) * 0.22f).dp.toPx()),
+        )
+
+        clipPath(silhouette) {
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = alpha * 0.66f),
+                        Color(0xFF8CEBFF).copy(alpha = alpha * 0.30f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(x - dropWidth * 0.20f, y + dropHeight * 0.02f),
+                    radius = dropHeight * 0.72f,
+                ),
+                topLeft = Offset(x - dropWidth * 0.58f, y - dropHeight * 0.18f),
+                size = androidx.compose.ui.geometry.Size(dropWidth * 1.16f, dropHeight * 1.05f),
+            )
             drawLine(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = alpha * 0.50f),
-                        Color(0xFF83BCE8).copy(alpha = alpha * 0.08f),
+                        Color.White.copy(alpha = alpha * 0.96f),
+                        Color(0xFFDDF8FF).copy(alpha = alpha * 0.16f),
                         Color.Transparent,
                     ),
-                    startY = y + radius,
-                    endY = y + radius + trail,
+                    startY = y - dropHeight * 0.16f,
+                    endY = y + dropHeight * 0.34f,
                 ),
-                start = Offset(baseX + radius * 0.55f, y + radius),
-                end = Offset(baseX + radius * 0.55f, y + radius + trail),
-                strokeWidth = 0.8.dp.toPx(),
+                start = Offset(x - dropWidth * 0.30f, y - dropHeight * 0.13f),
+                end = Offset(x - dropWidth * 0.39f, y + dropHeight * 0.31f),
+                strokeWidth = (0.7f + (i % 3) * 0.2f).dp.toPx(),
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = alpha * 0.95f),
+                radius = (0.55f + (i % 3) * 0.22f).dp.toPx(),
+                center = Offset(x - dropWidth * 0.24f, y - dropHeight * 0.10f),
             )
         }
     }
