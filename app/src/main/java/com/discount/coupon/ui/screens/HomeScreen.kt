@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.discount.coupon.data.Coupon
 import com.discount.coupon.data.CouponStatus
+import com.discount.coupon.data.ManualSaving
 import com.discount.coupon.ui.AppViewModel
 import com.discount.coupon.ui.CouponSort
 import com.discount.coupon.ui.components.ConfirmDialog
@@ -115,7 +116,9 @@ fun HomeScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingDelete by remember { mutableStateOf<Coupon?>(null) }
+    var pendingDeleteSaving by remember { mutableStateOf<ManualSaving?>(null) }
     var showSavingDialog by remember { mutableStateOf(false) }
+    var showSavingDetails by remember { mutableStateOf(false) }
 
     LaunchedEffect(vm.message) {
         val message = vm.message
@@ -161,8 +164,18 @@ fun HomeScreen(
                         unusedCount = counts[CouponStatus.UNUSED] ?: 0,
                         usedCount = mergedUsedCount,
                         onAddSaving = { showSavingDialog = true },
-                        onOpenSavings = onOpenSavings,
+                        savingDetailsExpanded = showSavingDetails,
+                        onToggleSavingDetails = { showSavingDetails = !showSavingDetails },
                     )
+                }
+
+                if (showSavingDetails) {
+                    item {
+                        ManualSavingDetails(
+                            entries = manualSavings.sortedByDescending { it.createdAt },
+                            onDelete = { pendingDeleteSaving = it },
+                        )
+                    }
                 }
 
                 item {
@@ -215,6 +228,20 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    pendingDeleteSaving?.let { saving ->
+        ConfirmDialog(
+            title = "删除补录记录",
+            message = "确定删除「${saving.note.ifBlank { "补充收入" }}」这笔 ¥${DateUtils.money(saving.amount)} 记录吗？",
+            confirmText = "删除",
+            destructive = true,
+            onConfirm = {
+                vm.deleteManualSaving(saving)
+                pendingDeleteSaving = null
+            },
+            onDismiss = { pendingDeleteSaving = null },
+        )
     }
 
     pendingDelete?.let { coupon ->
@@ -287,7 +314,8 @@ private fun SummaryCard(
     unusedCount: Int,
     usedCount: Int,
     onAddSaving: () -> Unit,
-    onOpenSavings: () -> Unit,
+    savingDetailsExpanded: Boolean,
+    onToggleSavingDetails: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -377,11 +405,11 @@ private fun SummaryCard(
                 )
                 Spacer(Modifier.weight(1f))
                 Row(
-                    modifier = Modifier.clickable(onClick = onOpenSavings),
+                    modifier = Modifier.clickable(onClick = onToggleSavingDetails),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "补录明细",
+                        text = if (savingDetailsExpanded) "收起明细" else "补录明细",
                         color = Color(0xFF24415F).copy(alpha = 0.92f),
                         style = MaterialTheme.typography.labelSmall,
                     )
@@ -397,6 +425,40 @@ private fun SummaryCard(
     }
 }
 
+@Composable
+private fun ManualSavingDetails(entries: List<ManualSaving>, onDelete: (ManualSaving) -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White.copy(alpha = 0.82f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("补录明细", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Text("${entries.size} 笔", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (entries.isEmpty()) {
+                Text("暂无补录记录", modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                entries.forEachIndexed { index, entry ->
+                    if (index > 0) HorizontalDivider(color = Color(0xFFE5EBF2))
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(entry.note.ifBlank { "补充收入" }, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF263B52), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(DateUtils.formatDateTime(entry.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("+¥${DateUtils.money(entry.amount)}", style = MaterialTheme.typography.titleSmall, color = Color(0xFF16845F), fontWeight = FontWeight.Bold)
+                        IconButton(onClick = { onDelete(entry) }, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "删除补录记录", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 @Composable
 private fun SavingsMiniChartCard(
     series: List<SavingPoint>,

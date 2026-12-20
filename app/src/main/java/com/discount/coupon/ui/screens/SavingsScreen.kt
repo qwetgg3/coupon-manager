@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.LocalOffer
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material3.AlertDialog
@@ -359,46 +358,26 @@ private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit)
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Surface(shape = RoundedCornerShape(15.dp), color = category.color.copy(alpha = 0.13f), border = BorderStroke(1.dp, category.color.copy(alpha = 0.18f))) {
-                    if (category.mark.isNotEmpty()) {
-                        Text(category.mark, color = category.color, modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                    } else {
-                        Icon(category.icon, contentDescription = category.label, tint = category.color, modifier = Modifier.padding(9.dp).size(23.dp))
-                    }
+                Surface(shape = RoundedCornerShape(15.dp), color = category.second.copy(alpha = 0.13f), border = BorderStroke(1.dp, category.second.copy(alpha = 0.18f))) {
+                    Icon(category.first, contentDescription = category.third, tint = category.second, modifier = Modifier.padding(9.dp).size(23.dp))
                 }
                 Spacer(Modifier.height(3.dp))
-                Text(category.label, style = MaterialTheme.typography.labelSmall, color = category.color, maxLines = 1)
+                Text(category.third, style = MaterialTheme.typography.labelSmall, color = category.second, maxLines = 1)
             }
         }
     }
 }
 
-private data class SavingsCategoryVisual(
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val color: Color,
-    val label: String,
-    val mark: String = "",
-)
-
-private fun savingsCategory(entry: SavingsTimelineEntry): SavingsCategoryVisual {
+private fun savingsCategory(entry: SavingsTimelineEntry): Triple<androidx.compose.ui.graphics.vector.ImageVector, Color, String> {
     val source = (entry.manualSaving?.note ?: (entry.title + " " + entry.subtitle)).trim()
     return when {
-        source.contains("工商银行") -> SavingsCategoryVisual(Icons.Rounded.AccountBalance, Color(0xFFC9343D), "工商银行", "工")
-        source.contains("建设银行") -> SavingsCategoryVisual(Icons.Rounded.AccountBalance, Color(0xFF1769AA), "建设银行", "建")
-        source.contains("农业银行") -> SavingsCategoryVisual(Icons.Rounded.AccountBalance, Color(0xFF15965A), "农业银行", "农")
-        source.contains("中国银行") -> SavingsCategoryVisual(Icons.Rounded.AccountBalance, Color(0xFFB8202D), "中国银行", "中")
-        source.contains("交通银行") -> SavingsCategoryVisual(Icons.Rounded.AccountBalance, Color(0xFF174A8B), "交通银行", "交")
-        source.contains("邮储银行") || source.contains("邮政储蓄") -> SavingsCategoryVisual(Icons.Rounded.AccountBalance, Color(0xFF16865A), "邮储银行", "邮")
-        source.contains("招商银行") -> SavingsCategoryVisual(Icons.Rounded.AccountBalance, Color(0xFFD52B35), "招商银行", "招")
-        source.contains("浦发") -> SavingsCategoryVisual(Icons.Rounded.AccountBalance, Color(0xFF2366B1), "浦发银行", "浦")
-        source.contains("兴业") -> SavingsCategoryVisual(Icons.Rounded.AccountBalance, Color(0xFF1B8C83), "兴业银行", "兴")
-        source.startsWith("银行立减金") -> SavingsCategoryVisual(Icons.Rounded.AccountBalance, Color(0xFFD34B5D), "银行")
-        source.contains("支付宝") -> SavingsCategoryVisual(Icons.Rounded.AccountBalanceWallet, Color(0xFF1689D8), "支付宝")
-        source.contains("微信") -> SavingsCategoryVisual(Icons.Rounded.Chat, Color(0xFF20A66A), "微信")
-        source.contains("抖音") -> SavingsCategoryVisual(Icons.Rounded.MusicNote, Color(0xFF20232A), "抖音")
-        source.contains("活动") -> SavingsCategoryVisual(Icons.Rounded.CardGiftcard, Color(0xFF9A55D6), "活动")
-        source.contains("自定义") -> SavingsCategoryVisual(Icons.Rounded.Star, Color(0xFFE69A27), "自定义")
-        else -> SavingsCategoryVisual(Icons.Rounded.LocalOffer, Color(0xFF3985C8), if (entry.isCoupon) "优惠券" else "收入")
+        listOf("工商银行", "建设银行", "农业银行", "中国银行", "交通银行", "邮储银行", "招商银行", "浦发", "兴业").any { source.contains(it) } || source.startsWith("银行立减金") ->
+            Triple(Icons.Rounded.AccountBalance, Color(0xFFD34B5D), "银行")
+        source.contains("支付宝") -> Triple(Icons.Rounded.AccountBalanceWallet, Color(0xFF1689D8), "支付宝")
+        source.contains("微信") -> Triple(Icons.Rounded.Chat, Color(0xFF20A66A), "微信")
+        source.contains("活动") -> Triple(Icons.Rounded.CardGiftcard, Color(0xFF9A55D6), "活动")
+        source.contains("自定义") -> Triple(Icons.Rounded.Star, Color(0xFFE69A27), "自定义")
+        else -> Triple(Icons.Rounded.LocalOffer, Color(0xFF3985C8), if (entry.isCoupon) "优惠券" else "收入")
     }
 }
 
