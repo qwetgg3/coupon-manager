@@ -112,6 +112,9 @@ jobs:
           keyPassword=$ANDROID_KEY_PASSWORD
           EOF
 
+      - name: Run unit and UI regression tests
+        run: gradle :app:testDebugUnitTest --stacktrace
+
       - name: Build APK
         run: gradle :app:assembleDebug --stacktrace
 
