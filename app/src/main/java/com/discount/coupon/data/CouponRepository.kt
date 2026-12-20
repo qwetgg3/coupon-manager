@@ -470,8 +470,9 @@ class CouponRepository(
         recomputePendingDividendEntitlements(code)
     }
 
-    suspend fun confirmFundDividendReinvestment(id: Long, confirmationNav: Double) {
+    suspend fun confirmFundDividendReinvestment(id: Long, confirmationNav: Double, reinvestDate: String) {
         require(confirmationNav > 0.0 && confirmationNav.isFinite()) { "再投资确认净值无效" }
+        require(reinvestDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "请输入实际份额确认日期，格式 yyyy-MM-dd" }
         val event = dividendDao.observeAll().first().firstOrNull { it.id == id }
             ?: throw IllegalArgumentException("找不到这笔分红记录")
         require(event.status == "PENDING") { "这笔分红尚未通过权益核验，不能确认再投资" }
@@ -479,9 +480,6 @@ class CouponRepository(
         val shares = amount / confirmationNav
         require(shares > 0.0 && shares.isFinite()) { "新增份额计算失败" }
         val confirmedAt = System.currentTimeMillis()
-        val reinvestDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
-        }.format(java.util.Date(confirmedAt))
         val changed = dividendDao.confirmReinvestment(
             id, confirmationNav, shares, confirmedAt, reinvestDate
         )
