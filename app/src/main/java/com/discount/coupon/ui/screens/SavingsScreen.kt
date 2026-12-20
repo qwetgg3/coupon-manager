@@ -394,7 +394,7 @@ private fun compactSavingTitle(note: String): String {
             else -> ""
         }
         val reward = if (value.contains("i豆")) "*i豆" else ""
-        return if (bank.isNotEmpty()) "$bank立减金$reward" else "银行立减金"
+        return if (bank.isNotEmpty()) "${bank}立减金$reward" else "银行立减金"
     }
     return when {
         value.contains("支付宝") -> "支付宝立减金"
