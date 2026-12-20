@@ -21,8 +21,8 @@ android {
         applicationId = "com.discount.coupon"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "1.11.7"
+        versionCode = 22
+        versionName = "1.12.0"
         resourceConfigurations += listOf("zh", "en")
     }
 
