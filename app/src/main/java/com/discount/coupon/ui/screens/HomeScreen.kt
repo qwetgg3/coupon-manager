@@ -163,8 +163,6 @@ fun HomeScreen(
                 .liquidGlassBackdrop()
                 .padding(innerPadding),
         ) {
-            HomeHeader(unusedCount = counts[CouponStatus.UNUSED] ?: 0, onSettings = onSettings)
-
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -180,6 +178,7 @@ fun HomeScreen(
                         unusedCount = counts[CouponStatus.UNUSED] ?: 0,
                         usedCount = mergedUsedCount,
                         onAddSaving = { showSavingDialog = true },
+                        onSettings = onSettings,
                         onSelectTab = vm::selectTab,
                         selectedTab = selectedTab,
                         savingDetailsExpanded = showSavingDetails,
@@ -368,42 +367,6 @@ private fun ExpiringSoonCard(
 }
 
 @Composable
-private fun HomeHeader(unusedCount: Int, onSettings: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE3EEE9)),
-        shadowElevation = 2.dp,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 18.dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "优惠券收纳",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF183B32),
-                )
-                Text(
-                    text = "还有 $unusedCount 张券待使用",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF668078),
-                )
-            }
-            IconButton(onClick = onSettings) {
-                Icon(Icons.Rounded.Settings, contentDescription = "设置", tint = Color(0xFF477568))
-            }
-        }
-    }
-}
-@Composable
 private fun SummaryCard(
     totalSaved: Double,
     couponTotal: Double,
@@ -411,6 +374,7 @@ private fun SummaryCard(
     unusedCount: Int,
     usedCount: Int,
     onAddSaving: () -> Unit,
+    onSettings: () -> Unit,
     onSelectTab: (CouponStatus) -> Unit,
     selectedTab: CouponStatus,
     savingDetailsExpanded: Boolean,
@@ -437,6 +401,17 @@ private fun SummaryCard(
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 19.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("累计已省", color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.labelMedium)
+                IconButton(
+                    onClick = onSettings,
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.Settings,
+                        contentDescription = "设置",
+                        tint = Color.White.copy(alpha = 0.92f),
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 Surface(
                     modifier = Modifier.clickable(onClick = onAddSaving),
