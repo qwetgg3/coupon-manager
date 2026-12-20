@@ -116,7 +116,6 @@ fun HomeScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingDelete by remember { mutableStateOf<Coupon?>(null) }
-    var pendingDeleteSaving by remember { mutableStateOf<ManualSaving?>(null) }
     var showSavingDialog by remember { mutableStateOf(false) }
     var showSavingDetails by remember { mutableStateOf(false) }
 
@@ -173,7 +172,7 @@ fun HomeScreen(
                     item {
                         ManualSavingDetails(
                             entries = manualSavings.sortedByDescending { it.createdAt },
-                            onDelete = { pendingDeleteSaving = it },
+                            onDelete = { vm.deleteManualSaving(it) },
                         )
                     }
                 }
@@ -228,20 +227,6 @@ fun HomeScreen(
                 }
             }
         }
-    }
-
-    pendingDeleteSaving?.let { saving ->
-        ConfirmDialog(
-            title = "删除补录记录",
-            message = "确定删除「${saving.note.ifBlank { "补充收入" }}」这笔 ¥${DateUtils.money(saving.amount)} 记录吗？",
-            confirmText = "删除",
-            destructive = true,
-            onConfirm = {
-                vm.deleteManualSaving(saving)
-                pendingDeleteSaving = null
-            },
-            onDismiss = { pendingDeleteSaving = null },
-        )
     }
 
     pendingDelete?.let { coupon ->

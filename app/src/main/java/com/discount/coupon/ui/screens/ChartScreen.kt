@@ -128,10 +128,10 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
     val delta = total - previousTotal
     val deltaText = if (granularity == ChartGranularity.ALL) "全部历史累计" else {
         val sign = if (delta >= 0) "+" else "−"
-        "较上一周期 $sign¥${DateUtils.money(kotlin.math.abs(delta))}"
+        "$sign¥${DateUtils.money(kotlin.math.abs(delta))} 较前期"
     }
     val rangeText = when (granularity) {
-        ChartGranularity.WEEK -> "${weekStart} 至 ${weekStart.plusDays(6)}"
+        ChartGranularity.WEEK -> "${weekStart}\n${weekStart.plusDays(6)}"
         ChartGranularity.MONTH -> "${month.year}年${month.monthValue}月"
         ChartGranularity.YEAR -> "${year}年"
         ChartGranularity.ALL -> "从第一笔省钱记录至今"
@@ -171,14 +171,14 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            TextButton(onClick = { periodOffset--; selectedKey = null }) { Text("‹ 上一周期") }
+                            TextButton(onClick = { periodOffset--; selectedKey = null }) { Text("‹") }
                             TextButton(onClick = { showPeriodPicker = true }) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(rangeText, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text(rangeText, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 20.sp)
                                     Text("⌄ 选择日期", style = MaterialTheme.typography.labelSmall, color = Color(0xFF397FC1))
                                 }
                             }
-                            TextButton(onClick = { periodOffset++; selectedKey = null }, enabled = periodOffset < 0) { Text("下一周期 ›") }
+                            TextButton(onClick = { periodOffset++; selectedKey = null }, enabled = periodOffset < 0) { Text("›") }
                         }
                     }
                 }
