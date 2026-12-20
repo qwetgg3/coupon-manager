@@ -29,10 +29,7 @@ object FundTradeDate {
         val calendar = Calendar.getInstance(chinaTimeZone, Locale.US).apply {
             time = parsed!!
         }
-        if (
-            calendar.get(Calendar.HOUR_OF_DAY) > 15 ||
-            (calendar.get(Calendar.HOUR_OF_DAY) == 15 && calendar.get(Calendar.MINUTE) >= 0)
-        ) {
+        if (calendar.get(Calendar.HOUR_OF_DAY) >= 15) {
             calendar.add(Calendar.DAY_OF_MONTH, 1)
         }
         return SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
