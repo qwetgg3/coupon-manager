@@ -127,9 +127,13 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
     val total = SavingStats.total(periodEntries)
     val previousTotal = SavingStats.total(previousEntries)
     val delta = total - previousTotal
-    val deltaText = if (granularity == ChartGranularity.ALL) "全部历史累计" else {
-        val sign = if (delta >= 0) "+" else "−"
-        "$sign¥${DateUtils.money(kotlin.math.abs(delta))} 较前期"
+    val deltaText = when {
+        periodEntries.isEmpty() -> "添加记录后，这里会自动生成趋势"
+        granularity == ChartGranularity.ALL -> "全部历史累计"
+        else -> {
+            val sign = if (delta >= 0) "+" else "−"
+            "$sign¥${DateUtils.money(kotlin.math.abs(delta))} 较前期"
+        }
     }
     val rangeText = when (granularity) {
         ChartGranularity.WEEK -> "${weekStart}\n${weekStart.plusDays(6)}"
@@ -544,7 +548,14 @@ private fun ChartCard(
                     )
                 }
 
-                if (series.isEmpty()) return@Canvas
+                if (series.none { it.amount > 0.0 }) {
+                    val headline = textMeasurer.measure("暂无省钱数据", TextStyle(color = Color(0xFF6C829A), fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
+                    val hint = textMeasurer.measure("记录产生后，趋势曲线会在这里呈现", TextStyle(color = Color(0xFF8A9AAF), fontSize = 12.sp))
+                    val centerY = top + plotHeight * 0.48f
+                    drawText(textMeasurer, "暂无省钱数据", Offset(left + (plotWidth - headline.size.width) / 2f, centerY - 16.dp.toPx()), style = TextStyle(color = Color(0xFF6C829A), fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
+                    drawText(textMeasurer, "记录产生后，趋势曲线会在这里呈现", Offset(left + (plotWidth - hint.size.width) / 2f, centerY + 10.dp.toPx()), style = TextStyle(color = Color(0xFF8A9AAF), fontSize = 12.sp))
+                    return@Canvas
+                }
                 val count = series.size
                 val points = series.mapIndexed { index, point ->
                     val x = if (count == 1) {
