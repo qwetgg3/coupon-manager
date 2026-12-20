@@ -417,7 +417,7 @@ private fun SummaryCard(
                     Icon(
                         Icons.Rounded.Settings,
                         contentDescription = "设置",
-                        tint = Color.White.copy(alpha = 0.92f),
+                        tint = Color(0xFF655A91),
                         modifier = Modifier.size(19.dp),
                     )
                 }
