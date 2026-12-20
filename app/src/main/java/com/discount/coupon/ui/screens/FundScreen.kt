@@ -60,7 +60,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import android.widget.DatePicker
+import android.widget.LinearLayout
+import android.widget.NumberPicker
+import android.view.ViewGroup
 import java.util.Calendar
 import java.util.Locale
 import androidx.compose.ui.res.painterResource
@@ -94,6 +96,7 @@ fun FundScreen(
     var historicalFund by remember { mutableStateOf<BuiltInFund?>(null) }
 
     Scaffold(
+        modifier = Modifier.then(rememberRainGlassOverlay()),
         containerColor = Color.Transparent,
         
     ) { innerPadding ->
@@ -486,6 +489,117 @@ private fun HistoricalFundPickerDialog(
     )
 }
 
+
+/**
+ * Three native NumberPicker wheels, matching the vertical wheel interaction
+ * used by the Android clock app. Month/day bounds are recalculated as the
+ * selected year and month change, and future dates are disabled.
+ */
+@Composable
+private fun AlarmStyleDateWheel(
+    year: Int,
+    month: Int,
+    day: Int,
+    onDateChanged: (Int, Int, Int) -> Unit,
+) {
+    val today = remember { Calendar.getInstance() }
+    AndroidView(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(164.dp),
+        factory = { context ->
+            val container = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER
+            }
+            fun wheel(): NumberPicker = NumberPicker(context).apply {
+                wrapSelectorWheel = false
+                descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
+                setOnLongPressUpdateInterval(80L)
+                textSize = 22f
+                setTextColor(android.graphics.Color.rgb(35, 74, 112))
+            }
+            val yearWheel = wheel()
+            val monthWheel = wheel()
+            val dayWheel = wheel()
+
+            yearWheel.minValue = 2000
+            yearWheel.maxValue = today.get(Calendar.YEAR)
+            yearWheel.value = year
+            yearWheel.setFormatter { value -> "${value}年" }
+
+            monthWheel.minValue = 1
+            monthWheel.maxValue = if (year == today.get(Calendar.YEAR)) {
+                today.get(Calendar.MONTH) + 1
+            } else 12
+            monthWheel.value = month.coerceIn(1, monthWheel.maxValue)
+            monthWheel.setFormatter { value -> "${value.toString().padStart(2, '0')}月" }
+
+            fun maxDay(y: Int, m: Int): Int {
+                val calendar = Calendar.getInstance().apply {
+                    set(Calendar.YEAR, y)
+                    set(Calendar.MONTH, m - 1)
+                    set(Calendar.DAY_OF_MONTH, 1)
+                }
+                val monthMax = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
+                return if (y == today.get(Calendar.YEAR) && m == today.get(Calendar.MONTH) + 1) {
+                    minOf(monthMax, today.get(Calendar.DAY_OF_MONTH))
+                } else monthMax
+            }
+            dayWheel.minValue = 1
+            dayWheel.maxValue = maxDay(year, month)
+            dayWheel.value = day.coerceIn(1, dayWheel.maxValue)
+            dayWheel.setFormatter { value -> "${value.toString().padStart(2, '0')}日" }
+
+            yearWheel.setOnValueChangedListener { _, _, newYear ->
+                val maxMonth = if (newYear == today.get(Calendar.YEAR)) today.get(Calendar.MONTH) + 1 else 12
+                monthWheel.maxValue = maxMonth
+                if (monthWheel.value > maxMonth) monthWheel.value = maxMonth
+                dayWheel.maxValue = maxDay(newYear, monthWheel.value)
+                if (dayWheel.value > dayWheel.maxValue) dayWheel.value = dayWheel.maxValue
+                onDateChanged(newYear, monthWheel.value, dayWheel.value)
+            }
+            monthWheel.setOnValueChangedListener { _, _, newMonth ->
+                dayWheel.maxValue = maxDay(yearWheel.value, newMonth)
+                if (dayWheel.value > dayWheel.maxValue) dayWheel.value = dayWheel.maxValue
+                onDateChanged(yearWheel.value, newMonth, dayWheel.value)
+            }
+            dayWheel.setOnValueChangedListener { _, _, newDay ->
+                onDateChanged(yearWheel.value, monthWheel.value, newDay)
+            }
+
+            listOf(yearWheel, monthWheel, dayWheel).forEach { picker ->
+                container.addView(
+                    picker,
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                )
+            }
+            container
+        },
+        update = { row ->
+            val yearWheel = row.getChildAt(0) as NumberPicker
+            val monthWheel = row.getChildAt(1) as NumberPicker
+            val dayWheel = row.getChildAt(2) as NumberPicker
+            val maxMonth = if (year == today.get(Calendar.YEAR)) today.get(Calendar.MONTH) + 1 else 12
+            yearWheel.maxValue = today.get(Calendar.YEAR)
+            if (yearWheel.value != year) yearWheel.value = year
+            monthWheel.maxValue = maxMonth
+            if (monthWheel.value != month.coerceIn(1, maxMonth)) monthWheel.value = month.coerceIn(1, maxMonth)
+            val calendar = Calendar.getInstance().apply {
+                set(Calendar.YEAR, year)
+                set(Calendar.MONTH, month - 1)
+                set(Calendar.DAY_OF_MONTH, 1)
+            }
+            val monthMax = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
+            val maxDay = if (year == today.get(Calendar.YEAR) && month == today.get(Calendar.MONTH) + 1) {
+                minOf(monthMax, today.get(Calendar.DAY_OF_MONTH))
+            } else monthMax
+            dayWheel.maxValue = maxDay
+            if (dayWheel.value != day.coerceIn(1, maxDay)) dayWheel.value = day.coerceIn(1, maxDay)
+        }
+    )
+}
+
 @Composable
 private fun HistoricalFundInvestmentDialog(
     fund: BuiltInFund,
@@ -494,7 +608,7 @@ private fun HistoricalFundInvestmentDialog(
 ) {
     var amountInput by remember { mutableStateOf("") }
     var selectedYear by remember { mutableStateOf(Calendar.getInstance().get(Calendar.YEAR)) }
-    var selectedMonth by remember { mutableStateOf(Calendar.getInstance().get(Calendar.MONTH)) }
+    var selectedMonth by remember { mutableStateOf(Calendar.getInstance().get(Calendar.MONTH) + 1) }
     var selectedDay by remember { mutableStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH)) }
     var beforeCutoff by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -542,32 +656,16 @@ private fun HistoricalFundInvestmentDialog(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                AndroidView(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(176.dp),
-                    factory = { context ->
-                        DatePicker(context).apply {
-                            calendarViewShown = false
-                            spinnersShown = true
-                            maxDate = System.currentTimeMillis()
-                            init(
-                                selectedYear,
-                                selectedMonth,
-                                selectedDay
-                            ) { _, year, month, day ->
-                                selectedYear = year
-                                selectedMonth = month
-                                selectedDay = day
-                                error = null
-                            }
-                        }
+                AlarmStyleDateWheel(
+                    year = selectedYear,
+                    month = selectedMonth,
+                    day = selectedDay,
+                    onDateChanged = { year, month, day ->
+                        selectedYear = year
+                        selectedMonth = month
+                        selectedDay = day
+                        error = null
                     },
-                    update = { picker ->
-                        picker.calendarViewShown = false
-                        picker.spinnersShown = true
-                        picker.maxDate = System.currentTimeMillis()
-                    }
                 )
 
                 Text(
@@ -653,7 +751,7 @@ private fun HistoricalFundInvestmentDialog(
                         Locale.US,
                         "%04d-%02d-%02d %s",
                         selectedYear,
-                        selectedMonth + 1,
+                        selectedMonth,
                         selectedDay,
                         if (beforeCutoff) "14:59" else "15:00"
                     )
