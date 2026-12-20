@@ -76,6 +76,7 @@ import kotlin.math.roundToInt
 private enum class MarkerMode { ALL, NONE }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
     val coupons by vm.coupons.collectAsStateWithLifecycle()
     val manualSavings by vm.manualSavings.collectAsStateWithLifecycle()
