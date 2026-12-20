@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -173,6 +174,37 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
         }
 
         drawRainDroplets(sweep, shimmer)
+    }
+}
+
+/**
+ * Draws the animated droplets after card content so the glass refraction remains
+ * visible across labels and amounts instead of disappearing underneath them.
+ */
+@Composable
+internal fun rememberRainGlassOverlay(): Modifier {
+    val transition = rememberInfiniteTransition(label = "glass-rain-overlay")
+    val phase by transition.animateFloat(
+        initialValue = -0.12f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(9200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "glass-rain-phase",
+    )
+    val shimmer by transition.animateFloat(
+        initialValue = 0.12f,
+        targetValue = 0.34f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3600, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "glass-rain-shimmer",
+    )
+    return Modifier.drawWithContent {
+        drawContent()
+        drawRainDroplets(phase, shimmer)
     }
 }
 
