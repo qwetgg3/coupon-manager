@@ -424,7 +424,7 @@ fun FundDetailScreen(
                         style = MaterialTheme.typography.labelSmall,
                     )
                     Spacer(Modifier.height(12.dp))
-                    if (navHistory.size >= 2) {
+                    if (visibleNavHistory.size >= 2) {
                         Canvas(
                             Modifier.fillMaxWidth().height(158.dp)
                         ) {
