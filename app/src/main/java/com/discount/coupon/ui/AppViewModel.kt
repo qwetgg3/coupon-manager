@@ -48,9 +48,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun confirmFundDividendReinvestment(id: Long, nav: Double, reinvestDate: String) {
+    fun confirmFundDividendReinvestment(id: Long, nav: Double, confirmedShares: Double, reinvestDate: String) {
         viewModelScope.launch {
-            runCatching { repository.confirmFundDividendReinvestment(id, nav, reinvestDate) }
+            runCatching { repository.confirmFundDividendReinvestment(id, nav, confirmedShares, reinvestDate) }
                 .onSuccess { message = "红利再投资份额已确认并计入持仓" }
                 .onFailure { message = it.message ?: "再投资确认失败" }
         }
