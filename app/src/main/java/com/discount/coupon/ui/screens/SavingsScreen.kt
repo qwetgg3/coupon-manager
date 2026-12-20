@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -109,6 +110,10 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ManualSaving?>(null) }
     var selectedEntry by remember { mutableStateOf<SavingsTimelineEntry?>(null) }
+    var sortByAmount by remember { mutableStateOf(false) }
+    val displayedTimeline = remember(timeline, sortByAmount) {
+        if (sortByAmount) timeline.sortedByDescending { it.amount } else timeline.sortedByDescending { it.timestamp }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(vm.message) {
@@ -146,7 +151,13 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
             }
 
             item {
-                SavingsSectionTitle(title = "省钱记录", subtitle = "优惠券与手动补录按发生时间统一排列")
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    SavingsSectionTitle(title = "省钱记录", subtitle = "优惠券与手动补录统一展示，可按金额快速筛选")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = !sortByAmount, onClick = { sortByAmount = false }, label = { Text("按时间") })
+                        FilterChip(selected = sortByAmount, onClick = { sortByAmount = true }, label = { Text("金额从高到低") })
+                    }
+                }
             }
             if (timeline.isEmpty()) {
                 item {
@@ -159,7 +170,7 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     )
                 }
             } else {
-                items(timeline, key = { it.id }) { entry ->
+                items(displayedTimeline, key = { it.id }) { entry ->
                     SavingsTimelineRow(
                         entry = entry,
                         onClick = { selectedEntry = entry },
@@ -295,42 +306,87 @@ private fun SavingsMiniStat(
 
 @Composable
 private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit, onDelete: () -> Unit) {
+    val amountColor = when {
+        entry.amount >= 200 -> Color(0xFFE6007E)
+        entry.amount >= 100 -> Color(0xFFB52BE8)
+        entry.amount >= 50 -> Color(0xFF315FEA)
+        entry.amount >= 20 -> Color(0xFF078CCB)
+        entry.amount >= 10 -> Color(0xFF079B86)
+        else -> Color(0xFF39945B)
+    }
+    val panelColor = when {
+        entry.amount >= 200 -> Color(0xFFFFD9EC)
+        entry.amount >= 100 -> Color(0xFFF0DFFF)
+        entry.amount >= 50 -> Color(0xFFDCE5FF)
+        entry.amount >= 20 -> Color(0xFFDDF3FF)
+        entry.amount >= 10 -> Color(0xFFD9F7F0)
+        else -> Color(0xFFE5F5E8)
+    }
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(22.dp),
         color = Color.White.copy(alpha = 0.78f),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.98f)),
-        shadowElevation = 14.dp,
+        shadowElevation = 10.dp,
     ) {
         Row(
-            modifier = Modifier
-                .then(rememberGlassLight(if (entry.isCoupon) Color(0xFF3985C8) else Color(0xFF34A985)))
-                .padding(start = 16.dp, end = 7.dp, top = 14.dp, bottom = 14.dp),
+            modifier = Modifier.height(104.dp).then(rememberGlassLight(amountColor)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (entry.isCoupon) Color(0xFF3C91D8).copy(alpha = 0.13f)
-                    else Color(0xFF238B69).copy(alpha = 0.13f),
+            Column(
+                modifier = Modifier.width(112.dp).fillMaxSize().background(panelColor),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                Icon(
-                    imageVector = if (entry.isCoupon) Icons.Rounded.Savings else Icons.Rounded.Add,
-                    contentDescription = null,
-                    modifier = Modifier.padding(9.dp).size(20.dp),
-                    tint = if (entry.isCoupon) Color(0xFF2867A8) else Color(0xFF16734F),
+                Text("¥", color = amountColor.copy(alpha = 0.88f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    DateUtils.money(entry.amount),
+                    color = amountColor,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
                 )
+                Text("已省金额", color = amountColor.copy(alpha = 0.78f), style = MaterialTheme.typography.labelSmall)
             }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(entry.title, style = MaterialTheme.typography.bodyLarge, color = Color(0xFF172B45), fontWeight = FontWeight.SemiBold, maxLines = 2)
-                Text(entry.subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFF405875), maxLines = 2)
-            }
-            Spacer(Modifier.width(8.dp))
-            Text("+¥${DateUtils.money(entry.amount)}", style = MaterialTheme.typography.titleMedium, color = Color(0xFF08764F), fontWeight = FontWeight.Bold)
-            if (entry.manualSaving != null) {
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "删除这笔补录", modifier = Modifier.size(19.dp), tint = Color(0xFF52627D))
+            Column(
+                modifier = Modifier.weight(1f).padding(start = 13.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = RoundedCornerShape(7.dp),
+                        color = amountColor.copy(alpha = 0.12f),
+                    ) {
+                        Text(
+                            if (entry.isCoupon) "优惠券" else "手动补录",
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                            color = amountColor,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (entry.manualSaving != null) {
+                        IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "删除这笔补录", modifier = Modifier.size(18.dp), tint = Color(0xFF52627D))
+                        }
+                    }
                 }
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    entry.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color(0xFF172B45),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    entry.subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF526982),
+                    maxLines = 1,
+                )
             }
         }
     }
