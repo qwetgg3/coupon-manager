@@ -59,6 +59,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import android.widget.DatePicker
+import java.util.Calendar
+import java.util.Locale
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.discount.coupon.data.expectedFundAmount
@@ -489,7 +493,10 @@ private fun HistoricalFundInvestmentDialog(
     onConfirm: (Double, String) -> Unit
 ) {
     var amountInput by remember { mutableStateOf("") }
-    var dateTimeInput by remember { mutableStateOf("") }
+    var selectedYear by remember { mutableStateOf(Calendar.getInstance().get(Calendar.YEAR)) }
+    var selectedMonth by remember { mutableStateOf(Calendar.getInstance().get(Calendar.MONTH)) }
+    var selectedDay by remember { mutableStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH)) }
+    var beforeCutoff by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -507,7 +514,7 @@ private fun HistoricalFundInvestmentDialog(
                 )
 
                 Text(
-                    "输入过去实际投入的金额和时间，系统会查询历史净值并估算份额。",
+                    "输入过去实际投入的金额，并滚动选择投入日期及 15:00 时间节点，系统会查询历史净值并估算份额。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -528,31 +535,105 @@ private fun HistoricalFundInvestmentDialog(
                     )
                 )
 
-                OutlinedTextField(
-                    value = dateTimeInput,
-                    onValueChange = {
-                        dateTimeInput = it
-                        error = null
+                Text(
+                    "投入日期 · 上下滚动选择",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                AndroidView(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(176.dp),
+                    factory = { context ->
+                        DatePicker(context).apply {
+                            calendarViewShown = false
+                            spinnersShown = true
+                            maxDate = System.currentTimeMillis()
+                            init(
+                                selectedYear,
+                                selectedMonth,
+                                selectedDay
+                            ) { _, year, month, day ->
+                                selectedYear = year
+                                selectedMonth = month
+                                selectedDay = day
+                                error = null
+                            }
+                        }
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("投入日期和时间") },
-                    placeholder = { Text("2025-06-18 14:30") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Text
-                    )
+                    update = { picker ->
+                        picker.calendarViewShown = false
+                        picker.spinnersShown = true
+                        picker.maxDate = System.currentTimeMillis()
+                    }
                 )
 
                 Text(
-                    "时间格式：yyyy-MM-dd HH:mm，精确到分钟。",
+                    "时间节点",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { beforeCutoff = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (beforeCutoff) Color(0xFFE3F0FF) else MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(
+                            1.dp,
+                            if (beforeCutoff) Color(0xFF3985C8) else Color.Transparent
+                        )
+                    ) {
+                        Text(
+                            "T 日 15:00 前",
+                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+                            color = if (beforeCutoff) Color(0xFF236BC2) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (beforeCutoff) FontWeight.Bold else FontWeight.Medium,
+                            style = MaterialTheme.typography.labelLarge,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { beforeCutoff = false },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (!beforeCutoff) Color(0xFFE3F0FF) else MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(
+                            1.dp,
+                            if (!beforeCutoff) Color(0xFF3985C8) else Color.Transparent
+                        )
+                    ) {
+                        Text(
+                            "T 日 15:00 后",
+                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+                            color = if (!beforeCutoff) Color(0xFF236BC2) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (!beforeCutoff) FontWeight.Bold else FontWeight.Medium,
+                            style = MaterialTheme.typography.labelLarge,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
+
+                Text(
+                    if (beforeCutoff) "按 T 日 15:00 前提交处理。" else "按 T 日 15:00 后提交处理，净值日期顺延至下一交易日。",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.primary
                 )
 
                 Text(
                     "历史净值可能与实际成交净值不同，系统会将该笔记录标记为「历史估算」。",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 error?.let {
@@ -568,7 +649,14 @@ private fun HistoricalFundInvestmentDialog(
             TextButton(
                 onClick = {
                     val amount = amountInput.trim().toDoubleOrNull()
-                    val dateTime = dateTimeInput.trim()
+                    val dateTime = String.format(
+                        Locale.US,
+                        "%04d-%02d-%02d %s",
+                        selectedYear,
+                        selectedMonth + 1,
+                        selectedDay,
+                        if (beforeCutoff) "14:59" else "15:00"
+                    )
 
                     when {
                         amount == null ||
@@ -584,12 +672,6 @@ private fun HistoricalFundInvestmentDialog(
 
                         roundCents(amount) <= 0.0 -> {
                             error = "金额至少为 ¥0.01"
-                        }
-
-                        !dateTime.matches(
-                            Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}""")
-                        ) -> {
-                            error = "时间格式错误，请使用 yyyy-MM-dd HH:mm"
                         }
 
                         else -> {
