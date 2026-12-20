@@ -21,8 +21,8 @@ android {
         applicationId = "com.discount.coupon"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.11.0"
+        versionCode = 15
+        versionName = "1.11.1"
         resourceConfigurations += listOf("zh", "en")
     }
 
@@ -52,9 +52,10 @@ android {
             // All CI debug APKs must use the same uploaded keystore.
             if (keystorePropsFile.exists()) {
                 signingConfig = signingConfigs.getByName("stable")
-            } else {
-                throw GradleException("固定签名未配置：请在 GitHub Actions 中配置 Android signing secrets。")
             }
+            // When the private stable key is unavailable, use Gradle's standard debug key.
+            // This keeps CI preview builds available; such APKs are not guaranteed to update
+            // an installation signed with a different private key.
         }
     }
 
