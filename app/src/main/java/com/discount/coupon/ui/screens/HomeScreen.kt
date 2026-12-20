@@ -87,6 +87,7 @@ import com.discount.coupon.ui.components.StatusPill
 import com.discount.coupon.ui.theme.CouponRed
 import com.discount.coupon.ui.theme.StatusPalette
 import com.discount.coupon.util.SavingPoint
+import com.discount.coupon.util.SavingStats
 import com.discount.coupon.util.DateUtils
 
 @Composable
@@ -110,11 +111,17 @@ fun HomeScreen(
     val sort = vm.sort
 
     val visible = remember(coupons, selectedTab, platformFilter, sort) { vm.filter(coupons) }
-    val platforms = remember(coupons) { vm.platforms(coupons) }
     val counts = remember(coupons) {
         CouponStatus.entries.associateWith { status -> coupons.count { it.statusEnum == status } }
     }
     val mergedUsedCount = (counts[CouponStatus.USED] ?: 0) + (counts[CouponStatus.EXPIRED] ?: 0)
+    val weeklySeries = remember(coupons, manualSavings) {
+        val zone = java.time.ZoneId.systemDefault()
+        val today = java.time.LocalDate.now(zone)
+        val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
+        val entries = SavingStats.entries(coupons, manualSavings)
+        SavingStats.daySeries(entries, weekStart, weekStart.plusDays(6), zone)
+    }
     val expiringSoon = remember(coupons) {
         coupons.filter { coupon ->
             coupon.statusEnum == CouponStatus.UNUSED && coupon.expireAt?.let { DateUtils.daysLeft(it) in 0L..3L } == true
@@ -198,41 +205,13 @@ fun HomeScreen(
                 }
 
                 item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 2.dp, bottom = 1.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (selectedTab == CouponStatus.UNUSED) "未使用优惠券" else "已使用优惠券",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = if (selectedTab == CouponStatus.UNUSED) {
-                                    "还有 ${counts[CouponStatus.UNUSED] ?: 0} 张优惠券可以使用"
-                                } else {
-                                    "已收纳 ${mergedUsedCount} 张已使用或过期优惠券"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                        ) {
-                            Text(
-                                text = "${visible.size} 张",
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                        }
-                    }
+                    Text(
+                        text = if (selectedTab == CouponStatus.UNUSED) "未使用优惠券" else "已使用优惠券",
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 1.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
 
                 item {
@@ -240,16 +219,6 @@ fun HomeScreen(
                         selected = selectedTab,
                         counts = counts,
                         onSelect = vm::selectTab,
-                    )
-                }
-
-                item {
-                    FilterRow(
-                        platforms = platforms,
-                        selectedPlatform = platformFilter,
-                        sort = sort,
-                        onSelectPlatform = vm::selectPlatform,
-                        onSelectSort = vm::updateSort,
                     )
                 }
 
@@ -282,6 +251,13 @@ fun HomeScreen(
                             onDelete = { pendingDelete = coupon },
                         )
                     }
+                }
+
+                item {
+                    SavingsMiniChartCard(
+                        series = weeklySeries,
+                        onClick = onOpenCharts,
+                    )
                 }
             }
         }
@@ -599,9 +575,9 @@ private fun SavingsMiniChartCard(
         Column(modifier = Modifier.then(rememberGlassLight(Color(0xFF7655C9))).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("近7天省钱趋势", style = MaterialTheme.typography.titleMedium)
+                    Text("本周省钱趋势", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "近一周累计 ¥${DateUtils.money(total)}",
+                        "本周累计 ¥${DateUtils.money(total)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -657,8 +633,8 @@ private fun SavingsMiniChartCard(
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("7天前", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("今天", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("周一", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("周日", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
