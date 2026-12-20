@@ -338,7 +338,7 @@ fun DiscountNavHost(
                 SettingsScreen(onBack = { navController.popBackStack() })
             }
         }
-        // Shared foreground crystal rain across every destination.
+        // Shared foreground crystal rain across every destination, with identical animation timing.
         Box(
             modifier = Modifier
                 .fillMaxSize()
