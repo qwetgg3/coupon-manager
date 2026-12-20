@@ -1,5 +1,6 @@
 package com.discount.coupon
 
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -25,7 +26,7 @@ class HomeUiTest {
     fun homeShowsSummaryAndPrimaryActions() {
         rule.onNodeWithText("未使用优惠券", substring = true).assertDoesNotExist()
         rule.onNodeWithText("待使用").assertIsDisplayed()
-        rule.onNodeWithText("已使用").assertIsDisplayed()
+        rule.onNodeWithText("已使用/过期").assertIsDisplayed()
         rule.onNodeWithText("添加优惠券").assertIsDisplayed()
         rule.onNodeWithText("首页").assertIsDisplayed()
         rule.onNodeWithText("省钱").assertIsDisplayed()
