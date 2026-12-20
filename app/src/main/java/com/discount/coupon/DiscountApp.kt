@@ -46,6 +46,7 @@ class AppContainer(context: Context) {
             database.fundInvestmentDao(),
             database.fundDividendDao(),
             database.fundNavDao(),
+            database.fundLedgerTransactionDao(),
             appContext,
         )
     }
