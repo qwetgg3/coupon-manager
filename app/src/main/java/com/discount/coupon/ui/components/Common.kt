@@ -296,21 +296,21 @@ fun SectionCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(25.dp)
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(14.dp, shape, ambientColor = Color(0xFF5D8FD8).copy(alpha = 0.12f), spotColor = Color(0xFF5D8FD8).copy(alpha = 0.16f)),
+            .shadow(16.dp, shape, ambientColor = Color(0xFF5D8FD8).copy(alpha = 0.14f), spotColor = Color(0xFF5D8FD8).copy(alpha = 0.18f)),
         shape = shape,
-        color = Color.White.copy(alpha = 0.70f),
+        color = Color.White.copy(alpha = 0.76f),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.96f)),
         tonalElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier
                 .then(rememberGlassLight(Color(0xFF5D8FD8)))
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+                .padding(19.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
             content = content,
         )
     }

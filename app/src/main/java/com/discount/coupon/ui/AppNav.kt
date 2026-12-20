@@ -1,5 +1,6 @@
 package com.discount.coupon.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -74,14 +75,14 @@ fun DiscountNavHost(vm: AppViewModel) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, bottom = 9.dp),
+                        .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
                     shape = RoundedCornerShape(29.dp),
                     color = Color.White.copy(alpha = 0.74f),
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp, Color.White.copy(alpha = 0.96f)
                     ),
-                    shadowElevation = 22.dp,
+                    shadowElevation = 24.dp,
                 ) {
                     Row(
                         modifier = Modifier
@@ -101,6 +102,16 @@ fun DiscountNavHost(vm: AppViewModel) {
                                 targetValue = if (selected) 1.10f else 1f,
                                 animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
                                 label = "navigation-icon-scale",
+                            )
+                            val iconTint by animateColorAsState(
+                                targetValue = if (selected) Color(0xFF2469C9) else Color(0xFF71829A),
+                                animationSpec = androidx.compose.animation.core.tween(220),
+                                label = "navigation-icon-tint",
+                            )
+                            val labelTint by animateColorAsState(
+                                targetValue = if (selected) Color(0xFF245FAE) else Color(0xFF71829A),
+                                animationSpec = androidx.compose.animation.core.tween(220),
+                                label = "navigation-label-tint",
                             )
                             Surface(
                                 modifier = Modifier
@@ -151,7 +162,7 @@ fun DiscountNavHost(vm: AppViewModel) {
                                     Icon(
                                         imageVector = destination.icon,
                                         contentDescription = destination.label,
-                                        tint = if (selected) Color(0xFF2469C9) else Color(0xFF637792),
+                                        tint = iconTint,
                                         modifier = Modifier.graphicsLayer {
                                             scaleX = iconScale
                                             scaleY = iconScale
@@ -159,7 +170,7 @@ fun DiscountNavHost(vm: AppViewModel) {
                                     )
                                     Text(
                                         text = destination.label,
-                                        color = if (selected) Color(0xFF245FAE) else Color(0xFF60738D),
+                                        color = labelTint,
                                         fontSize = 14.sp,
                                         lineHeight = 19.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,

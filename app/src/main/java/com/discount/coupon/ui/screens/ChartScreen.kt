@@ -150,7 +150,29 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    GradientText(
+                        text = "省钱数据总览",
+                        style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "把每一笔优惠与补充收入，变成清晰的趋势",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF536B86),
+                    )
+                }
+            }
+            item {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
                     ChartGranularity.entries.forEach { option ->
                         FilterChip(
                             selected = granularity == option,
