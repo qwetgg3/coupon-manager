@@ -15,9 +15,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FundSettings::class,
         FundActual::class,
         FundInvestment::class,
-        FundNav::class,
+        FundNav::class,\n        FundDividend::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -32,7 +32,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun fundInvestmentDao(): FundInvestmentDao
 
-    abstract fun fundNavDao(): FundNavDao
+    abstract fun fundNavDao(): FundNavDao\n\n    abstract fun fundDividendDao(): FundDividendDao
 
     companion object {
 
@@ -157,7 +157,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        fun create(context: Context): AppDatabase =
+
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `fund_dividends` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `code` TEXT NOT NULL, `eventKey` TEXT NOT NULL, `recordDate` TEXT NOT NULL, `exDate` TEXT NOT NULL, `amountPerShare` REAL NOT NULL, `eligibleShares` REAL, `dividendAmount` REAL, `reinvestNav` REAL, `reinvestShares` REAL, `status` TEXT NOT NULL, `source` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `confirmedAt` INTEGER)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_fund_dividends_code_exDate` ON `fund_dividends` (`code`, `exDate`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_fund_dividends_eventKey` ON `fund_dividends` (`eventKey`)")
+            }
+        }
+\n        fun create(context: Context): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 AppDatabase::class.java,
@@ -170,7 +178,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_4_5,
                     MIGRATION_5_6,
                     MIGRATION_6_7,
-                    MIGRATION_7_8,
+                    MIGRATION_7_8,\n                    MIGRATION_8_9,
                 )
                 .build()
     }
