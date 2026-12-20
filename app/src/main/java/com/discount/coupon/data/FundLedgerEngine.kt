@@ -31,14 +31,14 @@ data class FundLedgerEntry(
 ) {
     fun isValid(): Boolean =
         id.isNotBlank() &&
-            code.matches(Regex("\\\\d{6}")) &&
+            code.matches(Regex("\\d{6}")) &&
             sharesDelta.isFinite() &&
             investorCashFlow.isFinite() &&
             dividendAmount.isFinite() &&
             dividendAmount >= 0.0 &&
             (type == FundLedgerEntryType.DIVIDEND_CASH ||
                 type == FundLedgerEntryType.DIVIDEND_REINVESTMENT ||
-                sharesDelta != 0.0)
+                !confirmed || sharesDelta != 0.0)
 }
 
 data class FundLedgerSnapshot(
@@ -65,7 +65,7 @@ object FundLedgerEngine {
         entries: List<FundLedgerEntry>,
         unitNav: Double?,
     ): FundLedgerSnapshot {
-        require(code.matches(Regex("\\\\d{6}"))) { "基金代码无效" }
+        require(code.matches(Regex("\\d{6}"))) { "基金代码无效" }
         require(isIsoDate(asOfDate)) { "核算日期无效" }
 
         val relevant = entries.filter { it.code == code }
@@ -108,7 +108,7 @@ object FundLedgerEngine {
     ): Double = snapshot(code, date, entries, null).confirmedShares
 
     private fun isIsoDate(value: String): Boolean {
-        if (!value.matches(Regex("\\\\d{4}-\\\\d{2}-\\\\d{2}"))) return false
+        if (!value.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) return false
         return runCatching {
             val formatter = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
                 .apply { isLenient = false; timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai") }
