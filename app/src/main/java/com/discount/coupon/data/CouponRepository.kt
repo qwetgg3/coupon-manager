@@ -314,7 +314,7 @@ class CouponRepository(
         )
 
         refreshFundActual(code, now)
-        recomputePendingDividendEntitlements(code)
+        recomputeDividendEntitlements(code)
     }
 
     /**
@@ -368,7 +368,7 @@ class CouponRepository(
         )
 
         refreshFundActual(item.code, now)
-        recomputePendingDividendEntitlements(item.code)
+        recomputeDividendEntitlements(item.code)
     }
 
     suspend fun deleteFundInvestment(item: FundInvestment) {
@@ -377,7 +377,7 @@ class CouponRepository(
             item.code,
             System.currentTimeMillis()
         )
-        recomputePendingDividendEntitlements(item.code)
+        recomputeDividendEntitlements(item.code)
     }
 
 
@@ -476,7 +476,7 @@ class CouponRepository(
                 source = source
             )
         )
-        recomputePendingDividendEntitlements(code)
+        recomputeDividendEntitlements(code)
     }
 
     suspend fun confirmFundDividendReinvestment(id: Long, confirmationNav: Double, confirmedShares: Double, reinvestDate: String) {
