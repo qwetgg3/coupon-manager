@@ -74,6 +74,7 @@ fun FundDetailScreen(
     val actuals by vm.fundActuals.collectAsStateWithLifecycle()
     val investments by vm.fundInvestments.collectAsStateWithLifecycle()
     val allNav by vm.fundNavRows.collectAsStateWithLifecycle()
+    val allDividends by vm.fundDividends.collectAsStateWithLifecycle()
 
     val navHistory = remember(allNav, fund.code) {
         allNav.filter { it.code == fund.code }.sortedBy { it.navDate }
@@ -127,9 +128,14 @@ fun FundDetailScreen(
         pricedRecords.sumOf { it.amount }
     )
 
-    val totalShares = pricedRecords.sumOf {
-        it.shares ?: 0.0
+    val confirmedDividends = remember(allDividends, fund.code) {
+        allDividends.filter { it.code == fund.code && it.status == "CONFIRMED" }
     }
+    val cumulativeDividend = confirmedDividends.sumOf { it.dividendAmount ?: 0.0 }
+    val reinvestedShares = confirmedDividends.sumOf { it.reinvestShares ?: 0.0 }
+
+    // 红利再投资新增份额属于持仓，但不增加现金投入本金。
+    val totalShares = pricedRecords.sumOf { it.shares ?: 0.0 } + reinvestedShares
 
     val estimatedMarketValue = latestNav
         ?.unitNav
@@ -498,6 +504,11 @@ fun FundDetailScreen(
                             color = Color(0xFF9A6516),
                             style = MaterialTheme.typography.bodySmall,
                         )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FundDetailMetric("累计分红", "¥${DateUtils.money(cumulativeDividend)}", Color(0xFF16845F), Modifier.weight(1f))
+                        FundDetailMetric("再投资新增份额", String.format(Locale.US, "%.4f", reinvestedShares), Color(0xFF7655C9), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
