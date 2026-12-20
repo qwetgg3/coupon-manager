@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.discount.coupon.ui.AppViewModel
+import com.discount.coupon.ui.screens.liquidGlassBackdrop
 import com.discount.coupon.ui.DiscountNavHost
 import com.discount.coupon.ui.theme.DiscountTheme
 
@@ -47,8 +48,10 @@ class MainActivity : ComponentActivity() {
                         )
                     ) {
                         Surface(
-                            modifier = Modifier.fillMaxSize(),
-                            color = MaterialTheme.colorScheme.background,
+                            // Draw the animated glass atmosphere across the full edge-to-edge
+                            // window, including the formerly blank area above the screen content.
+                            modifier = Modifier.fillMaxSize().liquidGlassBackdrop(),
+                            color = androidx.compose.ui.graphics.Color.Transparent,
                         ) {
                             DiscountNavHost(viewModel)
                         }
