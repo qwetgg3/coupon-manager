@@ -19,6 +19,7 @@ class FundNavSyncWorker(
         val app = applicationContext as DiscountApp
         val dao = app.container.database.fundNavDao()
         val client = TiantianFundClient()
+        val investmentDao = app.container.database.fundInvestmentDao()
 
         // 同步当前支持基金的完整历史净值，供成立以来及多年区间回溯使用。
         // 不再从历史投资记录中自动添加已停用的基金
@@ -46,6 +47,33 @@ class FundNavSyncWorker(
 
                 dao.upsertAll(rows)
                 updatedCount += rows.size
+
+                // Only confirm against the effective NAV date. Never substitute the next
+                // trading day's NAV for a weekday whose T-day NAV has not been published.
+                investmentDao.getPendingPricing()
+                    .filter { it.code == code }
+                    .forEach { item ->
+                        val effectiveDate = runCatching {
+                            FundTradeDate.effectiveNavDate(item.tradeDate ?: return@forEach)
+                        }.getOrNull() ?: return@forEach
+                        val matchedNav = rows.firstOrNull { it.navDate == effectiveDate }
+                            ?: if (FundTradeDate.isWeekend(effectiveDate)) {
+                                rows.firstOrNull { it.navDate > effectiveDate }
+                            } else {
+                                null
+                            }
+                        if (matchedNav != null) {
+                            val shares = (item.amount - item.fee.coerceAtLeast(0.0)) / matchedNav.unitNav
+                            if (shares > 0.0 && shares.isFinite()) {
+                                investmentDao.updatePricing(
+                                    item.id,
+                                    matchedNav.unitNav,
+                                    matchedNav.navDate,
+                                    shares
+                                )
+                            }
+                        }
+                    }
 
                 Log.i(
                     "FundNavSync",
