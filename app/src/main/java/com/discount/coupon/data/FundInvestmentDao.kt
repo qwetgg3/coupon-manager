@@ -25,6 +25,12 @@ interface FundInvestmentDao {
     @Update
     suspend fun update(item: FundInvestment)
 
+    @Query("SELECT * FROM fund_investments WHERE navDate IS NULL AND shares IS NULL AND tradeDate IS NOT NULL ORDER BY createdAt ASC, id ASC")
+    suspend fun getPendingPricing(): List<FundInvestment>
+
+    @Query("UPDATE fund_investments SET unitNav = :unitNav, navDate = :navDate, shares = :shares WHERE id = :id AND navDate IS NULL AND shares IS NULL")
+    suspend fun updatePricing(id: Long, unitNav: Double, navDate: String, shares: Double): Int
+
     @Query("DELETE FROM fund_investments WHERE id = :id")
     suspend fun deleteById(id: Long)
 
