@@ -208,7 +208,7 @@ fun DiscountNavHost(vm: AppViewModel) {
             modifier = Modifier
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
-                .windowInsetsPadding(WindowInsets.safeDrawing),
+                .windowInsetsPadding(WindowInsets.statusBars),
             enterTransition = {
                 fadeIn(animationSpec = tween(260)) +
                     slideInHorizontally(
