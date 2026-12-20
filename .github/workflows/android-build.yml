@@ -13,6 +13,7 @@ concurrency:
       - feature/1.11.1-additive-ui
       - feature/1.12.0-expiry-reminders
       - feature/1.13.0-crystal-droplet
+      - feature/1.14.0-fund-ledger-fix-verified
 
 permissions:
   contents: write
