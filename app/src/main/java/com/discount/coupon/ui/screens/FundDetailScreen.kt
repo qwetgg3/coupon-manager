@@ -110,7 +110,21 @@ fun FundDetailScreen(
         investments.filter { it.code == fund.code }
     }
 
-    // 仅使用具有有效净值和份额的记录计算持仓盈亏。
+    // 将旧投资/分红记录投影为统一账务流水；页面只消费账务引擎结果。
+    val confirmedDividends = remember(allDividends, fund.code) {
+        allDividends.filter { it.code == fund.code && it.status == "CONFIRMED" }
+    }
+    val cumulativeDividend = confirmedDividends.sumOf { it.dividendAmount ?: 0.0 }
+    val ledgerEntries = remember(records, confirmedDividends, navHistory, fund.code) {
+        com.discount.coupon.data.FundLegacyLedgerAdapter.project(
+            code = fund.code,
+            investments = records,
+            dividends = confirmedDividends,
+            navHistory = navHistory,
+        )
+    }
+
+    val totalInvestedCost = roundCents(records.sumOf { it.amount })
     val pricedRecords = remember(records) {
         records.filter {
             val shares = it.shares
@@ -119,78 +133,40 @@ fun FundDetailScreen(
                 nav != null && nav.isFinite() && nav > 0.0
         }
     }
-
-    val totalInvestedCost = roundCents(
-        records.sumOf { it.amount }
-    )
-
-    val pricedCost = roundCents(
-        pricedRecords.sumOf { it.amount }
-    )
-
-    val confirmedDividends = remember(allDividends, fund.code) {
-        allDividends.filter { it.code == fund.code && it.status == "CONFIRMED" }
-    }
-    val cumulativeDividend = confirmedDividends.sumOf { it.dividendAmount ?: 0.0 }
-    val reinvestedShares = confirmedDividends.sumOf { it.reinvestShares ?: 0.0 }
-
-    // 红利再投资新增份额属于持仓，但不增加现金投入本金。
-    val totalShares = pricedRecords.sumOf { it.shares ?: 0.0 } + reinvestedShares
-
-    val estimatedMarketValue = latestNav
-        ?.unitNav
-        ?.takeIf { it.isFinite() && it > 0.0 }
-        ?.let { totalShares * it }
-
-    val estimatedProfitLoss = estimatedMarketValue?.let {
-        roundCents(it - pricedCost)
-    }
-
-    val estimatedReturnRate =
-        if (pricedCost > 0.0 && estimatedProfitLoss != null) {
-            estimatedProfitLoss / pricedCost * 100.0
-        } else {
-            null
-        }
-
+    val pricedCost = roundCents(pricedRecords.sumOf { it.amount })
     val recordsWithoutShares = records.size - pricedRecords.size
 
-    // 按历史净值日回算当时已投入的份额和估算盈亏。
-    // 历史补录沿用 Repository 的 15:00 截止规则。
-    val profitHistory = remember(navHistory, pricedRecords, confirmedDividends) {
-        val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            .apply { isLenient = false }
-        val tradeDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
-            .apply { isLenient = false }
+    val currentLedgerSnapshot = latestNav?.let { nav ->
+        com.discount.coupon.data.FundLedgerEngine.snapshot(
+            code = fund.code,
+            asOfDate = nav.navDate,
+            entries = ledgerEntries,
+            unitNav = nav.unitNav,
+        )
+    }
+    val totalShares = currentLedgerSnapshot?.confirmedShares ?: 0.0
+    val reinvestedShares = confirmedDividends
+        .filter { !it.reinvestDate.isNullOrBlank() && latestNav != null && it.reinvestDate <= latestNav.navDate }
+        .sumOf { it.reinvestShares ?: 0.0 }
 
-        val datedRecords = pricedRecords.mapNotNull { item ->
-            val tradeDateText = item.tradeDate?.takeIf { it.isNotBlank() }
-            if (tradeDateText != null) {
-                val effectiveDate = runCatching {
-                    com.discount.coupon.data.FundTradeDate.effectiveNavDate(tradeDateText)
-                }.getOrNull() ?: return@mapNotNull null
-                Triple(item, effectiveDate, true)
-            } else {
-                Triple(item, dayFormat.format(Date(item.createdAt)), false)
-            }
-        }
+    val estimatedMarketValue = currentLedgerSnapshot?.marketValue
+    val estimatedProfitLoss = currentLedgerSnapshot?.profitLoss?.let { roundCents(it) }
+    val estimatedReturnRate = currentLedgerSnapshot?.returnRatePercent
 
+    // 历史曲线按份额确认生效日回算，不再把申购净值日误当成持仓生效日。
+    val profitHistory = remember(navHistory, ledgerEntries, fund.code) {
         navHistory.mapNotNull { nav ->
             if (!nav.unitNav.isFinite() || nav.unitNav <= 0.0) return@mapNotNull null
-            val eligible = datedRecords.filter { (_, eligibleDate, isHistorical) ->
-                if (isHistorical) nav.navDate >= eligibleDate else nav.navDate > eligibleDate
-            }.map { it.first }
-            if (eligible.isEmpty()) return@mapNotNull null
-
-            val subscriptionShares = eligible.sumOf { it.shares ?: 0.0 }
-            val reinvestmentShares = confirmedDividends
-                .filter { !it.reinvestDate.isNullOrBlank() && it.reinvestDate <= nav.navDate }
-                .sumOf { it.reinvestShares ?: 0.0 }
-            val shares = subscriptionShares + reinvestmentShares
-            val cost = eligible.sumOf { it.amount }
-            if (shares <= 0.0 || !shares.isFinite() || cost <= 0.0) return@mapNotNull null
-            val profit = roundCents(shares * nav.unitNav - cost)
-            Triple(nav.navDate, profit, profit / cost * 100.0)
+            val snapshot = com.discount.coupon.data.FundLedgerEngine.snapshot(
+                code = fund.code,
+                asOfDate = nav.navDate,
+                entries = ledgerEntries,
+                unitNav = nav.unitNav,
+            )
+            val profit = snapshot.profitLoss ?: return@mapNotNull null
+            val capital = snapshot.netInvestedCapital
+            if (snapshot.confirmedShares <= 0.0 || capital <= 0.0) return@mapNotNull null
+            Triple(nav.navDate, roundCents(profit), profit / capital * 100.0)
         }
     }
 
