@@ -1,5 +1,8 @@
 package com.discount.coupon
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,11 +12,13 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.discount.coupon.ui.AppViewModel
@@ -24,9 +29,13 @@ import com.discount.coupon.ui.theme.DiscountTheme
 class MainActivity : ComponentActivity() {
 
     private val viewModel: AppViewModel by viewModels()
+    private var notificationCouponId by mutableStateOf<Long?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        notificationCouponId = intent?.getLongExtra(EXTRA_COUPON_ID, -1L)
+            ?.takeIf { it > 0L }
+        requestNotificationPermissionIfNeeded()
         enableEdgeToEdge()
         hideStatusBarIcons()
         setContent {
@@ -48,17 +57,28 @@ class MainActivity : ComponentActivity() {
                         )
                     ) {
                         Surface(
-                            // Draw the animated glass atmosphere across the full edge-to-edge
-                            // window, including the formerly blank area above the screen content.
                             modifier = Modifier.fillMaxSize().liquidGlassBackdrop(),
                             color = androidx.compose.ui.graphics.Color.Transparent,
                         ) {
-                            DiscountNavHost(viewModel)
+                            DiscountNavHost(
+                                vm = viewModel,
+                                notificationCouponId = notificationCouponId,
+                                onNotificationNavigationHandled = {
+                                    notificationCouponId = null
+                                },
+                            )
                         }
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        notificationCouponId = intent.getLongExtra(EXTRA_COUPON_ID, -1L)
+            .takeIf { it > 0L }
     }
 
     override fun onResume() {
@@ -72,11 +92,34 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) hideStatusBarIcons()
     }
 
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) return
+
+        val preferences = getSharedPreferences("app_permissions", MODE_PRIVATE)
+        if (preferences.getBoolean("notification_permission_requested", false)) return
+
+        preferences.edit()
+            .putBoolean("notification_permission_requested", true)
+            .apply()
+        requestPermissions(
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            REQUEST_NOTIFICATION_PERMISSION,
+        )
+    }
+
     private fun hideStatusBarIcons() {
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.statusBars())
             systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+    }
+
+    companion object {
+        const val EXTRA_COUPON_ID = "com.discount.coupon.EXTRA_COUPON_ID"
+        private const val REQUEST_NOTIFICATION_PERMISSION = 1201
     }
 }
