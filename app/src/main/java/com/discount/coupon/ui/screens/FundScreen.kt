@@ -65,7 +65,6 @@ import com.discount.coupon.ui.AppViewModel
 import com.discount.coupon.ui.BuiltInFund
 import com.discount.coupon.ui.builtInFunds
 import com.discount.coupon.ui.components.GradientText
-import com.discount.coupon.ui.components.ScreenTopBar
 import com.discount.coupon.util.DateUtils
 
 @Composable
@@ -89,9 +88,7 @@ fun FundScreen(
 
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = {
-            ScreenTopBar(title = "基金专区", onBack = onBack)
-        },
+        
     ) { innerPadding ->
 
         val actualTotal = actuals.sumOf { it.amount }

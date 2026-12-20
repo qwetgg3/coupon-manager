@@ -55,7 +55,6 @@ import com.discount.coupon.ui.components.ConfirmDialog
 import com.discount.coupon.ui.components.EmptyState
 import com.discount.coupon.ui.components.GradientText
 import com.discount.coupon.ui.components.ManualSavingDialog
-import com.discount.coupon.ui.components.ScreenTopBar
 import com.discount.coupon.ui.theme.StatusPalette
 import com.discount.coupon.util.DateUtils
 
@@ -134,7 +133,7 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
 
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = { ScreenTopBar(title = "省钱明细", onBack = onBack) },
+        
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(

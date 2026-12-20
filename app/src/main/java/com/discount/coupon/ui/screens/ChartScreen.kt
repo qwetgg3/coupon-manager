@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.discount.coupon.ui.AppViewModel
 import com.discount.coupon.ui.components.GradientText
-import com.discount.coupon.ui.components.ScreenTopBar
 import com.discount.coupon.util.ChartGranularity
 import com.discount.coupon.util.DateUtils
 import com.discount.coupon.util.SavingEntry
@@ -142,7 +141,7 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
 
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = { ScreenTopBar(title = "统计", onBack = onBack) },
+        
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().liquidGlassBackdrop().padding(innerPadding),
