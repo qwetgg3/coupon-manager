@@ -455,12 +455,76 @@ internal fun Modifier.savingsGlassBackdrop(): Modifier = composed {
     }
 }
 
-/** Fine rain beads with a white specular highlight and short water trail. */
+/** Crystal droplets: layered refraction, energy core, liquid motion and impact ripples. */
 private fun DrawScope.drawRainDroplets(phase: Float, shimmer: Float) {
     val w = size.width
     val h = size.height
     if (w <= 0f || h <= 0f) return
 
+    // Six hero droplets provide a clear, dimensional water-glass signature.
+    val heroDrops = listOf(
+        Triple(0.13f, 0.20f, 1.00f), Triple(0.78f, 0.16f, 0.78f),
+        Triple(0.91f, 0.47f, 0.92f), Triple(0.24f, 0.67f, 0.72f),
+        Triple(0.67f, 0.83f, 0.86f), Triple(0.43f, 0.39f, 0.62f),
+    )
+    heroDrops.forEachIndexed { index, drop ->
+        val (xRatio, yRatio, scale) = drop
+        val drift = phase * (0.035f + index * 0.004f)
+        val x = w * (xRatio + kotlin.math.sin(phase * 6.283f + index) * 0.012f)
+        val y = h * ((yRatio + drift) % 1f)
+        val radius = (10f + (index % 3) * 3.2f).dp.toPx() * scale
+        val pulse = 0.82f + shimmer * 0.55f
+        val alpha = (0.38f + shimmer * 0.22f) * scale
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFF70CFFF).copy(alpha = alpha * 0.48f), Color(0xFF9B8BFF).copy(alpha = alpha * 0.20f), Color.Transparent),
+                center = Offset(x, y), radius = radius * 3.4f,
+            ),
+            radius = radius * 3.4f, center = Offset(x, y),
+        )
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = 0.42f * pulse), Color(0xFFB9E8FF).copy(alpha = 0.34f), Color(0xFF63B6F2).copy(alpha = 0.18f), Color(0xFF8B78E8).copy(alpha = 0.08f), Color.Transparent),
+                center = Offset(x - radius * 0.30f, y - radius * 0.38f), radius = radius * 2.25f,
+            ),
+            topLeft = Offset(x - radius * 0.82f, y - radius * 1.12f),
+            size = androidx.compose.ui.geometry.Size(radius * 1.64f, radius * 2.24f),
+        )
+        drawOval(
+            color = Color.White.copy(alpha = 0.72f * scale),
+            topLeft = Offset(x - radius * 0.82f, y - radius * 1.12f),
+            size = androidx.compose.ui.geometry.Size(radius * 1.64f, radius * 2.24f),
+            style = Stroke(width = (0.9f * scale).dp.toPx()),
+        )
+        drawOval(
+            brush = Brush.linearGradient(
+                listOf(Color(0xFF70CFFF).copy(alpha = 0.42f), Color.Transparent, Color(0xFFB69AFF).copy(alpha = 0.34f)),
+                start = Offset(x - radius, y - radius), end = Offset(x + radius, y + radius),
+            ),
+            topLeft = Offset(x - radius * 0.65f, y - radius * 0.92f),
+            size = androidx.compose.ui.geometry.Size(radius * 1.30f, radius * 1.84f),
+            style = Stroke(width = (1.15f * scale).dp.toPx()),
+        )
+        drawOval(
+            brush = Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.98f), Color(0xFFE6F8FF).copy(alpha = 0.42f), Color.Transparent),
+                start = Offset(x - radius * 0.52f, y - radius * 0.86f), end = Offset(x + radius * 0.08f, y - radius * 0.22f),
+            ),
+            topLeft = Offset(x - radius * 0.48f, y - radius * 0.88f),
+            size = androidx.compose.ui.geometry.Size(radius * 0.48f, radius * 0.92f),
+        )
+        drawCircle(color = Color.White.copy(alpha = 0.86f * scale), radius = (1.2f * scale).dp.toPx(), center = Offset(x + radius * 0.30f, y - radius * 0.54f))
+        val ripple = 0.76f + ((phase + index * 0.13f) % 0.24f) * 1.25f
+        drawOval(
+            color = Color(0xFF8BD9FF).copy(alpha = 0.20f * scale),
+            topLeft = Offset(x - radius * 1.10f * ripple, y + radius * 0.70f),
+            size = androidx.compose.ui.geometry.Size(radius * 2.20f * ripple, radius * 0.52f * ripple),
+            style = Stroke(width = 0.85f.dp.toPx()),
+        )
+    }
+
+    // Keep the original fine rain beads and trails as a secondary texture layer.
     for (i in 0 until 64) {
         val seed = i.toFloat()
         val baseX = ((seed * 0.6180339f + 0.11f) % 1f) * w
@@ -469,38 +533,20 @@ private fun DrawScope.drawRainDroplets(phase: Float, shimmer: Float) {
         val y = (baseY + drift + h) % h
         val radius = (1.35f + (i % 5) * 0.72f).dp.toPx()
         val alpha = (0.16f + (i % 5) * 0.025f) * (0.82f + shimmer * 0.35f)
-        val center = Offset(baseX, y)
-
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = alpha * 0.95f),
-                    Color(0xFF7CBDEB).copy(alpha = alpha * 0.62f),
-                    Color(0xFF6BA8D8).copy(alpha = alpha * 0.12f),
-                ),
-                center = Offset(baseX - radius * 0.22f, y - radius * 0.26f),
-                radius = radius * 2.4f,
+                colors = listOf(Color.White.copy(alpha = alpha * 0.95f), Color(0xFF7CBDEB).copy(alpha = alpha * 0.62f), Color(0xFF6BA8D8).copy(alpha = alpha * 0.12f)),
+                center = Offset(baseX - radius * 0.22f, y - radius * 0.26f), radius = radius * 2.4f,
             ),
-            radius = radius,
-            center = center,
+            radius = radius, center = Offset(baseX, y),
         )
-        drawCircle(
-            color = Color.White.copy(alpha = alpha + 0.20f),
-            radius = radius * 0.38f,
-            center = Offset(baseX - radius * 0.30f, y - radius * 0.34f),
-        )
-
+        drawCircle(color = Color.White.copy(alpha = alpha + 0.20f), radius = radius * 0.38f, center = Offset(baseX - radius * 0.30f, y - radius * 0.34f))
         if (i % 2 == 0) {
             val trail = (8f + (i % 4) * 3f).dp.toPx()
             drawLine(
                 brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = alpha * 0.50f),
-                        Color(0xFF83BCE8).copy(alpha = alpha * 0.08f),
-                        Color.Transparent,
-                    ),
-                    startY = y + radius,
-                    endY = y + radius + trail,
+                    colors = listOf(Color.White.copy(alpha = alpha * 0.50f), Color(0xFF83BCE8).copy(alpha = alpha * 0.08f), Color.Transparent),
+                    startY = y + radius, endY = y + radius + trail,
                 ),
                 start = Offset(baseX + radius * 0.55f, y + radius),
                 end = Offset(baseX + radius * 0.55f, y + radius + trail),
@@ -509,7 +555,6 @@ private fun DrawScope.drawRainDroplets(phase: Float, shimmer: Float) {
         }
     }
 }
-
 
 /** A subtle spring response shared by tappable glass cards. */
 internal fun Modifier.glassPressFeedback(onClick: () -> Unit): Modifier = composed {
