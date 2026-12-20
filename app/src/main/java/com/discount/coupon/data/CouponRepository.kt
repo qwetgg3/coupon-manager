@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.roundToLong
@@ -566,6 +567,7 @@ class CouponRepository(
                     .put("createdAt", item.createdAt)
                     .put("tradeDate", item.tradeDate ?: JSONObject.NULL)
                     .put("unitNav", item.unitNav ?: JSONObject.NULL)
+                    .put("navDate", item.navDate ?: JSONObject.NULL)
                     .put("shares", item.shares ?: JSONObject.NULL)
                     .put("fee", item.fee)
                     .put("isEstimated", item.isEstimated)
