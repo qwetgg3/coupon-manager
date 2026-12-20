@@ -20,6 +20,7 @@ class FundNavSyncWorker(
         val dao = app.container.database.fundNavDao()
         val client = TiantianFundClient()
         val investmentDao = app.container.database.fundInvestmentDao()
+        val dividendDao = app.container.database.fundDividendDao()
 
         // 同步当前支持基金的完整历史净值，供成立以来及多年区间回溯使用。
         // 不再从历史投资记录中自动添加已停用的基金
@@ -72,6 +73,31 @@ class FundNavSyncWorker(
                                     shares
                                 )
                             }
+                        }
+                    }
+
+                // 新净值确认后重新核算待核验分红，确保登记日持仓使用已确认份额。
+                val holdings = investmentDao.getAllForCode(code)
+                dividendDao.getAllForCode(code)
+                    .filter { it.status == "PENDING" || it.status == "REVIEW_REQUIRED" }
+                    .forEach { event ->
+                        val unverifiable = holdings.any { holding ->
+                            holding.navDate.isNullOrBlank() ||
+                                holding.shares == null ||
+                                !holding.shares.isFinite() ||
+                                holding.shares <= 0.0
+                        }
+                        if (unverifiable) {
+                            dividendDao.markReviewRequired(event.id)
+                        } else {
+                            val eligibleShares = holdings
+                                .filter { it.navDate!! <= event.recordDate }
+                                .sumOf { it.shares!! }
+                            dividendDao.updateEntitlement(
+                                event.id,
+                                eligibleShares,
+                                (eligibleShares * event.amountPerShare * 100.0).toLong() / 100.0
+                            )
                         }
                     }
 
