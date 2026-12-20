@@ -21,6 +21,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -339,75 +345,41 @@ private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit)
                 )
             }
             Column(
-                modifier = Modifier.weight(1f).padding(start = 13.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                modifier = Modifier.weight(1f).padding(start = 13.dp, end = 2.dp, top = 10.dp, bottom = 10.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
+                Text(entry.title, style = MaterialTheme.typography.titleSmall, color = Color(0xFF172B45), fontWeight = FontWeight.Bold, maxLines = 2)
+                Spacer(Modifier.height(4.dp))
+                Text(entry.subtitle, style = MaterialTheme.typography.labelSmall, color = Color(0xFF526982), maxLines = 1)
+            }
+            val category = savingsCategory(entry)
+            Column(
+                modifier = Modifier.width(58.dp).padding(end = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Surface(shape = RoundedCornerShape(15.dp), color = category.second.copy(alpha = 0.13f), border = BorderStroke(1.dp, category.second.copy(alpha = 0.18f))) {
+                    Icon(category.first, contentDescription = category.third, tint = category.second, modifier = Modifier.padding(9.dp).size(23.dp))
+                }
                 Spacer(Modifier.height(3.dp))
-                Text(
-                    entry.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Color(0xFF172B45),
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    entry.subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF526982),
-                    maxLines = 1,
-                )
+                Text(category.third, style = MaterialTheme.typography.labelSmall, color = category.second, maxLines = 1)
             }
         }
     }
 }
 
-@Composable
-private fun SavingRow(item: ManualSaving, onDelete: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.96f)),
-        shadowElevation = 8.dp,
-    ) {
-        Row(
-            modifier = Modifier
-                .then(rememberGlassLight(Color(0xFF34A985)))
-                .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.note.ifBlank { "手动补录" },
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = DateUtils.formatDateTime(item.createdAt),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = "+¥${DateUtils.money(item.amount)}",
-                style = MaterialTheme.typography.titleMedium,
-                color = StatusPalette.unused,
-                fontWeight = FontWeight.Bold,
-            )
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Rounded.Delete,
-                    contentDescription = "删除这笔补录",
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+private fun savingsCategory(entry: SavingsTimelineEntry): Triple<androidx.compose.ui.graphics.vector.ImageVector, Color, String> {
+    val source = (entry.manualSaving?.note ?: (entry.title + " " + entry.subtitle)).trim()
+    return when {
+        listOf("工商银行", "建设银行", "农业银行", "中国银行", "交通银行", "邮储银行", "招商银行", "浦发", "兴业").any { source.contains(it) } || source.startsWith("银行立减金") ->
+            Triple(Icons.Rounded.AccountBalance, Color(0xFFD34B5D), "银行")
+        source.contains("支付宝") -> Triple(Icons.Rounded.AccountBalanceWallet, Color(0xFF1689D8), "支付宝")
+        source.contains("微信") -> Triple(Icons.Rounded.Chat, Color(0xFF20A66A), "微信")
+        source.contains("活动") -> Triple(Icons.Rounded.CardGiftcard, Color(0xFF9A55D6), "活动")
+        source.contains("自定义") -> Triple(Icons.Rounded.Star, Color(0xFFE69A27), "自定义")
+        else -> Triple(Icons.Rounded.LocalOffer, Color(0xFF3985C8), if (entry.isCoupon) "优惠券" else "收入")
     }
 }
-
 
 @Composable
 private fun SavingsSectionTitle(title: String, subtitle: String) {
