@@ -395,7 +395,8 @@ private fun SummaryCard(
             .border(1.dp, Color.White.copy(alpha = 0.92f), cardShape)
             .then(rememberGlassLight(Color(0xFF9A83D8)))
             .clip(cardShape)
-            .then(rememberRainGlassOverlay()),
+            .then(rememberRainGlassOverlay())
+            .then(rememberCrystalDropletOverlay()),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             drawCircle(
