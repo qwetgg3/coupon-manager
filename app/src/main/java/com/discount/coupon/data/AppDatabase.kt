@@ -17,8 +17,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FundInvestment::class,
         FundNav::class,
         FundDividend::class,
+        FundLedgerTransaction::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -36,6 +37,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun fundNavDao(): FundNavDao
 
     abstract fun fundDividendDao(): FundDividendDao
+
+    abstract fun fundLedgerTransactionDao(): FundLedgerTransactionDao
 
     companion object {
 
@@ -181,6 +184,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `fund_ledger_transactions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `code` TEXT NOT NULL, `sourceKey` TEXT NOT NULL, `type` TEXT NOT NULL, `requestDate` TEXT, `effectiveDate` TEXT, `confirmationDate` TEXT, `amount` REAL NOT NULL, `fee` REAL NOT NULL, `unitNav` REAL, `sharesDelta` REAL NOT NULL, `cashFlow` REAL NOT NULL, `dividendAmount` REAL NOT NULL, `status` TEXT NOT NULL, `isEstimated` INTEGER NOT NULL, `source` TEXT NOT NULL, `note` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_fund_ledger_transactions_code_effectiveDate` ON `fund_ledger_transactions` (`code`, `effectiveDate`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_fund_ledger_transactions_sourceKey` ON `fund_ledger_transactions` (`sourceKey`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_fund_ledger_transactions_status` ON `fund_ledger_transactions` (`status`)")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
@@ -198,6 +210,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_8_9,
                     MIGRATION_9_10,
                     MIGRATION_10_11,
+                    MIGRATION_11_12,
                 )
                 .build()
     }
