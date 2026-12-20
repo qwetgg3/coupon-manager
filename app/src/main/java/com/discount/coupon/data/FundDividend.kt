@@ -23,4 +23,6 @@ data class FundDividend(
     val source: String = "manual_or_announcement",
     val createdAt: Long = System.currentTimeMillis(),
     val confirmedAt: Long? = null,
+    /** 实际再投资确认日期（中国时区 yyyy-MM-dd）；用于后续登记日权益判断。 */
+    val reinvestDate: String? = null,
 )
