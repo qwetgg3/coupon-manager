@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
@@ -510,6 +511,144 @@ private fun DrawScope.drawRainDroplets(phase: Float, shimmer: Float) {
     }
 }
 
+
+/**
+ * A hero crystal droplet overlay for the savings summary.
+ * Combines a refractive glass body, inner energy ribbon, caustic highlights
+ * and a slow breathing motion without changing the card's layout or content.
+ */
+@Composable
+internal fun rememberCrystalDropletOverlay(): Modifier {
+    val transition = rememberInfiniteTransition(label = "crystal-droplet-hero")
+    val pulse by transition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3400, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "crystal-droplet-breath",
+    )
+    val flow by transition.animateFloat(
+        initialValue = -0.25f,
+        targetValue = 1.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "crystal-droplet-flow",
+    )
+    val glint by transition.animateFloat(
+        initialValue = 0.22f,
+        targetValue = 0.78f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2100, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "crystal-droplet-glint",
+    )
+    return Modifier.drawWithContent {
+        drawContent()
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@drawWithContent
+
+        val cx = w * 0.865f
+        val cy = h * 0.43f
+        val rx = w * 0.105f * pulse
+        val ry = h * 0.245f * pulse
+
+        // A soft refracted aura gives the droplet visual separation from the card.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFF75D8FF).copy(alpha = 0.34f),
+                    Color(0xFF8C83FF).copy(alpha = 0.19f),
+                    Color.Transparent,
+                ),
+                center = Offset(cx, cy),
+                radius = ry * 2.2f,
+            ),
+            radius = ry * 2.2f,
+            center = Offset(cx, cy),
+        )
+
+        val body = Path().apply {
+            moveTo(cx, cy - ry)
+            cubicTo(cx + rx * 0.48f, cy - ry * 0.42f, cx + rx * 1.18f, cy + ry * 0.12f, cx + rx * 0.72f, cy + ry * 0.68f)
+            cubicTo(cx + rx * 0.34f, cy + ry * 1.18f, cx - rx * 0.34f, cy + ry * 1.18f, cx - rx * 0.72f, cy + ry * 0.68f)
+            cubicTo(cx - rx * 1.18f, cy + ry * 0.12f, cx - rx * 0.48f, cy - ry * 0.42f, cx, cy - ry)
+            close()
+        }
+        drawPath(
+            path = body,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.76f),
+                    Color(0xFF9BE7FF).copy(alpha = 0.48f),
+                    Color(0xFF8D9BFF).copy(alpha = 0.38f),
+                    Color(0xFFD9F8FF).copy(alpha = 0.62f),
+                    Color.White.copy(alpha = 0.72f),
+                ),
+                start = Offset(cx - rx, cy - ry),
+                end = Offset(cx + rx, cy + ry),
+            ),
+        )
+        drawPath(
+            path = body,
+            color = Color.White.copy(alpha = 0.88f),
+            style = Stroke(width = 1.45.dp.toPx()),
+        )
+
+        // Inner liquid energy ribbon and refracted blue-violet caustic.
+        drawLine(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color.White.copy(alpha = glint),
+                    Color(0xFF65D9FF).copy(alpha = 0.72f),
+                    Color(0xFF9A82FF).copy(alpha = 0.54f),
+                    Color.Transparent,
+                ),
+                start = Offset(cx - rx * 0.62f, cy + ry * (flow - 0.65f)),
+                end = Offset(cx + rx * 0.62f, cy + ry * (flow + 0.18f)),
+            ),
+            start = Offset(cx - rx * 0.48f, cy + ry * (flow - 0.50f)),
+            end = Offset(cx + rx * 0.48f, cy + ry * (flow + 0.26f)),
+            strokeWidth = 2.2.dp.toPx(),
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.92f),
+            radius = 2.8.dp.toPx(),
+            center = Offset(cx - rx * 0.34f, cy - ry * 0.48f),
+        )
+        drawLine(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.02f)),
+                startY = cy - ry * 0.32f,
+                endY = cy + ry * 0.25f,
+            ),
+            start = Offset(cx - rx * 0.43f, cy - ry * 0.28f),
+            end = Offset(cx - rx * 0.55f, cy + ry * 0.18f),
+            strokeWidth = 1.7.dp.toPx(),
+        )
+
+        // Orbiting micro droplets and a restrained ripple ring.
+        for (i in 0..2) {
+            val angle = (flow * 1.4f + i * 2.094f)
+            val px = cx + kotlin.math.cos(angle) * rx * (1.28f + i * 0.12f)
+            val py = cy + kotlin.math.sin(angle) * ry * 0.74f
+            val pr = (1.5f + i * 0.65f).dp.toPx()
+            drawCircle(Color.White.copy(alpha = 0.68f), pr, Offset(px, py))
+        }
+        drawOval(
+            color = Color.White.copy(alpha = 0.24f + glint * 0.12f),
+            topLeft = Offset(cx - rx * 1.48f, cy + ry * 0.82f),
+            size = androidx.compose.ui.geometry.Size(rx * 2.96f, ry * 0.28f),
+            style = Stroke(width = 1.dp.toPx()),
+        )
+    }
+}
 
 /** A subtle spring response shared by tappable glass cards. */
 internal fun Modifier.glassPressFeedback(onClick: () -> Unit): Modifier = composed {
