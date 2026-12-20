@@ -566,6 +566,15 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
         ),
         label = "crystal-droplet-glint",
     )
+    val bubblePhase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(5400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "crystal-droplet-bubbles",
+    )
     val ripple by transition.animateFloat(
         initialValue = 0.72f,
         targetValue = 1.42f,
@@ -737,6 +746,30 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
                 radius = 2.8.dp.toPx(),
                 center = Offset(cx - rx * 0.34f, cy - ry * 0.48f),
             )
+            // Three tiny suspended air beads add depth inside the liquid.
+            // Their staggered paths are deliberately subtle to avoid visual noise.
+            val beadSpecs = listOf(
+                Triple(0.34f, 0.16f, 1.45f),
+                Triple(-0.22f, 0.42f, 1.05f),
+                Triple(0.48f, 0.58f, 0.82f),
+            )
+            beadSpecs.forEachIndexed { index, bead ->
+                val phase = (bubblePhase + index * 0.29f) % 1f
+                val beadY = cy + ry * (bead.second - phase * 0.12f)
+                val beadX = cx + rx * (bead.first + kotlin.math.sin(phase * 6.28318f) * 0.035f)
+                val beadAlpha = (0.20f + 0.34f * kotlin.math.sin(phase * 3.14159f)).coerceIn(0.12f, 0.54f)
+                drawCircle(
+                    color = Color.White.copy(alpha = beadAlpha),
+                    radius = bead.third.dp.toPx(),
+                    center = Offset(beadX, beadY),
+                )
+                drawCircle(
+                    color = Color(0xFF8FE7FF).copy(alpha = beadAlpha * 0.48f),
+                    radius = (bead.third * 1.9f).dp.toPx(),
+                    center = Offset(beadX, beadY),
+                    style = Stroke(width = 0.55.dp.toPx()),
+                )
+            }
             drawLine(
                 brush = Brush.verticalGradient(
                     colors = listOf(Color.White.copy(alpha = 0.78f), Color.White.copy(alpha = 0.02f)),
