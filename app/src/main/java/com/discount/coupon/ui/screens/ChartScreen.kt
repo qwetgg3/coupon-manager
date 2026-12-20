@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -228,7 +229,7 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
                         .border(1.dp, Color.White.copy(alpha = 0.92f), RoundedCornerShape(28.dp))
                         .padding(19.dp),
                 ) {
-                    Text(if (granularity == ChartGranularity.ALL) "累计实际省钱" else "本周实际省钱", color = Color(0xFF625A80), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Text(if (granularity == ChartGranularity.ALL) "累计实际省钱" else if (granularity == ChartGranularity.WEEK) "本周实际省钱" else "本周期实际省钱", color = Color(0xFF625A80), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(5.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("¥", color = Color(0xFF655A91), fontSize = 19.sp, modifier = Modifier.padding(bottom = 5.dp))
