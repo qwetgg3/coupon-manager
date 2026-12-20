@@ -96,7 +96,7 @@ class FundNavSyncWorker(
                             dividendDao.updateEntitlement(
                                 event.id,
                                 eligibleShares,
-                                (eligibleShares * event.amountPerShare * 100.0).toLong() / 100.0
+                                roundCents(eligibleShares * event.amountPerShare)
                             )
                         }
                     }
