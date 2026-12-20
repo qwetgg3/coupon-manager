@@ -75,6 +75,7 @@ fun FundScreen(
 ) {
     val total by vm.reinvestTotal.collectAsStateWithLifecycle()
     val actuals by vm.fundActuals.collectAsStateWithLifecycle()
+    val investments by vm.fundInvestments.collectAsStateWithLifecycle()
     val navRows by vm.fundNavRows.collectAsStateWithLifecycle()
 
     // 基金专区只保留这两只基金
@@ -92,6 +93,34 @@ fun FundScreen(
     ) { innerPadding ->
 
         val actualTotal = actuals.sumOf { it.amount }
+        val pricedFundValues = remember(investments, navRows, supportedFunds) {
+            supportedFunds.mapNotNull { fund ->
+                val latestNav = navRows
+                    .filter { it.code == fund.code }
+                    .maxByOrNull { it.navDate }
+                    ?.unitNav
+                    ?.takeIf { it.isFinite() && it > 0.0 }
+                    ?: return@mapNotNull null
+                val pricedRecords = investments.filter { item ->
+                    item.code == fund.code &&
+                        item.shares?.let { it.isFinite() && it > 0.0 } == true &&
+                        item.unitNav?.let { it.isFinite() && it > 0.0 } == true
+                }
+                val cost = roundCents(pricedRecords.sumOf { it.amount })
+                if (cost <= 0.0) return@mapNotNull null
+                val shares = pricedRecords.sumOf { it.shares ?: 0.0 }
+                cost to roundCents(shares * latestNav)
+            }
+        }
+        val pricedCostTotal = pricedFundValues.sumOf { it.first }
+        val portfolioProfitLoss = if (pricedFundValues.isEmpty()) {
+            null
+        } else {
+            roundCents(pricedFundValues.sumOf { it.second } - pricedCostTotal)
+        }
+        val portfolioReturnRate = portfolioProfitLoss?.let { profit ->
+            if (pricedCostTotal > 0.0) profit / pricedCostTotal * 100.0 else null
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -108,9 +137,10 @@ fun FundScreen(
 
             item {
                 FundOverviewHero(
-                    savedAmount = total,
-                    expectedAmount = expectedFundAmount(total),
-                    investedAmount = actualTotal
+                    plannedAmount = total,
+                    investedAmount = actualTotal,
+                    profitLoss = portfolioProfitLoss,
+                    returnRate = portfolioReturnRate,
                 )
             }
 
@@ -173,6 +203,28 @@ fun FundScreen(
             }
 
             item {
+                Text(
+                    text = "我的基金",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 10.dp, start = 2.dp),
+                )
+            }
+
+            items(supportedFunds) { fund ->
+                FundCard(
+                    fund = fund,
+                    expectedAmount = expectedFundAmount(total),
+                    actualAmount = actuals
+                        .firstOrNull { it.code == fund.code }
+                        ?.amount ?: 0.0,
+                    onClick = { onOpenFund(fund.code) },
+                    onInvest = { investingFund = fund },
+                )
+            }
+
+            item {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
@@ -205,28 +257,6 @@ fun FundScreen(
                     .sortedBy { it.navDate }
 
                 FundNavCard(fund = fund, rows = rows)
-            }
-
-            item {
-                Text(
-                    text = "我的基金",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(top = 10.dp, start = 2.dp),
-                )
-            }
-
-            items(supportedFunds) { fund ->
-                FundCard(
-                    fund = fund,
-                    expectedAmount = expectedFundAmount(total),
-                    actualAmount = actuals
-                        .firstOrNull { it.code == fund.code }
-                        ?.amount ?: 0.0,
-                    onClick = { onOpenFund(fund.code) },
-                    onInvest = { investingFund = fund },
-                )
             }
 
             item {
@@ -286,11 +316,16 @@ fun FundScreen(
 
 @Composable
 private fun FundOverviewHero(
-    savedAmount: Double,
-    expectedAmount: Double,
+    plannedAmount: Double,
     investedAmount: Double,
+    profitLoss: Double?,
+    returnRate: Double?,
 ) {
-    val remaining = (expectedAmount - investedAmount).coerceAtLeast(0.0)
+    val profitColor = when {
+        profitLoss == null -> Color(0xFF526A86)
+        profitLoss >= 0.0 -> Color(0xFF16845F)
+        else -> Color(0xFFD94367)
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
@@ -344,53 +379,56 @@ private fun FundOverviewHero(
                     )
                 }
             }
-            Column {
-                Text(
-                    "累计优惠再投资",
-                    color = Color(0xFF526A86),
-                    style = MaterialTheme.typography.labelMedium
-                )
-                Spacer(Modifier.height(4.dp))
-                GradientText(
-                    "¥${DateUtils.money(savedAmount)}",
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 FundMetricTile(
-                    title = "计划应投",
-                    amount = expectedAmount,
+                    title = "计划投资 · 总额",
+                    amount = plannedAmount,
                     accent = Color(0xFF236BC2),
                     modifier = Modifier.weight(1f)
                 )
                 FundMetricTile(
-                    title = "累计实投",
+                    title = "已投入金额",
                     amount = investedAmount,
                     accent = Color(0xFF7655C9),
                     modifier = Modifier.weight(1f)
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("待投入额度", color = Color(0xFF526A86), style = MaterialTheme.typography.labelSmall)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "¥${DateUtils.money(remaining)}",
-                        color = Color(0xFF16845F),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(17.dp),
+                color = Color.White.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, Color(0xFFBBD9F2).copy(alpha = 0.72f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("浮动盈亏", color = Color(0xFF526A86), style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            profitLoss?.let {
+                                "${if (it > 0.0) "+" else ""}¥${DateUtils.money(it)}"
+                            } ?: "--",
+                            color = profitColor,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("收益率", color = Color(0xFF526A86), style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            returnRate?.let {
+                                "${if (it > 0.0) "+" else ""}${String.format(java.util.Locale.CHINA, "%.2f", it)}%"
+                            } ?: "--",
+                            color = profitColor,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
-                Text(
-                    "LIVE  TRACKING",
-                    color = Color(0xFF3985C8),
-                    style = MaterialTheme.typography.labelSmall,
-                    letterSpacing = 1.2.sp,
-                    fontWeight = FontWeight.Bold
-                )
             }
         }
     }
@@ -797,20 +835,12 @@ private fun ReinvestmentCard(total: Double) {
 
             Spacer(Modifier.weight(1f))
 
-            Surface(
-                color = Color(0xFFDCEBFA),
-                contentColor = Color(0xFF183653),
-                shape = RoundedCornerShape(50),
-            ) {
-                Text(
-                    text = "自动同步",
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(
-                        horizontal = 9.dp,
-                        vertical = 4.dp
-                    ),
-                )
-            }
+            Text(
+                text = "自动同步",
+                color = Color(0xFF526A86),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
 
         Spacer(Modifier.height(8.dp))
