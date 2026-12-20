@@ -83,7 +83,7 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
     val zone = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now(zone) }
     val entries = remember(coupons, manualSavings) { SavingStats.entries(coupons, manualSavings) }
-    var granularity by remember { mutableStateOf(ChartGranularity.MONTH) }
+    var granularity by remember { mutableStateOf(ChartGranularity.WEEK) }
     var periodOffset by remember { mutableStateOf(0) }
     var selectedKey by remember { mutableStateOf<String?>(null) }
     var showPeriodPicker by remember { mutableStateOf(false) }
