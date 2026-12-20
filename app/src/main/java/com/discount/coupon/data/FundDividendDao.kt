@@ -21,10 +21,13 @@ interface FundDividendDao {
     suspend fun insert(item: FundDividend): Long
 
     @Query("UPDATE fund_dividends SET eligibleShares = :shares, dividendAmount = :amount WHERE id = :id AND status = 'PENDING'")
-    suspend fun updateEntitlement(id: Long, shares: Double, amount: Double)
+    suspend fun updateEntitlement(id: Long, shares: Double, amount: Double): Int
+
+    @Query("UPDATE fund_dividends SET eligibleShares = NULL, dividendAmount = NULL, status = 'REVIEW_REQUIRED' WHERE id = :id AND status = 'PENDING'")
+    suspend fun markReviewRequired(id: Long): Int
 
     @Query("UPDATE fund_dividends SET reinvestNav = :nav, reinvestShares = :shares, status = 'CONFIRMED', confirmedAt = :confirmedAt WHERE id = :id AND status != 'CONFIRMED'")
-    suspend fun confirmReinvestment(id: Long, nav: Double, shares: Double, confirmedAt: Long)
+    suspend fun confirmReinvestment(id: Long, nav: Double, shares: Double, confirmedAt: Long): Int
 
     @Query("SELECT COALESCE(SUM(dividendAmount), 0) FROM fund_dividends WHERE code = :code AND status = 'CONFIRMED'")
     suspend fun confirmedDividendTotal(code: String): Double
