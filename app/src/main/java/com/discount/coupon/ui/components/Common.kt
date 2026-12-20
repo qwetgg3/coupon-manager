@@ -115,16 +115,32 @@ fun GradientText(
         ),
         label = "gradientCyan",
     )
+    // Move the gradient itself as well as its color stops, so the motion is
+    // clearly visible instead of looking like a nearly-static color tint.
+    val gradientShift by transition.animateFloat(
+        initialValue = -420f,
+        targetValue = 420f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "gradientTextShift",
+    )
     val animatedColors = if (colors.size == 3) {
         listOf(animatedBlue, animatedPurple, animatedCyan)
     } else {
         colors
     }
+    val movingBrush = Brush.linearGradient(
+        colors = animatedColors,
+        start = Offset(gradientShift, 0f),
+        end = Offset(gradientShift + 460f, 0f),
+    )
 
     Text(
         text = text,
         modifier = modifier,
-        style = style.copy(brush = Brush.linearGradient(animatedColors)),
+        style = style.copy(brush = movingBrush),
         maxLines = maxLines,
     )
 }
