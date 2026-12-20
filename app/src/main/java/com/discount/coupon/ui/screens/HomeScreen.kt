@@ -115,6 +115,11 @@ fun HomeScreen(
         CouponStatus.entries.associateWith { status -> coupons.count { it.statusEnum == status } }
     }
     val mergedUsedCount = (counts[CouponStatus.USED] ?: 0) + (counts[CouponStatus.EXPIRED] ?: 0)
+    val expiringSoon = remember(coupons) {
+        coupons.filter { coupon ->
+            coupon.statusEnum == CouponStatus.UNUSED && coupon.expireAt?.let { DateUtils.daysLeft(it) in 0L..3L } == true
+        }.sortedBy { it.expireAt }.take(3)
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingDelete by remember { mutableStateOf<Coupon?>(null) }
@@ -171,6 +176,15 @@ fun HomeScreen(
                         savingDetailsExpanded = showSavingDetails,
                         onToggleSavingDetails = { showSavingDetails = !showSavingDetails },
                     )
+                }
+
+                if (expiringSoon.isNotEmpty()) {
+                    item {
+                        ExpiringSoonCard(
+                            coupons = expiringSoon,
+                            onOpen = onOpen,
+                        )
+                    }
                 }
 
                 if (showSavingDetails) {
@@ -268,6 +282,92 @@ fun HomeScreen(
             onDismiss = { editingSaving = null },
             onConfirm = { amount, note -> vm.updateManualSaving(saving, amount, note); editingSaving = null },
         )
+    }
+}
+
+@Composable
+private fun ExpiringSoonCard(
+    coupons: List<Coupon>,
+    onOpen: (Coupon) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xFFFFF8EE).copy(alpha = 0.96f),
+        border = BorderStroke(1.dp, Color(0xFFF2D8B5)),
+        shadowElevation = 3.dp,
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Rounded.CalendarToday,
+                    contentDescription = null,
+                    tint = Color(0xFFB86A20),
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    "即将到期",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color(0xFF75451D),
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "未来 3 天 · ${coupons.size} 张",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF9A6737),
+                )
+            }
+            Spacer(Modifier.height(7.dp))
+            coupons.forEachIndexed { index, coupon ->
+                if (index > 0) {
+                    HorizontalDivider(color = Color(0xFFEEDFCB))
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpen(coupon) }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            coupon.title.ifBlank { coupon.platform.ifBlank { "优惠券" } },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFF51391F),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            coupon.platform.ifBlank { "优惠券" },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF9A7957),
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            "¥${DateUtils.money(coupon.amount)}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Color(0xFFB65E2A),
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            DateUtils.expiryLabel(coupon.expireAt),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFB86A20),
+                        )
+                    }
+                    Icon(
+                        Icons.Rounded.ChevronRight,
+                        contentDescription = "查看优惠券详情",
+                        tint = Color(0xFFB58A61),
+                        modifier = Modifier.padding(start = 4.dp).size(18.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
