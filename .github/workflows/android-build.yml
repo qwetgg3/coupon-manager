@@ -1,4 +1,5 @@
 name: Android APK Build
+# Consolidated UI changes are built together; newer pushes cancel superseded runs.
 
 concurrency:
   group: android-apk-${{ github.ref }}
