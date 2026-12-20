@@ -220,7 +220,8 @@ class CouponRepository(
                 unitNav = nav?.unitNav?.takeIf {
                     it > 0.0 && it.isFinite()
                 },
-                navDate = nav?.navDate,
+                // Latest published NAV is only an estimate, not proof of this subscription's effective NAV date.
+                navDate = null,
                 shares = estimatedShares,
                 fee = 0.0,
                 isEstimated = estimatedShares != null
