@@ -71,44 +71,7 @@ class SavingStatsTest {
     }
 
     @Test
-    fun sevenDayBucketsAreAlignedToToday() {
-        val entries = SavingStats.entries(
-            listOf(
-                Coupon(
-                    platform = "A",
-                    title = "券1",
-                    amount = 3.0,
-                    status = CouponStatus.USED.name,
-                    usedAt = millis(LocalDate.of(2024, 1, 1)),
-                ),
-                Coupon(
-                    platform = "A",
-                    title = "券2",
-                    amount = 2.0,
-                    status = CouponStatus.USED.name,
-                    usedAt = millis(LocalDate.of(2024, 1, 3)),
-                ),
-            ),
-            listOf(ManualSaving(amount = 4.0, note = "补录", createdAt = millis(LocalDate.of(2024, 1, 20)))),
-        )
-        val points = SavingStats.bucketedSeries(
-            entries = entries,
-            bucketDays = 7,
-            today = LocalDate.of(2024, 1, 25),
-            zone = zone,
-        )
-        // Buckets: 1/1-1/4, 1/5-1/11, 1/12-1/18, 1/19-1/25.
-        assertEquals(4, points.size)
-        assertEquals(LocalDate.of(2024, 1, 1), points.first().startDate)
-        assertEquals(LocalDate.of(2024, 1, 4), points.first().endDate)
-        assertEquals(5.0, points.first().amount, 0.001)
-        assertEquals(LocalDate.of(2024, 1, 19), points.last().startDate)
-        assertEquals(LocalDate.of(2024, 1, 25), points.last().endDate)
-        assertEquals(4.0, points.last().amount, 0.001)
-    }
-
-    @Test
-    fun fifteenDayBucketsAreAlignedToToday() {
+    fun monthSeriesCoversInclusiveMonthsAndKeepsEmptyMonths() {
         val entries = SavingStats.entries(
             listOf(
                 Coupon(
@@ -123,24 +86,59 @@ class SavingStatsTest {
                     title = "券2",
                     amount = 4.0,
                     status = CouponStatus.USED.name,
-                    usedAt = millis(LocalDate.of(2024, 1, 20)),
+                    usedAt = millis(LocalDate.of(2024, 3, 20)),
                 ),
             ),
-            emptyList(),
+            listOf(ManualSaving(amount = 2.5, note = "补录", createdAt = millis(LocalDate.of(2024, 3, 5)))),
         )
-        val points = SavingStats.bucketedSeries(
+
+        val series = SavingStats.monthSeries(
             entries = entries,
-            bucketDays = 15,
-            today = LocalDate.of(2024, 2, 4),
+            start = java.time.YearMonth.of(2024, 1),
+            end = java.time.YearMonth.of(2024, 3),
             zone = zone,
         )
-        // Buckets: 1/1-1/5 (3), 1/6-1/20 (4), 1/21-2/4 (0).
-        assertEquals(3, points.size)
-        assertEquals(3.0, points[0].amount, 0.001)
-        assertEquals(LocalDate.of(2024, 1, 6), points[1].startDate)
-        assertEquals(LocalDate.of(2024, 1, 20), points[1].endDate)
-        assertEquals(4.0, points[1].amount, 0.001)
-        assertEquals(LocalDate.of(2024, 2, 4), points.last().endDate)
-        assertEquals(0.0, points.last().amount, 0.001)
+
+        assertEquals(3, series.size)
+        assertEquals(7.0, series.first().amount, 0.001)
+        assertEquals(0.0, series[1].amount, 0.001)
+        assertEquals(6.5, series.last().amount, 0.001)
+        assertEquals(LocalDate.of(2024, 3, 1), series.last().startDate)
+        assertEquals(LocalDate.of(2024, 3, 31), series.last().endDate)
+    }
+
+    @Test
+    fun invalidDateRangesReturnEmptySeries() {
+        assertTrue(
+            SavingStats.daySeries(
+                entries = emptyList(),
+                start = LocalDate.of(2024, 2, 2),
+                end = LocalDate.of(2024, 2, 1),
+                zone = zone,
+            ).isEmpty()
+        )
+        assertTrue(
+            SavingStats.monthSeries(
+                entries = emptyList(),
+                start = java.time.YearMonth.of(2024, 3),
+                end = java.time.YearMonth.of(2024, 2),
+                zone = zone,
+            ).isEmpty()
+        )
+    }
+
+    @Test
+    fun totalsAreRoundedAndGroupedBySource() {
+        val entries = SavingStats.entries(
+            emptyList(),
+            listOf(
+                ManualSaving(amount = 1.234, note = "补录", createdAt = millis(LocalDate.of(2024, 1, 1))),
+                ManualSaving(amount = 2.345, note = "补录", createdAt = millis(LocalDate.of(2024, 1, 2))),
+            ),
+        )
+        assertEquals(3.58, SavingStats.total(entries), 0.001)
+        assertEquals(3.58, SavingStats.manualTotal(entries), 0.001)
+        assertEquals(0.0, SavingStats.couponTotal(entries), 0.001)
+        assertEquals("补录", SavingStats.sourceTotals(entries).first().first)
     }
 }
