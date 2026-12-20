@@ -83,6 +83,7 @@ import com.discount.coupon.ui.components.PlatformBadge
 import com.discount.coupon.ui.components.StatusPill
 import com.discount.coupon.ui.theme.CouponRed
 import com.discount.coupon.ui.theme.StatusPalette
+import com.discount.coupon.util.SavingPoint
 import com.discount.coupon.util.DateUtils
 
 @Composable
