@@ -294,8 +294,8 @@ private fun FundOverviewHero(
 ) {
     val profitColor = when {
         profitLoss == null -> Color(0xFF526A86)
-        profitLoss >= 0.0 -> Color(0xFF16845F)
-        else -> Color(0xFFD94367)
+        profitLoss >= 0.0 -> Color(0xFFE53935)
+        else -> Color(0xFF16A765)
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),
