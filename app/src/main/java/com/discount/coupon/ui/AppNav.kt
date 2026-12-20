@@ -53,6 +53,7 @@ import com.discount.coupon.ui.screens.HomeScreen
 import com.discount.coupon.ui.screens.SavingsScreen
 import com.discount.coupon.ui.screens.SettingsScreen
 import com.discount.coupon.ui.screens.rememberGlassLight
+import com.discount.coupon.ui.components.GradientText
 
 private data class MainDestination(
     val route: String,
@@ -113,11 +114,6 @@ fun DiscountNavHost(vm: AppViewModel) {
                                 animationSpec = androidx.compose.animation.core.tween(220),
                                 label = "navigation-icon-tint",
                             )
-                            val labelTint by animateColorAsState(
-                                targetValue = if (selected) Color(0xFF245FAE) else Color(0xFF71829A),
-                                animationSpec = androidx.compose.animation.core.tween(220),
-                                label = "navigation-label-tint",
-                            )
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
@@ -138,7 +134,7 @@ fun DiscountNavHost(vm: AppViewModel) {
                                 border = if (selected) androidx.compose.foundation.BorderStroke(
                                     1.dp, Color.White.copy(alpha = 0.98f)
                                 ) else null,
-                                shadowElevation = if (selected) 8.dp else 0.dp,
+                                shadowElevation = if (selected) 11.dp else 0.dp,
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -160,6 +156,7 @@ fun DiscountNavHost(vm: AppViewModel) {
                                                 )
                                             }
                                         )
+                                        .then(if (selected) rememberGlassLight(Color(0xFF3985C8)) else Modifier)
                                         .padding(vertical = 7.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center,
@@ -173,13 +170,25 @@ fun DiscountNavHost(vm: AppViewModel) {
                                             scaleY = iconScale
                                         },
                                     )
-                                    Text(
-                                        text = destination.label,
-                                        color = labelTint,
-                                        fontSize = 14.sp,
-                                        lineHeight = 19.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    )
+                                    if (selected) {
+                                        GradientText(
+                                            text = destination.label,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontSize = 13.sp,
+                                                lineHeight = 18.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                            ),
+                                            maxLines = 1,
+                                        )
+                                    } else {
+                                        Text(
+                                            text = destination.label,
+                                            color = Color(0xFF71829A),
+                                            fontSize = 13.sp,
+                                            lineHeight = 18.sp,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    }
                                 }
                             }
                         }
