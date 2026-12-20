@@ -677,6 +677,8 @@ fun FundDetailScreen(
                         Text("还没有投资记录，点击上方「记录本次投资」录入金额。", color = Color(0xFF5D718B), style = MaterialTheme.typography.bodySmall)
                     } else {
                         records.forEachIndexed { index, item ->
+                            val ledgerItem = ledgerForFund.firstOrNull { it.sourceKey == "investment:${item.id}" || it.sourceKey == "legacy-investment:${item.id}" }
+                            val isActuallyConfirmed = ledgerItem?.status == "CONFIRMED" && ledgerItem.isEstimated.not()
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -703,9 +705,10 @@ fun FundDetailScreen(
                                     Text(
                                         (if (index == 0) "最近一笔" else "第 ${records.size - index} 笔") +
                                             when {
-                                                item.tradeDate != null && item.navDate == null -> " · 待净值确认"
-                                                item.isEstimated -> " · 历史估算"
-                                                else -> " · 正常投资"
+                                                item.isEstimated -> " · 历史估算/待核验"
+                                                ledgerItem?.status == "PENDING" -> " · 等待基金公司确认"
+                                                isActuallyConfirmed -> " · 已确认入账"
+                                                else -> " · 待人工核验"
                                             },
                                         color = Color(0xFF5D718B),
                                         style = MaterialTheme.typography.labelSmall,
@@ -714,7 +717,11 @@ fun FundDetailScreen(
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text("+¥${DateUtils.money(item.amount)}", color = Color(0xFF16845F), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Text(
-                                        item.shares?.takeIf { it.isFinite() && it > 0.0 }?.let { "${String.format(Locale.CHINA, "%.4f", it)} 份" } ?: if (item.tradeDate != null && item.navDate == null) "待净值确认" else "份额 --",
+                                        when {
+                                            isActuallyConfirmed -> ledgerItem?.sharesDelta?.let { "${String.format(Locale.CHINA, "%.4f", it)} 份" } ?: "份额待核验"
+                                            item.isEstimated -> item.shares?.takeIf { it.isFinite() && it > 0.0 }?.let { "估算 ${String.format(Locale.CHINA, "%.4f", it)} 份" } ?: "估算份额 --"
+                                            else -> "等待确认份额"
+                                        },
                                         color = Color(0xFF60738D),
                                         style = MaterialTheme.typography.labelSmall,
                                     )
