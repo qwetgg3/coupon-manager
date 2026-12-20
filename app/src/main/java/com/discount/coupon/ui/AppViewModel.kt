@@ -12,6 +12,7 @@ import com.discount.coupon.data.Coupon
 import com.discount.coupon.data.CouponStatus
 import com.discount.coupon.data.FundActual
 import com.discount.coupon.data.FundInvestment
+import com.discount.coupon.data.FundDividend
 import com.discount.coupon.data.ManualSaving
 import com.discount.coupon.util.DateUtils
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,6 +32,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContainer = (application as DiscountApp).container
     private val repository = appContainer.repository
+
+
+    val fundDividends = appContainer.database.fundDividendDao().observeAll().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
+
+    fun registerFundDividend(code: String, recordDate: String, exDate: String, amountPerShare: Double) {
+        viewModelScope.launch {
+            runCatching { repository.registerFundDividend(code, recordDate, exDate, amountPerShare) }
+                .onSuccess { message = "已登记分红公告；登记日持仓权益已计算，等待再投资确认数据" }
+                .onFailure { message = it.message ?: "分红登记失败" }
+        }
+    }
+
+    fun confirmFundDividendReinvestment(id: Long, nav: Double) {
+        viewModelScope.launch {
+            runCatching { repository.confirmFundDividendReinvestment(id, nav) }
+                .onSuccess { message = "红利再投资份额已确认并计入持仓" }
+                .onFailure { message = it.message ?: "再投资确认失败" }
+        }
+    }
 
     val fundNavRows = appContainer.database.fundNavDao().observeAll().stateIn(
         scope = viewModelScope,
