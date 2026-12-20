@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
@@ -81,6 +83,7 @@ fun DiscountNavHost(vm: AppViewModel) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .navigationBarsPadding()
                         .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
                     shape = RoundedCornerShape(29.dp),
                     color = Color.White.copy(alpha = 0.74f),
@@ -200,7 +203,9 @@ fun DiscountNavHost(vm: AppViewModel) {
         NavHost(
             navController = navController,
             startDestination = "home",
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
             enterTransition = {
                 fadeIn(animationSpec = tween(260)) +
                     slideInHorizontally(
