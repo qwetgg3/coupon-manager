@@ -188,6 +188,7 @@ fun AddScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .liquidGlassBackdrop()
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center,
             ) {
@@ -197,6 +198,7 @@ fun AddScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .liquidGlassBackdrop()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 18.dp)

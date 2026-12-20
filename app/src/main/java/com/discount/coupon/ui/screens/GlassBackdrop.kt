@@ -99,7 +99,7 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
         var y = gridStep
         while (y < size.height) {
             drawLine(
-                color = Color(0xFF7197C2).copy(alpha = 0.035f),
+                color = Color(0xFF7197C2).copy(alpha = 0.055f),
                 start = Offset(0f, y),
                 end = Offset(size.width, y),
                 strokeWidth = 0.6.dp.toPx(),
@@ -112,7 +112,7 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
             Brush.linearGradient(
                 colors = listOf(
                     Color.Transparent,
-                    Color.White.copy(alpha = 0.17f),
+                    Color.White.copy(alpha = 0.25f),
                     Color.Transparent,
                 ),
                 start = Offset(beamX - size.width * 0.24f, 0f),
@@ -282,14 +282,14 @@ private fun DrawScope.drawRainDroplets(phase: Float) {
     val h = size.height
     if (w <= 0f || h <= 0f) return
 
-    for (i in 0 until 42) {
+    for (i in 0 until 56) {
         val seed = i.toFloat()
         val baseX = ((seed * 0.6180339f + 0.11f) % 1f) * w
         val baseY = ((seed * 0.371f + 0.07f) % 1f) * h
-        val drift = (phase * 0.055f * h)
+        val drift = (phase * (0.075f + (i % 4) * 0.012f) * h)
         val y = (baseY + drift + h) % h
-        val radius = (1.5f + (i % 4) * 0.72f).dp.toPx()
-        val alpha = 0.12f + (i % 5) * 0.025f
+        val radius = (1.65f + (i % 5) * 0.78f).dp.toPx()
+        val alpha = 0.14f + (i % 5) * 0.028f
         val center = Offset(baseX, y)
 
         drawCircle(
@@ -309,8 +309,8 @@ private fun DrawScope.drawRainDroplets(phase: Float) {
             strokeWidth = (0.55f).dp.toPx(),
         )
 
-        if (i % 3 == 0) {
-            val trail = (5f + (i % 4) * 2f).dp.toPx()
+        if (i % 2 == 0) {
+            val trail = (7f + (i % 4) * 2.5f).dp.toPx()
             drawLine(
                 color = Color(0xFF8BC7EE).copy(alpha = alpha * 0.48f),
                 start = Offset(baseX + radius * 1.5f, y + radius),

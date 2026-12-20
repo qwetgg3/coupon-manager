@@ -74,19 +74,24 @@ fun DiscountNavHost(vm: AppViewModel) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
-                    shape = RoundedCornerShape(27.dp),
-                    color = Color.White.copy(alpha = 0.66f),
+                        .padding(start = 12.dp, end = 12.dp, bottom = 9.dp),
+                    shape = RoundedCornerShape(29.dp),
+                    color = Color.White.copy(alpha = 0.74f),
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp, Color.White.copy(alpha = 0.96f)
                     ),
-                    shadowElevation = 18.dp,
+                    shadowElevation = 22.dp,
                 ) {
                     Row(
                         modifier = Modifier
                             .padding(6.dp)
-                            .then(rememberGlassLight(Color(0xFF3985C8))),
+                            .then(rememberGlassLight(Color(0xFF3985C8)))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color.White.copy(alpha = 0.16f), Color(0xFFE9F2FF).copy(alpha = 0.20f), Color(0xFFF0E9FF).copy(alpha = 0.16f))
+                                )
+                            ),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -100,7 +105,7 @@ fun DiscountNavHost(vm: AppViewModel) {
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(58.dp)
+                                    .height(62.dp)
                                     .clickable {
                                         if (!selected) {
                                             navController.navigate(destination.route) {
@@ -113,11 +118,11 @@ fun DiscountNavHost(vm: AppViewModel) {
                                         }
                                     },
                                 shape = RoundedCornerShape(21.dp),
-                                color = if (selected) Color.White.copy(alpha = 0.66f) else Color.Transparent,
+                                color = if (selected) Color.White.copy(alpha = 0.78f) else Color.Transparent,
                                 border = if (selected) androidx.compose.foundation.BorderStroke(
                                     1.dp, Color.White.copy(alpha = 0.98f)
                                 ) else null,
-                                shadowElevation = if (selected) 5.dp else 0.dp,
+                                shadowElevation = if (selected) 8.dp else 0.dp,
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -125,9 +130,10 @@ fun DiscountNavHost(vm: AppViewModel) {
                                             if (selected) {
                                                 Brush.linearGradient(
                                                     colors = listOf(
-                                                        Color(0xFFF4FAFF),
-                                                        Color(0xFFE7F0FF),
-                                                        Color(0xFFF1ECFF),
+                                                        Color(0xFFFFFFFF),
+                                                        Color(0xFFDCEBFF),
+                                                        Color(0xFFECE4FF),
+                                                        Color(0xFFE1F8F3),
                                                     ),
                                                     start = androidx.compose.ui.geometry.Offset.Zero,
                                                     end = androidx.compose.ui.geometry.Offset(0f, 150f),
@@ -154,8 +160,8 @@ fun DiscountNavHost(vm: AppViewModel) {
                                     Text(
                                         text = destination.label,
                                         color = if (selected) Color(0xFF245FAE) else Color(0xFF60738D),
-                                        fontSize = 13.sp,
-                                        lineHeight = 18.sp,
+                                        fontSize = 14.sp,
+                                        lineHeight = 19.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     )
                                 }

@@ -96,6 +96,7 @@ fun DetailScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .liquidGlassBackdrop()
                     .padding(padding),
                 contentAlignment = Alignment.Center,
             ) {
@@ -143,6 +144,7 @@ fun DetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .liquidGlassBackdrop()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
