@@ -1,6 +1,8 @@
 
 package com.discount.coupon.ui.screens
 
+import com.discount.coupon.R
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
