@@ -62,6 +62,16 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
         ),
         label = "glass-shimmer",
     )
+    // Rain has its own one-way clock; prism light may sweep in both directions.
+    val rainPhase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(9200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "backdrop-rain-fall",
+    )
 
     drawBehind {
         val w = size.width
@@ -175,7 +185,7 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
             )
         }
 
-        drawRainDroplets(sweep, shimmer)
+        drawRainDroplets(rainPhase, shimmer)
     }
 }
 
@@ -187,11 +197,11 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
 internal fun rememberRainGlassOverlay(): Modifier {
     val transition = rememberInfiniteTransition(label = "glass-rain-overlay")
     val phase by transition.animateFloat(
-        initialValue = -0.12f,
-        targetValue = 1.12f,
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(9200, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
+            repeatMode = RepeatMode.Restart,
         ),
         label = "glass-rain-phase",
     )
@@ -393,6 +403,15 @@ internal fun Modifier.savingsGlassBackdrop(): Modifier = composed {
         ),
         label = "savings-prism-phase",
     )
+    val rainPhase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(9200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "savings-rain-fall",
+    )
     drawBehind {
         val w = size.width
         val h = size.height
@@ -453,7 +472,7 @@ internal fun Modifier.savingsGlassBackdrop(): Modifier = composed {
                 end = Offset(w * (0.52f - phase * 0.34f), h),
             )
         )
-        drawRainDroplets(phase, 0.34f)
+        drawRainDroplets(rainPhase, 0.34f)
     }
 }
 
@@ -470,7 +489,9 @@ private fun DrawScope.drawRainDroplets(phase: Float, shimmer: Float) {
     for (i in 0 until 30) {
         val seed = i.toFloat()
         val x = ((seed * 0.6180339f + 0.11f) % 1f) * w
-        val fall = (phase * (0.72f + (i % 6) * 0.105f) + (seed * 0.173f) % 1f) % 1f
+        // Integer fall-speed multiples make the loop seamless at reset:
+        // every drop always travels downward and never reverses with the light.
+        val fall = (phase * (1f + (i % 3)) + (seed * 0.173f) % 1f) % 1f
         val radius = (3.0f + (i % 5) * 1.05f).dp.toPx()
         val dropWidth = radius * (0.78f + (i % 3) * 0.08f)
         val dropHeight = radius * (2.65f + (i % 4) * 0.22f)
