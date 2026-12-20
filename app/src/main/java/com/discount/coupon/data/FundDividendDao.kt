@@ -1,0 +1,37 @@
+package com.discount.coupon.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface FundDividendDao {
+    @Query("SELECT * FROM fund_dividends ORDER BY exDate DESC, id DESC")
+    fun observeAll(): Flow<List<FundDividend>>
+
+    @Query("SELECT * FROM fund_dividends WHERE code = :code ORDER BY exDate DESC, id DESC")
+    fun observeForCode(code: String): Flow<List<FundDividend>>
+
+    @Query("SELECT * FROM fund_dividends WHERE code = :code ORDER BY exDate ASC, id ASC")
+    suspend fun getAllForCode(code: String): List<FundDividend>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(item: FundDividend): Long
+
+    @Query("UPDATE fund_dividends SET eligibleShares = :shares, dividendAmount = :amount WHERE id = :id AND status = 'PENDING'")
+    suspend fun updateEntitlement(id: Long, shares: Double, amount: Double)
+
+    @Query("UPDATE fund_dividends SET reinvestNav = :nav, reinvestShares = :shares, status = 'CONFIRMED', confirmedAt = :confirmedAt WHERE id = :id AND status != 'CONFIRMED'")
+    suspend fun confirmReinvestment(id: Long, nav: Double, shares: Double, confirmedAt: Long)
+
+    @Query("SELECT COALESCE(SUM(dividendAmount), 0) FROM fund_dividends WHERE code = :code AND status = 'CONFIRMED'")
+    suspend fun confirmedDividendTotal(code: String): Double
+
+    @Query("SELECT COALESCE(SUM(reinvestShares), 0) FROM fund_dividends WHERE code = :code AND status = 'CONFIRMED'")
+    suspend fun confirmedReinvestShares(code: String): Double
+
+    @Query("DELETE FROM fund_dividends")
+    suspend fun deleteAll()
+}
