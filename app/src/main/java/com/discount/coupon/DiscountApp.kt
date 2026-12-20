@@ -5,6 +5,7 @@ import android.content.Context
 import com.discount.coupon.ai.DeepSeekClient
 import com.discount.coupon.data.AppDatabase
 import com.discount.coupon.data.CouponRepository
+import com.discount.coupon.data.ExpiryReminderWorker
 import com.discount.coupon.data.SettingsStore
 import com.discount.coupon.ocr.OcrEngine
 
@@ -18,7 +19,7 @@ class DiscountApp : Application() {
         container = AppContainer(this)
 
         // Robolectric may not execute AndroidX Startup initializers.
-        // Initialize WorkManager before scheduling the daily sync when needed.
+        // Initialize WorkManager before scheduling background work when needed.
         try {
             androidx.work.WorkManager.getInstance(this)
         } catch (_: IllegalStateException) {
@@ -29,6 +30,7 @@ class DiscountApp : Application() {
         }
 
         com.discount.coupon.data.FundNavSyncWorker.schedule(this)
+        ExpiryReminderWorker.schedule(this)
     }
 }
 
