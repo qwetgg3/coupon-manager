@@ -157,7 +157,7 @@ fun FundDetailScreen(
 
     // 按历史净值日回算当时已投入的份额和估算盈亏。
     // 历史补录沿用 Repository 的 15:00 截止规则。
-    val profitHistory = remember(navHistory, pricedRecords) {
+    val profitHistory = remember(navHistory, pricedRecords, confirmedDividends) {
         val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             .apply { isLenient = false }
         val tradeDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
@@ -182,7 +182,11 @@ fun FundDetailScreen(
             }.map { it.first }
             if (eligible.isEmpty()) return@mapNotNull null
 
-            val shares = eligible.sumOf { it.shares ?: 0.0 }
+            val subscriptionShares = eligible.sumOf { it.shares ?: 0.0 }
+            val reinvestmentShares = confirmedDividends
+                .filter { !it.reinvestDate.isNullOrBlank() && it.reinvestDate <= nav.navDate }
+                .sumOf { it.reinvestShares ?: 0.0 }
+            val shares = subscriptionShares + reinvestmentShares
             val cost = eligible.sumOf { it.amount }
             if (shares <= 0.0 || !shares.isFinite() || cost <= 0.0) return@mapNotNull null
             val profit = roundCents(shares * nav.unitNav - cost)
