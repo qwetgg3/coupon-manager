@@ -17,7 +17,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.discount.coupon.MainActivity
-import com.discount.coupon.R
 import com.discount.coupon.DiscountApp
 import java.time.Instant
 import java.time.LocalDate
@@ -58,8 +57,9 @@ class ExpiryReminderWorker(
                     if (daysLeft in REMINDER_DAYS) {
                         val marker = "coupon_${coupon.id}_${coupon.expireAt}_$daysLeft"
                         if (!preferences.getBoolean(marker, false)) {
-                            postReminder(coupon.id, coupon.title, coupon.platform, daysLeft)
-                            preferences.edit().putBoolean(marker, true).apply()
+                            if (postReminder(coupon.id, coupon.title, coupon.platform, daysLeft)) {
+                                preferences.edit().putBoolean(marker, true).apply()
+                            }
                         }
                     }
                 }
@@ -74,14 +74,14 @@ class ExpiryReminderWorker(
         title: String,
         platform: String,
         daysLeft: Int,
-    ) {
+    ): Boolean {
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
                 applicationContext,
                 Manifest.permission.POST_NOTIFICATIONS,
             ) != PackageManager.PERMISSION_GRANTED
-        ) return
+        ) return false
 
         val contentTitle = title.ifBlank { platform.ifBlank { "优惠券" } }
         val text = when (daysLeft) {
@@ -118,6 +118,7 @@ class ExpiryReminderWorker(
             (couponId.hashCode() * 31) + daysLeft,
             notification,
         )
+        return true
     }
 
     private fun createNotificationChannel(context: Context) {
