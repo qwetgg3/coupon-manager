@@ -487,12 +487,18 @@ class CouponRepository(
             ?: throw IllegalArgumentException("找不到这笔分红记录")
         require(event.status == "PENDING") { "这笔分红尚未通过权益核验，不能确认再投资" }
         val amount = event.dividendAmount ?: throw IllegalArgumentException("尚未计算出分红权益，请先核对登记日持仓")
+        require(amount > 0.0 && amount.isFinite()) { "本次登记日没有可确认的分红权益" }
         require(reinvestDate >= event.exDate) { "再投资份额确认日期不能早于除息日" }
+        val todayChina = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
+        }.format(java.util.Date())
+        require(reinvestDate <= todayChina) { "再投资确认日期不能晚于今天" }
         val confirmedAt = System.currentTimeMillis()
         val changed = dividendDao.confirmReinvestment(
             id, confirmationNav, confirmedShares, confirmedAt, reinvestDate
         )
         check(changed == 1) { "分红状态已变化，请刷新后核对，未重复入账" }
+        recomputeDividendEntitlements(event.code)
     }
 
     suspend fun sweepExpired(now: Long = System.currentTimeMillis()) {
