@@ -38,6 +38,9 @@ data class FundInvestment(
     /** 买入确认或历史估算单位净值。 */
     val unitNav: Double? = null,
 
+    /** 该笔申购实际采用的单位净值日期；旧记录为空时不得推定分红权益。 */
+    val navDate: String? = null,
+
     /** 买入或历史估算份额。 */
     val shares: Double? = null,
 
