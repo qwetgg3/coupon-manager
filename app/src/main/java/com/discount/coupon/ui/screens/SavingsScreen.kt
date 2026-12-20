@@ -73,6 +73,11 @@ private data class SavingsTimelineEntry(
  * Ledger of hand-entered savings. Every record can be reviewed and removed,
  * which keeps the 累计已省 total explainable.
  */
+private fun isCouponLikeManualNote(note: String): Boolean {
+    val value = note.trim()
+    return value.startsWith("银行立减金") || value == "支付宝立减金" || value == "微信立减金"
+}
+
 @Composable
 fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val savings by vm.manualSavings.collectAsStateWithLifecycle()
@@ -97,15 +102,19 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 title = saving.note.ifBlank { "其他收入" },
                 subtitle = DateUtils.formatShortDate(saving.createdAt),
                 amount = saving.amount,
-                isCoupon = false,
+                isCoupon = isCouponLikeManualNote(saving.note),
                 manualSaving = saving,
             )
         }
         (couponEntries + manualEntries).sortedByDescending { it.timestamp }
     }
     val couponTotal by vm.couponUsedTotal.collectAsStateWithLifecycle()
-    val manualTotal by vm.manualTotal.collectAsStateWithLifecycle()
+    val rawManualTotal by vm.manualTotal.collectAsStateWithLifecycle()
+    val rawCouponTotal by vm.couponUsedTotal.collectAsStateWithLifecycle()
     val usedTotal by vm.usedTotal.collectAsStateWithLifecycle()
+    val couponLikeManualTotal = remember(savings) { savings.filter { isCouponLikeManualNote(it.note) }.sumOf { it.amount } }
+    val manualTotal = rawManualTotal - couponLikeManualTotal
+    val couponTotal = rawCouponTotal + couponLikeManualTotal
 
     var showDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ManualSaving?>(null) }
@@ -346,7 +355,6 @@ private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                 )
-                Text("已省金额", color = amountColor.copy(alpha = 0.78f), style = MaterialTheme.typography.labelSmall)
             }
             Column(
                 modifier = Modifier.weight(1f).padding(start = 13.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
