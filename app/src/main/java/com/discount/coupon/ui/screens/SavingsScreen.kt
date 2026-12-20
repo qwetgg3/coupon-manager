@@ -114,6 +114,9 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val couponLikeManualTotal = remember(savings) { savings.filter { isCouponLikeManualNote(it.note) }.sumOf { it.amount } }
     val manualTotal = rawManualTotal - couponLikeManualTotal
     val couponTotal = rawCouponTotal + couponLikeManualTotal
+    val couponLikeManualTotal = remember(savings) { savings.filter { isCouponLikeManualNote(it.note) }.sumOf { it.amount } }
+    val manualTotal = rawManualTotal - couponLikeManualTotal
+    val couponTotal = rawCouponTotal + couponLikeManualTotal
 
     var showDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ManualSaving?>(null) }
