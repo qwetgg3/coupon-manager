@@ -179,6 +179,7 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
                 ) {
                     ChartGranularity.entries.forEach { option ->
                         FilterChip(
+                            modifier = Modifier.glassPressFeedback { granularity = option; periodOffset = 0; selectedKey = null },
                             selected = granularity == option,
                             onClick = { granularity = option; periodOffset = 0; selectedKey = null },
                             label = { Text(option.label) },

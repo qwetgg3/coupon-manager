@@ -140,6 +140,7 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
+                modifier = Modifier.glassPressFeedback { showDialog = true },
                 onClick = { showDialog = true },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -164,8 +165,8 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     SavingsSectionTitle(title = "省钱记录", subtitle = "每笔收益按来源分类展示")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !sortByAmount, onClick = { sortByAmount = false }, label = { Text("按时间") })
-                        FilterChip(selected = sortByAmount, onClick = { sortByAmount = true }, label = { Text("金额从高到低") })
+                        FilterChip(modifier = Modifier.glassPressFeedback { sortByAmount = false }, selected = !sortByAmount, onClick = { sortByAmount = false }, label = { Text("按时间") })
+                        FilterChip(modifier = Modifier.glassPressFeedback { sortByAmount = true }, selected = sortByAmount, onClick = { sortByAmount = true }, label = { Text("金额从高到低") })
                     }
                 }
             }

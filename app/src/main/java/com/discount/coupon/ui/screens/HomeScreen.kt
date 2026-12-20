@@ -136,6 +136,7 @@ fun HomeScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
+                modifier = Modifier.glassPressFeedback(onAdd),
                 onClick = onAdd,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -742,12 +743,14 @@ private fun FilterRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FilterChip(
+                modifier = Modifier.glassPressFeedback { onSelectPlatform(null) },
                 selected = selectedPlatform == null,
                 onClick = { onSelectPlatform(null) },
                 label = { Text("全部", style = MaterialTheme.typography.labelMedium) },
             )
             platforms.forEach { platform ->
                 FilterChip(
+                    modifier = Modifier.glassPressFeedback { onSelectPlatform(platform) },
                     selected = selectedPlatform == platform,
                     onClick = { onSelectPlatform(platform) },
                     label = {
