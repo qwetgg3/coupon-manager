@@ -562,6 +562,53 @@ class CouponRepository(
         recomputeDividendEntitlements(event.code)
     }
 
+    /**
+     * 只有取得基金公司实际确认净值、确认日期和确认份额后，才将待确认申购转为真实持仓。
+     * 不允许以 T+1 净值推算值代替基金公司确认结果。
+     */
+    suspend fun confirmFundSubscription(
+        sourceKey: String,
+        effectiveDate: String,
+        confirmationDate: String,
+        confirmationNav: Double,
+        confirmedShares: Double
+    ) {
+        fun validDate(value: String): Boolean =
+            runCatching {
+                val parsed = java.time.LocalDate.parse(value)
+                parsed.toString() == value
+            }.getOrDefault(false)
+
+        require(validDate(effectiveDate) && validDate(confirmationDate)) { "确认日期格式必须为 yyyy-MM-dd" }
+        require(confirmationNav > 0.0 && confirmationNav.isFinite()) { "实际确认净值无效" }
+        require(confirmedShares > 0.0 && confirmedShares.isFinite()) { "实际确认份额无效" }
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
+        }.format(java.util.Date())
+        require(effectiveDate <= today && confirmationDate <= today) { "确认日期不能晚于今天" }
+        require(confirmationDate >= effectiveDate) { "确认日期不能早于份额生效日期" }
+
+        val row = ledgerDao.findBySourceKey(sourceKey) ?: throw IllegalArgumentException("找不到待确认申购流水")
+        require(row.type == "SUBSCRIPTION" && row.status == "PENDING" && !row.isEstimated) {
+            "该流水不是可确认的待申购记录"
+        }
+        require(effectiveDate >= (row.requestDate ?: effectiveDate)) { "份额生效日期不能早于申购申请日" }
+
+        val updated = row.copy(
+            effectiveDate = effectiveDate,
+            confirmationDate = confirmationDate,
+            unitNav = confirmationNav,
+            sharesDelta = confirmedShares,
+            status = "CONFIRMED",
+            updatedAt = System.currentTimeMillis(),
+            note = "已录入基金公司实际确认数据"
+        )
+        val validation = FundLedgerV2Engine.validate(updated)
+        require(validation == null) { validation ?: "申购确认数据无效" }
+        ledgerDao.update(updated)
+        recomputeDividendEntitlements(row.code)
+    }
+
     suspend fun sweepExpired(now: Long = System.currentTimeMillis()) {
         dao.findExpired(now).forEach {
             dao.updateStatus(
