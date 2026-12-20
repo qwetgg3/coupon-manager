@@ -226,7 +226,7 @@ class CouponRepository(
         )
 
         refreshFundActual(code, now)
-        recomputePendingDividendEntitlements(code)
+        recomputeDividendEntitlements(code)
     }
 
     /**
@@ -386,7 +386,7 @@ class CouponRepository(
      * Legacy rows without a reliable NAV date are sent for manual review; createdAt is never
      * substituted for a transaction date.
      */
-    private suspend fun recomputePendingDividendEntitlements(code: String) {
+    suspend fun recomputeDividendEntitlements(code: String) {
         val investments = investmentDao.getAllForCode(code)
         val dividendEvents = dividendDao.getAllForCode(code)
         dividendEvents
@@ -517,7 +517,7 @@ class CouponRepository(
         val root = JSONObject()
 
         root.put("app", "coupon-manager")
-        root.put("formatVersion", 2)
+        root.put("formatVersion", 3)
         root.put("exportedAt", System.currentTimeMillis())
 
         val images = JSONObject()
@@ -662,7 +662,7 @@ class CouponRepository(
 
         val format = root.optInt("formatVersion", 1)
 
-        if (format > 2) {
+        if (format > 3) {
             throw IllegalArgumentException(
                 "备份文件版本过新，请升级 App 后再导入"
             )
