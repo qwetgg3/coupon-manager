@@ -4,6 +4,8 @@ import com.discount.coupon.data.Coupon
 import com.discount.coupon.data.CouponStatus
 import com.discount.coupon.data.ManualSaving
 import com.discount.coupon.util.SavingStats
+import com.discount.coupon.util.SavingEntry
+import com.discount.coupon.util.SavingKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -72,24 +74,31 @@ class SavingStatsTest {
 
     @Test
     fun monthSeriesCoversInclusiveMonthsAndKeepsEmptyMonths() {
-        val entries = SavingStats.entries(
-            listOf(
-                Coupon(
-                    platform = "A",
-                    title = "券1",
-                    amount = 3.0,
-                    status = CouponStatus.USED.name,
-                    usedAt = millis(LocalDate.of(2024, 1, 1)),
-                ),
-                Coupon(
-                    platform = "A",
-                    title = "券2",
-                    amount = 4.0,
-                    status = CouponStatus.USED.name,
-                    usedAt = millis(LocalDate.of(2024, 3, 20)),
-                ),
+        val entries = listOf(
+            SavingEntry(
+                time = millis(LocalDate.of(2024, 1, 1)),
+                amount = 3.0,
+                title = "一月记录",
+                subtitle = "",
+                kind = SavingKind.COUPON,
+                source = "A",
             ),
-            listOf(ManualSaving(amount = 2.5, note = "补录", createdAt = millis(LocalDate.of(2024, 3, 5)))),
+            SavingEntry(
+                time = millis(LocalDate.of(2024, 3, 20)),
+                amount = 4.0,
+                title = "三月优惠券",
+                subtitle = "",
+                kind = SavingKind.COUPON,
+                source = "A",
+            ),
+            SavingEntry(
+                time = millis(LocalDate.of(2024, 3, 5)),
+                amount = 2.5,
+                title = "三月补录",
+                subtitle = "",
+                kind = SavingKind.MANUAL,
+                source = "补录",
+            ),
         )
 
         val series = SavingStats.monthSeries(
