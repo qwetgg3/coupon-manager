@@ -39,6 +39,8 @@ class CouponRepositoryTest {
             db.fundSettingsDao(),
             db.fundActualDao(),
             db.fundInvestmentDao(),
+            db.fundDividendDao(),
+            db.fundNavDao(),
             context,
         )
     }
