@@ -5,6 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -22,11 +27,29 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             DiscountTheme(darkTheme = false) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    DiscountNavHost(viewModel)
+                // Scale the complete Compose UI proportionally on compact displays.
+                // The system-bar insets remain physical-pixel accurate.
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val baseWidth = 393.dp
+                    val baseHeight = 852.dp
+                    val uiScale = minOf(
+                        maxWidth / baseWidth,
+                        maxHeight / baseHeight,
+                    ).coerceIn(0.92f, 1.0f)
+                    val currentDensity = LocalDensity.current
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(
+                            density = currentDensity.density * uiScale,
+                            fontScale = currentDensity.fontScale,
+                        )
+                    ) {
+                        Surface(
+                            modifier = Modifier.fillMaxSize(),
+                            color = MaterialTheme.colorScheme.background,
+                        ) {
+                            DiscountNavHost(viewModel)
+                        }
+                    }
                 }
             }
         }
