@@ -741,6 +741,17 @@ fun FundDetailScreen(
         )
     }
 
+    confirmingSubscription?.let { item ->
+        FundSubscriptionConfirmationDialog(
+            item = item,
+            onDismiss = { confirmingSubscription = null },
+            onConfirm = { effectiveDate, confirmationDate, nav, shares ->
+                vm.confirmFundSubscription(item.sourceKey, effectiveDate, confirmationDate, nav, shares)
+                confirmingSubscription = null
+            }
+        )
+    }
+
 }
 
 
@@ -880,5 +891,60 @@ private fun FundInvestmentDialog(
                 }
             }
         },
+    )
+}
+
+
+@Composable
+private fun FundSubscriptionConfirmationDialog(
+    item: com.discount.coupon.data.FundLedgerTransaction,
+    onDismiss: () -> Unit,
+    onConfirm: (String, String, Double, Double) -> Unit
+) {
+    var effectiveDate by remember(item.id) { mutableStateOf("") }
+    var confirmationDate by remember(item.id) { mutableStateOf("") }
+    var navText by remember(item.id) { mutableStateOf("") }
+    var sharesText by remember(item.id) { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("录入基金公司确认数据") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("申购金额 ¥${DateUtils.money(item.amount)}。请以基金公司交易确认单为准，不能用估算净值代替。", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = effectiveDate, onValueChange = { effectiveDate = it },
+                    label = { Text("份额生效日期 yyyy-MM-dd") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = confirmationDate, onValueChange = { confirmationDate = it },
+                    label = { Text("确认日期 yyyy-MM-dd") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = navText, onValueChange = { navText = it },
+                    label = { Text("实际确认单位净值") },
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = sharesText, onValueChange = { sharesText = it },
+                    label = { Text("基金公司确认份额") },
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val nav = navText.toDoubleOrNull()
+                val shares = sharesText.toDoubleOrNull()
+                if (nav != null && shares != null) {
+                    onConfirm(effectiveDate.trim(), confirmationDate.trim(), nav, shares)
+                }
+            }) { Text("确认入账") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
     )
 }
