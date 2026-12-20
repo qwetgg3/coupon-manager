@@ -12,9 +12,7 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.text.ParsePosition
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -194,37 +192,37 @@ class CouponRepository(
 
         val now = System.currentTimeMillis()
 
-        // 尝试获取最近公布的有效净值。
-        // 获取失败时保留原有金额录入能力。
-        val nav = runCatching {
-            TiantianFundClient()
-                .history(code, 120)
-                .filter {
-                    it.unitNav > 0.0 &&
-                        it.unitNav.isFinite()
-                }
-                .maxByOrNull { it.navDate }
-        }.getOrNull()
+        // 以中国时区的实际提交时间确定净值生效日，绝不使用“最新一条净值”替代。
+        val tradeDateTime = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
+        }.format(java.util.Date(now))
+        val effectiveDate = FundTradeDate.effectiveNavDate(tradeDateTime)
 
-        val estimatedShares = nav?.let {
-            rounded / it.unitNav
-        }?.takeIf {
+        val nav = runCatching {
+            TiantianFundClient().historyOnOrAfter(code, effectiveDate)
+        }.getOrNull()?.takeIf { candidate ->
+            candidate.unitNav > 0.0 &&
+                candidate.unitNav.isFinite() &&
+                // 工作日没有精确净值时，可能只是 T 日净值尚未公布，不能误拿 T+1。
+                (candidate.navDate == effectiveDate || FundTradeDate.isWeekend(effectiveDate))
+        }
+
+        val shares = nav?.let { rounded / it.unitNav }?.takeIf {
             it > 0.0 && it.isFinite()
         }
 
+        // 当日净值尚未公布时先保存申购时间和金额，份额留空，待净值同步后再确认。
         investmentDao.insert(
             FundInvestment(
                 code = code,
                 amount = rounded,
                 createdAt = now,
-                unitNav = nav?.unitNav?.takeIf {
-                    it > 0.0 && it.isFinite()
-                },
-                // Latest published NAV is only an estimate, not proof of this subscription's effective NAV date.
-                navDate = null,
-                shares = estimatedShares,
+                tradeDate = tradeDateTime,
+                unitNav = nav?.unitNav,
+                navDate = nav?.navDate,
+                shares = shares,
                 fee = 0.0,
-                isEstimated = estimatedShares != null
+                isEstimated = false
             )
         )
 
@@ -278,21 +276,8 @@ class CouponRepository(
             )
         }
 
-        val calendar = Calendar.getInstance().apply {
-            time = tradeDate
-        }
-
-        val hour = calendar.get(Calendar.HOUR_OF_DAY)
-
-        // 15:00 及以后，使用下一个自然日作为净值查询起点。
-        if (hour >= 15) {
-            calendar.add(Calendar.DAY_OF_MONTH, 1)
-        }
-
-        val lookupDate = SimpleDateFormat(
-            "yyyy-MM-dd",
-            Locale.US
-        ).format(calendar.time)
+        // 与普通申购共用同一套中国时区 T 日 15:00 规则。
+        val lookupDate = FundTradeDate.effectiveNavDate(tradeDateTime)
 
         checkFundLimit(code, rounded)
 
