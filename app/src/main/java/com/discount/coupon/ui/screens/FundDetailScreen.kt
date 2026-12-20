@@ -683,7 +683,12 @@ fun FundDetailScreen(
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
-                                        (if (index == 0) "最近一笔" else "第 ${records.size - index} 笔") + if (item.isEstimated) " · 历史估算" else " · 正常投资",
+                                        (if (index == 0) "最近一笔" else "第 ${records.size - index} 笔") +
+                                            when {
+                                                item.tradeDate != null && item.navDate == null -> " · 待净值确认"
+                                                item.isEstimated -> " · 历史估算"
+                                                else -> " · 正常投资"
+                                            },
                                         color = Color(0xFF5D718B),
                                         style = MaterialTheme.typography.labelSmall,
                                     )
@@ -691,7 +696,7 @@ fun FundDetailScreen(
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text("+¥${DateUtils.money(item.amount)}", color = Color(0xFF16845F), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Text(
-                                        item.shares?.takeIf { it.isFinite() && it > 0.0 }?.let { "${String.format(Locale.CHINA, "%.4f", it)} 份" } ?: "份额 --",
+                                        item.shares?.takeIf { it.isFinite() && it > 0.0 }?.let { "${String.format(Locale.CHINA, "%.4f", it)} 份" } ?: if (item.tradeDate != null && item.navDate == null) "待净值确认" else "份额 --",
                                         color = Color(0xFF60738D),
                                         style = MaterialTheme.typography.labelSmall,
                                     )
