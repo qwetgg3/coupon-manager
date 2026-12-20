@@ -75,6 +75,7 @@ fun FundDetailScreen(
     val investments by vm.fundInvestments.collectAsStateWithLifecycle()
     val allNav by vm.fundNavRows.collectAsStateWithLifecycle()
     val allDividends by vm.fundDividends.collectAsStateWithLifecycle()
+    val ledgerRows by vm.fundLedgerTransactions.collectAsStateWithLifecycle()
 
     val navHistory = remember(allNav, fund.code) {
         allNav.filter { it.code == fund.code }.sortedBy { it.navDate }
@@ -110,21 +111,17 @@ fun FundDetailScreen(
         investments.filter { it.code == fund.code }
     }
 
-    // 将旧投资/分红记录投影为统一账务流水；页面只消费账务引擎结果。
-    val confirmedDividends = remember(allDividends, fund.code) {
-        allDividends.filter { it.code == fund.code && it.status == "CONFIRMED" }
+    val ledgerForFund = remember(ledgerRows, fund.code) {
+        ledgerRows.filter { it.code == fund.code }
     }
-    val cumulativeDividend = confirmedDividends.sumOf { it.dividendAmount ?: 0.0 }
-    val ledgerEntries = remember(records, confirmedDividends, navHistory, fund.code) {
-        com.discount.coupon.data.FundLegacyLedgerAdapter.project(
-            code = fund.code,
-            investments = records,
-            dividends = confirmedDividends,
-            navHistory = navHistory,
-        )
+    val confirmedDividends = remember(ledgerForFund) {
+        ledgerForFund.filter { it.type == "DIVIDEND_REINVESTMENT" && it.status == "CONFIRMED" }
     }
-
-    val totalInvestedCost = roundCents(records.sumOf { it.amount })
+    val cumulativeDividend = confirmedDividends.sumOf { it.dividendAmount }
+    val totalInvestedCost = roundCents(
+        ledgerForFund.filter { it.type == "SUBSCRIPTION" && it.status != "CANCELLED" }
+            .sumOf { it.amount }
+    )
     val pricedRecords = remember(records) {
         records.filter {
             val shares = it.shares
@@ -137,34 +134,38 @@ fun FundDetailScreen(
     val recordsWithoutShares = records.size - pricedRecords.size
 
     val currentLedgerSnapshot = latestNav?.let { nav ->
-        com.discount.coupon.data.FundLedgerEngine.snapshot(
-            code = fund.code,
-            asOfDate = nav.navDate,
-            entries = ledgerEntries,
-            unitNav = nav.unitNav,
-        )
+        runCatching {
+            com.discount.coupon.data.FundLedgerV2Engine.snapshot(
+                code = fund.code,
+                asOfDate = nav.navDate,
+                transactions = ledgerForFund,
+                unitNav = nav.unitNav,
+            )
+        }.getOrNull()
     }
     val totalShares = currentLedgerSnapshot?.confirmedShares ?: 0.0
     val reinvestedShares = confirmedDividends
-        .filter { !it.reinvestDate.isNullOrBlank() && latestNav != null && it.reinvestDate <= latestNav.navDate }
-        .sumOf { it.reinvestShares ?: 0.0 }
+        .filter { !it.effectiveDate.isNullOrBlank() && latestNav != null && it.effectiveDate <= latestNav.navDate }
+        .sumOf { it.sharesDelta }
 
     val estimatedMarketValue = currentLedgerSnapshot?.marketValue
     val estimatedProfitLoss = currentLedgerSnapshot?.profitLoss?.let { roundCents(it) }
     val estimatedReturnRate = currentLedgerSnapshot?.returnRatePercent
 
-    // 历史曲线按份额确认生效日回算，不再把申购净值日误当成持仓生效日。
-    val profitHistory = remember(navHistory, ledgerEntries, fund.code) {
+    // 历史曲线只按实际确认的生效日期回算；历史估算记录不会冒充真实持仓。
+    val profitHistory = remember(navHistory, ledgerForFund, fund.code) {
         navHistory.mapNotNull { nav ->
             if (!nav.unitNav.isFinite() || nav.unitNav <= 0.0) return@mapNotNull null
-            val snapshot = com.discount.coupon.data.FundLedgerEngine.snapshot(
-                code = fund.code,
-                asOfDate = nav.navDate,
-                entries = ledgerEntries,
-                unitNav = nav.unitNav,
-            )
+            val snapshot = runCatching {
+                com.discount.coupon.data.FundLedgerV2Engine.snapshot(
+                    code = fund.code,
+                    asOfDate = nav.navDate,
+                    transactions = ledgerForFund,
+                    unitNav = nav.unitNav,
+                )
+            }.getOrNull() ?: return@mapNotNull null
             val profit = snapshot.profitLoss ?: return@mapNotNull null
-            val capital = snapshot.netInvestedCapital
+            val capital = snapshot.grossSubscriptions
             if (snapshot.confirmedShares <= 0.0 || capital <= 0.0) return@mapNotNull null
             Triple(nav.navDate, roundCents(profit), profit / capital * 100.0)
         }
