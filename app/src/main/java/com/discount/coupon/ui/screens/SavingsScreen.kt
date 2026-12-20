@@ -390,9 +390,9 @@ private fun savingsCategory(entry: SavingsTimelineEntry): Quadruple<androidx.com
     }
     return when {
         bankLogo != 0 -> Quadruple(Icons.Rounded.AccountBalance, Color(0xFFD34B5D), "银行", bankLogo)
-        source.contains("支付宝") -> Quadruple(Icons.Rounded.AccountBalanceWallet, Color(0xFF1689D8), "支付宝", 0)
-        source.contains("微信") -> Quadruple(Icons.Rounded.Chat, Color(0xFF20A66A), "微信", 0)
-        source.contains("抖音") -> Quadruple(Icons.Rounded.Star, Color(0xFF202020), "抖音", 0)
+        source.contains("支付宝") -> Quadruple(Icons.Rounded.AccountBalanceWallet, Color(0xFF1689D8), "支付宝", com.discount.coupon.R.drawable.brand_alipay)
+        source.contains("微信") -> Quadruple(Icons.Rounded.Chat, Color(0xFF20A66A), "微信", com.discount.coupon.R.drawable.brand_wechat)
+        source.contains("抖音") -> Quadruple(Icons.Rounded.Star, Color(0xFF202020), "抖音", com.discount.coupon.R.drawable.brand_douyin)
         source.contains("活动") -> Quadruple(Icons.Rounded.CardGiftcard, Color(0xFF9A55D6), "活动", 0)
         source.contains("自定义") -> Quadruple(Icons.Rounded.Star, Color(0xFFE69A27), "自定义", 0)
         source.startsWith("银行立减金") -> Quadruple(Icons.Rounded.AccountBalance, Color(0xFFD34B5D), "银行", 0)
