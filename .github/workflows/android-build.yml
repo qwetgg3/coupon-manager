@@ -10,6 +10,7 @@ concurrency:
   push:
     branches:
       - main
+      - feature/1.11.1-additive-ui
 
 permissions:
   contents: write
@@ -90,7 +91,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Configure fixed APK signing
+      - name: Configure fixed APK signing when secrets are available
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -99,18 +100,19 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
-            echo "::error::缺少固定签名 Secrets。请配置 ANDROID_KEYSTORE_BASE64、ANDROID_KEYSTORE_PASSWORD、ANDROID_KEY_ALIAS、ANDROID_KEY_PASSWORD。"
-            exit 1
-          fi
-          mkdir -p keystore
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > keystore/discount.jks
-          cat > keystore.properties <<EOF
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            mkdir -p keystore
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > keystore/discount.jks
+            cat > keystore.properties <<EOF
           storeFile=keystore/discount.jks
           storePassword=$ANDROID_KEYSTORE_PASSWORD
           keyAlias=$ANDROID_KEY_ALIAS
           keyPassword=$ANDROID_KEY_PASSWORD
           EOF
+            echo "Stable signing key configured."
+          else
+            echo "Stable signing secrets unavailable; building a preview APK with the standard debug key."
+          fi
 
       # Robolectric resolves Android runtime artifacts under user.home/.m2/repository.
       # app/build.gradle.kts points user.home at test-home, so create the repository first.
