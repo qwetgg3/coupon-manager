@@ -78,6 +78,23 @@ class FundLedgerV2EngineTest {
         assertNotNull(FundLedgerV2Engine.validate(invalid))
     }
 
+    @Test fun dividendRecordDateUsesActualEffectiveDatesOnly() {
+        val confirmedBuy = subscription(date = "2026-01-06")
+        val laterBuy = subscription(key = "sub-later", date = "2026-01-10")
+        val estimated = subscription(key = "sub-estimated", estimated = true, date = "2026-01-05")
+        val reinvest = FundLedgerTransaction(
+            code = "020602", sourceKey = "div-later", type = "DIVIDEND_REINVESTMENT",
+            requestDate = "2026-01-20", effectiveDate = "2026-01-22",
+            confirmationDate = "2026-01-22", amount = 5.0, unitNav = 1.0,
+            sharesDelta = 5.0, cashFlow = 0.0, dividendAmount = 5.0,
+            status = "CONFIRMED"
+        )
+        val rows = listOf(confirmedBuy, laterBuy, estimated, reinvest)
+        assertEquals(100.0, FundLedgerV2Engine.holdingsAt("020602", "2026-01-08", rows), 0.000001)
+        assertEquals(200.0, FundLedgerV2Engine.holdingsAt("020602", "2026-01-15", rows), 0.000001)
+        assertEquals(205.0, FundLedgerV2Engine.holdingsAt("020602", "2026-01-25", rows), 0.000001)
+    }
+
     @Test fun redemptionCannotDrivePositionBelowZero() {
         val buy = subscription()
         val sell = FundLedgerTransaction(
