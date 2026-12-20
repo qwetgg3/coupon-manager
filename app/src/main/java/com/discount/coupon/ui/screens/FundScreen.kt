@@ -87,6 +87,7 @@ fun FundScreen(
     val actuals by vm.fundActuals.collectAsStateWithLifecycle()
     val investments by vm.fundInvestments.collectAsStateWithLifecycle()
     val navRows by vm.fundNavRows.collectAsStateWithLifecycle()
+    val ledgerRows by vm.fundLedgerTransactions.collectAsStateWithLifecycle()
 
     // 基金专区只保留这两只基金
     val supportedFunds = builtInFunds.filter {
@@ -106,34 +107,31 @@ fun FundScreen(
     ) { innerPadding ->
 
         val actualTotal = actuals.sumOf { it.amount }
-        val pricedFundValues = remember(investments, navRows, supportedFunds) {
+        val portfolioSnapshots = remember(ledgerRows, navRows, supportedFunds) {
             supportedFunds.mapNotNull { fund ->
-                val latestNav = navRows
-                    .filter { it.code == fund.code }
-                    .maxByOrNull { it.navDate }
-                    ?.unitNav
-                    ?.takeIf { it.isFinite() && it > 0.0 }
+                val latestNav = navRows.filter { it.code == fund.code }.maxByOrNull { it.navDate }
                     ?: return@mapNotNull null
-                val pricedRecords = investments.filter { item ->
-                    item.code == fund.code &&
-                        item.shares?.let { it.isFinite() && it > 0.0 } == true &&
-                        item.unitNav?.let { it.isFinite() && it > 0.0 } == true
-                }
-                val cost = roundCents(pricedRecords.sumOf { it.amount })
-                if (cost <= 0.0) return@mapNotNull null
-                val shares = pricedRecords.sumOf { it.shares ?: 0.0 }
-                cost to roundCents(shares * latestNav)
+                runCatching {
+                    com.discount.coupon.data.FundLedgerV2Engine.snapshot(
+                        code = fund.code,
+                        asOfDate = latestNav.navDate,
+                        transactions = ledgerRows.filter { it.code == fund.code },
+                        unitNav = latestNav.unitNav
+                    )
+                }.getOrNull()
             }
         }
-        val pricedCostTotal = pricedFundValues.sumOf { it.first }
-        val portfolioProfitLoss = if (pricedFundValues.isEmpty()) {
-            null
-        } else {
-            roundCents(pricedFundValues.sumOf { it.second } - pricedCostTotal)
+        val unresolvedLedger = portfolioSnapshots.any {
+            it.pendingCount > 0 || it.reviewRequiredCount > 0 || it.estimatedCount > 0
         }
-        val portfolioReturnRate = portfolioProfitLoss?.let { profit ->
-            if (pricedCostTotal > 0.0) profit / pricedCostTotal * 100.0 else null
-        }
+        val portfolioProfitLoss = if (portfolioSnapshots.isNotEmpty() && !unresolvedLedger) {
+            roundCents(portfolioSnapshots.sumOf { it.profitLoss ?: 0.0 })
+        } else null
+        val portfolioGrossSubscriptions = portfolioSnapshots.sumOf { it.grossSubscriptions }
+        val portfolioReturnRate = if (
+            portfolioProfitLoss != null && portfolioGrossSubscriptions > 0.0
+        ) portfolioProfitLoss / portfolioGrossSubscriptions * 100.0 else null
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
