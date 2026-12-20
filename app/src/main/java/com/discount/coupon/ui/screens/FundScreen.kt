@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -94,6 +95,9 @@ fun FundScreen(
     var investingFund by remember { mutableStateOf<BuiltInFund?>(null) }
     var showHistoricalFundPicker by remember { mutableStateOf(false) }
     var historicalFund by remember { mutableStateOf<BuiltInFund?>(null) }
+    var showBacktrace by remember { mutableStateOf(false) }
+    var editingBacktraceRecord by remember { mutableStateOf<com.discount.coupon.data.FundInvestment?>(null) }
+    var deletingBacktraceRecord by remember { mutableStateOf<com.discount.coupon.data.FundInvestment?>(null) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -149,6 +153,8 @@ fun FundScreen(
                     investedAmount = actualTotal,
                     profitLoss = portfolioProfitLoss,
                     returnRate = portfolioReturnRate,
+                    recordCount = investments.size,
+                    onBacktrace = { showBacktrace = true },
                 )
             }
 
@@ -287,8 +293,115 @@ fun FundScreen(
             }
         )
     }
+
+    if (showBacktrace) {
+        FundBacktraceDialog(
+            records = investments.sortedWith(
+                compareByDescending<com.discount.coupon.data.FundInvestment> { it.tradeDate ?: "" }
+                    .thenByDescending { it.createdAt }
+            ),
+            onDismiss = { showBacktrace = false },
+            onEdit = { editingBacktraceRecord = it },
+            onDelete = { deletingBacktraceRecord = it },
+        )
+    }
+
+    editingBacktraceRecord?.let { item ->
+        val expected = expectedFundAmount(total)
+        val otherAmount = investments.filter { it.code == item.code && it.id != item.id }.sumOf { it.amount }
+        val allowance = roundCents((expected - otherAmount).coerceAtLeast(0.0))
+        FundInvestmentDialog(
+            title = item.code,
+            remaining = allowance,
+            initialAmount = DateUtils.money(item.amount),
+            isEdit = true,
+            onDismiss = { editingBacktraceRecord = null },
+            onConfirm = { amount ->
+                vm.updateFundInvestment(item, amount)
+                editingBacktraceRecord = null
+            },
+        )
+    }
+
+    deletingBacktraceRecord?.let { item ->
+        AlertDialog(
+            onDismissRequest = { deletingBacktraceRecord = null },
+            title = { Text("删除投资记录") },
+            text = { Text("确定删除这笔 ¥${DateUtils.money(item.amount)} 的投资记录吗？删除后基金实际投入金额和份额估算会自动重算。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.deleteFundInvestment(item)
+                    deletingBacktraceRecord = null
+                }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingBacktraceRecord = null }) { Text("取消") }
+            },
+        )
+    }
 }
 
+
+
+@Composable
+private fun FundBacktraceDialog(
+    records: List<com.discount.coupon.data.FundInvestment>,
+    onDismiss: () -> Unit,
+    onEdit: (com.discount.coupon.data.FundInvestment) -> Unit,
+    onDelete: (com.discount.coupon.data.FundInvestment) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text("投资记录回溯", fontWeight = FontWeight.Bold)
+                Text("共 ${records.size} 笔 · 可修改金额或删除记录", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        text = {
+            if (records.isEmpty()) {
+                Text("暂时没有投资记录。")
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                ) {
+                    items(records, key = { it.id }) { item ->
+                        val fundName = builtInFunds.firstOrNull { it.code == item.code }?.name ?: item.code
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFF1F6FF),
+                            border = BorderStroke(1.dp, Color(0xFFBBD9F2).copy(alpha = 0.7f)),
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(fundName, color = Color(0xFF183653), fontWeight = FontWeight.SemiBold)
+                                        Text(item.tradeDate?.takeIf { it.isNotBlank() } ?: DateUtils.formatDateTime(item.createdAt), color = Color(0xFF60738D), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text(if (item.isEstimated) "历史估算" else "投资记录", color = Color(0xFF236BC2), style = MaterialTheme.typography.labelSmall)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("¥${DateUtils.money(item.amount)}", color = Color(0xFF16845F), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    Text(item.shares?.takeIf { it.isFinite() && it > 0.0 }?.let { "买入份额 ${String.format(Locale.CHINA, "%.4f", it)} 份" } ?: "买入份额 --", color = Color(0xFF526A86), style = MaterialTheme.typography.labelMedium)
+                                }
+                                if (item.unitNav != null && item.unitNav > 0.0) {
+                                    Text("估算买入净值 ${String.format(Locale.CHINA, "%.4f", item.unitNav)}", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
+                                }
+                                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                    TextButton(onClick = { onEdit(item) }) { Text("修改") }
+                                    TextButton(onClick = { onDelete(item) }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("完成") } },
+    )
+}
 
 
 @Composable
@@ -297,6 +410,8 @@ private fun FundOverviewHero(
     investedAmount: Double,
     profitLoss: Double?,
     returnRate: Double?,
+    recordCount: Int,
+    onBacktrace: () -> Unit,
 ) {
     val profitColor = when {
         profitLoss == null -> Color(0xFF526A86)
@@ -341,18 +456,14 @@ private fun FundOverviewHero(
                         maxLines = 1,
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color(0xFF3985C8).copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, Color(0xFF3985C8).copy(alpha = 0.35f))
+                TextButton(
+                    onClick = onBacktrace,
+                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
                 ) {
-                    Text(
-                        "PORTFOLIO  ·  02",
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                        color = Color(0xFF315F9A),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("回溯", color = Color(0xFF236BC2), fontWeight = FontWeight.Bold)
+                        Text("$recordCount 笔记录", color = Color(0xFF60738D), style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
             Row(
@@ -1183,15 +1294,17 @@ private fun FundCard(
 private fun FundInvestmentDialog(
     title: String,
     remaining: Double,
+    initialAmount: String = "",
+    isEdit: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (Double) -> Unit,
 ) {
-    var input by remember { mutableStateOf("") }
+    var input by remember(initialAmount) { mutableStateOf(initialAmount) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("投资 · $title") },
+        title = { Text(if (isEdit) "编辑投资 · $title" else "投资 · $title") },
         confirmButton = {
             TextButton(
                 onClick = {
@@ -1221,7 +1334,7 @@ private fun FundInvestmentDialog(
                     }
                 },
             ) {
-                Text("确认投资")
+                Text(if (isEdit) "保存修改" else "确认投资")
             }
         },
         dismissButton = {
@@ -1232,7 +1345,7 @@ private fun FundInvestmentDialog(
         text = {
             Column {
                 Text(
-                    text = "输入本次投入金额，确认后会累加到该基金的实际投资额，并保留这次记录。",
+                    text = if (isEdit) "修改这笔投入金额，保存后会按原买入净值重新估算份额。" else "输入本次投入金额，确认后会累加到该基金的实际投资额，并保留这次记录。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1258,7 +1371,7 @@ private fun FundInvestmentDialog(
                         error = null
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("本次投资金额") },
+                    label = { Text(if (isEdit) "修改后的投资金额" else "本次投资金额") },
                     prefix = { Text("¥") },
                     placeholder = { Text("0.00") },
                     singleLine = true,
