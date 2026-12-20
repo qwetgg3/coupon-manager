@@ -198,6 +198,44 @@ fun HomeScreen(
                 }
 
                 item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp, bottom = 1.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (selectedTab == CouponStatus.UNUSED) "未使用优惠券" else "已使用优惠券",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = if (selectedTab == CouponStatus.UNUSED) {
+                                    "还有 ${counts[CouponStatus.UNUSED] ?: 0} 张优惠券可以使用"
+                                } else {
+                                    "已收纳 ${mergedUsedCount} 张已使用或过期优惠券"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Text(
+                                text = "${visible.size} 张",
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
+                }
+
+                item {
                     LibraryTabs(
                         selected = selectedTab,
                         counts = counts,
