@@ -14,6 +14,7 @@ concurrency:
       - feature/1.12.0-expiry-reminders
       - feature/1.13.0-crystal-droplet
       - feature/1.14.0-fund-ledger-fix-verified
+      - feature/1.15.0-fund-module-rebuild
 
 permissions:
   contents: write
