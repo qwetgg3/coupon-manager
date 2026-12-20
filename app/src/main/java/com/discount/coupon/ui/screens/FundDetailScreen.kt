@@ -176,6 +176,7 @@ fun FundDetailScreen(
     }
 
     var showInvest by remember { mutableStateOf(false) }
+    var confirmingSubscription by remember { mutableStateOf<com.discount.coupon.data.FundLedgerTransaction?>(null) }
 
     Column(
         modifier = Modifier
@@ -451,6 +452,35 @@ fun FundDetailScreen(
                 }
             }
 
+            val pendingSubscriptions = ledgerForFund.filter {
+                it.type == "SUBSCRIPTION" && it.status == "PENDING" && !it.isEstimated
+            }
+            if (pendingSubscriptions.isNotEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color.White.copy(alpha = 0.86f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7791F).copy(alpha = 0.28f)),
+                ) {
+                    Column(Modifier.then(rememberGlassLight(Color(0xFFB7791F))).padding(16.dp)) {
+                        Text("待确认申购", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("待基金公司公布实际确认数据；暂不计入真实持仓。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
+                        pendingSubscriptions.forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("¥${DateUtils.money(row.amount)}", color = Color(0xFF236BC2), fontWeight = FontWeight.Bold)
+                                    Text(row.requestDate ?: "申请日期待核验", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
+                                }
+                                TextButton(onClick = { confirmingSubscription = row }) { Text("录入确认") }
+                            }
+                        }
+                    }
+                }
+            }
+
             // 持仓盈亏数据卡
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -472,12 +502,12 @@ fun FundDetailScreen(
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         FundDetailMetric("有效份额", String.format("%.2f", totalShares), Color(0xFF16845F), Modifier.weight(1f))
-                        FundDetailMetric("已计入估算", "${pricedRecords.size} / ${records.size} 笔", Color(0xFFB7791F), Modifier.weight(1f))
+                        FundDetailMetric("估算记录", "${currentLedgerSnapshot?.estimatedCount ?: ledgerForFund.count { it.isEstimated }} 笔", Color(0xFFB7791F), Modifier.weight(1f))
                     }
                     if (recordsWithoutShares > 0) {
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "有 $recordsWithoutShares 笔旧投资记录缺少有效净值或份额。这些记录已计入累计投入成本，但暂不计入市值和盈亏；当前盈亏属于部分估算。",
+                            "历史补录与旧记录暂按估算或待核验处理，不会计入真实确认份额；只有基金公司确认的流水才参与真实持仓计算。",
                             color = Color(0xFF9A6516),
                             style = MaterialTheme.typography.bodySmall,
                         )
