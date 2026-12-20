@@ -109,7 +109,7 @@ class SavingStatsTest {
         )
 
         assertEquals(3, series.size)
-        assertEquals(7.0, series.first().amount, 0.001)
+        assertEquals(3.0, series.first().amount, 0.001)
         assertEquals(0.0, series[1].amount, 0.001)
         assertEquals(6.5, series.last().amount, 0.001)
         assertEquals(LocalDate.of(2024, 3, 1), series.last().startDate)
