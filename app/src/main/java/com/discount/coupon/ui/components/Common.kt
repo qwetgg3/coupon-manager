@@ -233,41 +233,63 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    Column(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 56.dp, horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(vertical = 12.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = Color.White.copy(alpha = 0.66f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
+        shadowElevation = 8.dp,
     ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+        Column(
+            modifier = Modifier
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.72f),
+                            Color(0xFFEAF3FF).copy(alpha = 0.72f),
+                            Color(0xFFF0ECFF).copy(alpha = 0.64f),
+                        )
+                    )
+                )
+                .padding(vertical = 30.dp, horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
-                modifier = Modifier
-                    .padding(20.dp)
-                    .size(34.dp),
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.09f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.95f)),
+                shadowElevation = 5.dp,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.82f),
+                    modifier = Modifier
+                        .padding(19.dp)
+                        .size(34.dp),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                textAlign = TextAlign.Center,
             )
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(18.dp))
-            TextButton(onClick = onAction) { Text(actionLabel) }
+            Spacer(Modifier.height(7.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                lineHeight = 20.sp,
+            )
+            if (actionLabel != null && onAction != null) {
+                Spacer(Modifier.height(14.dp))
+                TextButton(onClick = onAction) { Text(actionLabel) }
+            }
         }
     }
 }

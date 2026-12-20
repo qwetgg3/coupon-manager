@@ -750,12 +750,31 @@ private fun FundNavCard(
                     )
                 }
             } else {
-                Text(
-                    "首次同步后将显示净值走势",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp, bottom = 8.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White.copy(alpha = 0.56f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.82f)),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(
+                            if (rows.isEmpty()) "等待净值数据同步" else "净值数据持续积累中",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFF365F91),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            if (rows.isEmpty()) "点击上方「手动刷新」获取最新净值" else "已有 ${rows.size} 条记录，再积累一条即可显示走势",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF71849B),
+                        )
+                    }
+                }
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
