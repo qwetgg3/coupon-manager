@@ -20,7 +20,7 @@ class FundNavSyncWorker(
         val dao = app.container.database.fundNavDao()
         val client = TiantianFundClient()
 
-        // 只同步当前支持的内置基金
+        // 同步当前支持基金的完整历史净值，供成立以来及多年区间回溯使用。
         // 不再从历史投资记录中自动添加已停用的基金
         val codes = builtInFunds.map { it.code }.distinct()
 
@@ -38,7 +38,7 @@ class FundNavSyncWorker(
 
         for (code in codes) {
             try {
-                val rows = client.history(code, 120)
+                val rows = client.history(code, Int.MAX_VALUE)
 
                 if (rows.isEmpty()) {
                     throw IllegalStateException("接口没有返回净值数据")
