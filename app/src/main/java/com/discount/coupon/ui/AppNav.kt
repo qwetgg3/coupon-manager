@@ -33,6 +33,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,10 +68,28 @@ private data class MainDestination(
 )
 
 @Composable
-fun DiscountNavHost(vm: AppViewModel) {
+fun DiscountNavHost(
+    vm: AppViewModel,
+    notificationCouponId: Long? = null,
+    onNotificationNavigationHandled: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+
+    LaunchedEffect(notificationCouponId, currentRoute) {
+        val couponId = notificationCouponId
+        if (couponId != null && currentRoute != null) {
+            if (currentRoute != "home") {
+                navController.popBackStack("home", inclusive = false)
+            }
+            navController.navigate("detail/$couponId") {
+                launchSingleTop = true
+            }
+            onNotificationNavigationHandled()
+        }
+    }
+
     val destinations = listOf(
         MainDestination("home", "首页", Icons.Rounded.Home),
         MainDestination("savings", "省钱", Icons.Rounded.Savings),
