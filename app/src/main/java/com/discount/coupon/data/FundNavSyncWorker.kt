@@ -76,30 +76,8 @@ class FundNavSyncWorker(
                         }
                     }
 
-                // 新净值确认后重新核算待核验分红，确保登记日持仓使用已确认份额。
-                val holdings = investmentDao.getAllForCode(code)
-                dividendDao.getAllForCode(code)
-                    .filter { it.status == "PENDING" || it.status == "REVIEW_REQUIRED" }
-                    .forEach { event ->
-                        val unverifiable = holdings.any { holding ->
-                            holding.navDate.isNullOrBlank() ||
-                                holding.shares == null ||
-                                !holding.shares.isFinite() ||
-                                holding.shares <= 0.0
-                        }
-                        if (unverifiable) {
-                            dividendDao.markReviewRequired(event.id)
-                        } else {
-                            val eligibleShares = holdings
-                                .filter { it.navDate!! <= event.recordDate }
-                                .sumOf { it.shares!! }
-                            dividendDao.updateEntitlement(
-                                event.id,
-                                eligibleShares,
-                                roundCents(eligibleShares * event.amountPerShare)
-                            )
-                        }
-                    }
+                // 与前台录入、修改、删除共用同一套权益计算规则，避免后台同步覆盖核验结果。
+                app.container.repository.recomputeDividendEntitlements(code)
 
                 Log.i(
                     "FundNavSync",
