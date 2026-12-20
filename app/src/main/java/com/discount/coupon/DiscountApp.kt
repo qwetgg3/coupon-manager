@@ -16,6 +16,18 @@ class DiscountApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+
+        // Robolectric may not execute AndroidX Startup initializers.
+        // Initialize WorkManager before scheduling the daily sync when needed.
+        try {
+            androidx.work.WorkManager.getInstance(this)
+        } catch (_: IllegalStateException) {
+            androidx.work.WorkManager.initialize(
+                this,
+                androidx.work.Configuration.Builder().build()
+            )
+        }
+
         com.discount.coupon.data.FundNavSyncWorker.schedule(this)
     }
 }
