@@ -231,7 +231,6 @@ fun FundDetailScreen(
         modifier = Modifier
             .fillMaxSize()
             .liquidGlassBackdrop()
-            .then(rememberRainGlassOverlay())
     ) {
         ScreenTopBar(title = "基金详情", onBack = onBack)
 
