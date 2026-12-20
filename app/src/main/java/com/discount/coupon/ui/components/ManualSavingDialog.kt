@@ -33,7 +33,7 @@ fun ManualSavingDialog(
     onDismiss: () -> Unit,
     onConfirm: (amount: Double, note: String) -> Unit,
 ) {
-    val categories = listOf("银行立减金", "支付宝立减金", "微信立减金", "活动收入", "自定义")
+    val categories = listOf("银行立减金", "支付宝立减金", "微信立减金", "京东立减金", "活动收入", "自定义")
     val banks = listOf(
         "工商银行", "农业银行", "中国银行", "建设银行", "交通银行",
         "邮储银行", "招商银行", "浦发银行", "兴业银行",
@@ -100,11 +100,13 @@ fun ManualSavingDialog(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = category == "自定义",
-                        onClick = { category = "自定义"; error = null },
-                        label = { Text("自定义备注") },
-                    )
+                    categories.drop(4).forEach { option ->
+                        FilterChip(
+                            selected = category == option,
+                            onClick = { category = option; error = null },
+                            label = { Text(if (option == "自定义") "自定义备注" else option) },
+                        )
+                    }
                 }
 
                 if (category == "银行立减金") {
