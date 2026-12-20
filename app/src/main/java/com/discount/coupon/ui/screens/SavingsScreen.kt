@@ -332,16 +332,17 @@ private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit)
             modifier = Modifier.height(104.dp).then(rememberGlassLight(amountColor)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(
-                modifier = Modifier.width(112.dp).fillMaxSize().background(panelColor),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+            Row(
+                modifier = Modifier.width(132.dp).fillMaxSize().background(panelColor).padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("¥", color = amountColor.copy(alpha = 0.88f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("¥", color = amountColor.copy(alpha = 0.92f), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.width(2.dp))
                 Text(
                     DateUtils.money(entry.amount),
                     color = amountColor,
-                    fontSize = 25.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                 )
