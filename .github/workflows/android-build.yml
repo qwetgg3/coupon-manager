@@ -112,6 +112,7 @@ jobs:
           keyPassword=$ANDROID_KEY_PASSWORD
           EOF
 
+      # Keep Robolectric UI/repository tests out of this CI gate until its Maven runtime cache is provisioned.
       - name: Run pure unit regression tests
         run: gradle :app:testDebugUnitTest --tests com.discount.coupon.SavingStatsTest --stacktrace
 
