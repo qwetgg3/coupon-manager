@@ -34,6 +34,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateColor
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -214,22 +219,27 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
             item {
                 Column(
                     modifier = Modifier.fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(Color(0xEFFFFFFF), Color(0xDDE4F2FF), Color(0xDDEBE7FF))), RoundedCornerShape(24.dp))
-                        .then(rememberGlassLight(Color(0xFF3985C8)))
-                        .padding(18.dp),
+                        .shadow(12.dp, RoundedCornerShape(28.dp), ambientColor = Color(0xFF8D78D6).copy(alpha = 0.16f))
+                        .background(
+                            Brush.linearGradient(listOf(Color(0xF7F2EEFF), Color(0xEAE9E7FF), Color(0xE4E7F2FF), Color(0xE8EAF7F0))),
+                            RoundedCornerShape(28.dp),
+                        )
+                        .then(rememberGlassLight(Color(0xFF9A83D8)))
+                        .border(1.dp, Color.White.copy(alpha = 0.92f), RoundedCornerShape(28.dp))
+                        .padding(19.dp),
                 ) {
-                    Text(if (granularity == ChartGranularity.ALL) "累计实际省钱" else "本周期实际省钱", color = Color(0xFF36516D), style = MaterialTheme.typography.labelMedium)
+                    Text(if (granularity == ChartGranularity.ALL) "累计实际省钱" else "本周实际省钱", color = Color(0xFF625A80), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(5.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text("¥", color = Color(0xFF36516D), fontSize = 19.sp, modifier = Modifier.padding(bottom = 5.dp))
-                        GradientText(DateUtils.money(total), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 36.sp), maxLines = 1)
+                        Text("¥", color = Color(0xFF655A91), fontSize = 19.sp, modifier = Modifier.padding(bottom = 5.dp))
+                        AnimatedStatText(DateUtils.money(total), large = true)
                     }
-                    Text(deltaText, color = if (delta >= 0) Color(0xFF168C78) else Color(0xFFB45B65), style = MaterialTheme.typography.labelMedium)
-                    Spacer(Modifier.height(14.dp))
+                    AnimatedStatText(deltaText, small = true, fallbackColor = if (delta >= 0) Color(0xFF218B78) else Color(0xFFB45B65))
+                    Spacer(Modifier.height(15.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SummaryMetric("优惠券", SavingStats.couponTotal(periodEntries), modifier = Modifier.weight(1f))
-                        SummaryMetric("手动补录", SavingStats.manualTotal(periodEntries), modifier = Modifier.weight(1f))
-                        SummaryMetric("记录笔数", periodEntries.size.toDouble(), count = true, modifier = Modifier.weight(1f))
+                        SummaryMetric("优惠券", SavingStats.couponTotal(periodEntries), modifier = Modifier.weight(1f), accentIndex = 0)
+                        SummaryMetric("手动补录", SavingStats.manualTotal(periodEntries), modifier = Modifier.weight(1f), accentIndex = 1)
+                        SummaryMetric("记录笔数", periodEntries.size.toDouble(), count = true, modifier = Modifier.weight(1f), accentIndex = 2)
                     }
                 }
             }
@@ -345,28 +355,38 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun SummaryMetric(label: String, value: Double, count: Boolean = false, modifier: Modifier = Modifier) {
+private fun SummaryMetric(
+    label: String,
+    value: Double,
+    count: Boolean = false,
+    modifier: Modifier = Modifier,
+    accentIndex: Int = 0,
+) {
+    val transition = rememberInfiniteTransition(label = "summaryMetricColor")
+    val accent by transition.animateColor(
+        initialValue = listOf(Color(0xFF8A70C8), Color(0xFF638ACB), Color(0xFF4D9E91))[accentIndex],
+        targetValue = listOf(Color(0xFF638ACB), Color(0xFF4D9E91), Color(0xFF8A70C8))[accentIndex],
+        animationSpec = infiniteRepeatable(tween(3200), repeatMode = RepeatMode.Reverse),
+        label = "metricAccent",
+    )
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(15.dp),
-        color = Color.White.copy(alpha = 0.68f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.94f)),
-        shadowElevation = 3.dp,
+        shape = RoundedCornerShape(19.dp),
+        color = Color.White.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.96f)),
+        shadowElevation = 6.dp,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier
+                .then(rememberGlassLight(accent.copy(alpha = 0.72f)))
+                .padding(horizontal = 10.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFF526A86),
-                maxLines = 1,
-            )
+            Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF625F7B), maxLines = 1)
             Text(
                 if (count) value.toInt().toString() else "¥${DateUtils.money(value)}",
                 style = MaterialTheme.typography.titleSmall,
-                color = Color(0xFF24415F),
+                color = accent,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
             )
@@ -374,6 +394,27 @@ private fun SummaryMetric(label: String, value: Double, count: Boolean = false, 
     }
 }
 
+@Composable
+private fun AnimatedStatText(
+    text: String,
+    large: Boolean = false,
+    small: Boolean = false,
+    fallbackColor: Color = Color(0xFF7566B5),
+) {
+    val transition = rememberInfiniteTransition(label = "mainStatTextColor")
+    val animatedColor by transition.animateColor(
+        initialValue = Color(0xFF7C67C5),
+        targetValue = Color(0xFF4C91B8),
+        animationSpec = infiniteRepeatable(tween(3600), repeatMode = RepeatMode.Reverse),
+        label = "mainStatColor",
+    )
+    Text(
+        text = text,
+        color = if (small) fallbackColor else animatedColor,
+        style = if (large) MaterialTheme.typography.headlineLarge.copy(fontSize = 36.sp, fontWeight = FontWeight.ExtraBold) else MaterialTheme.typography.labelMedium,
+        maxLines = 1,
+    )
+}
 private fun dateRange(start: LocalDate, end: LocalDate): String =
     if (start == end) {
         "${start.year}年${start.monthValue}月${start.dayOfMonth}日"
