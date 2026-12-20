@@ -276,44 +276,37 @@ private fun HomeHeader(unusedCount: Int, onSettings: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(24.dp),
-        color = Color.White.copy(alpha = 0.64f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.96f)),
-        shadowElevation = 9.dp,
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE3EEE9)),
+        shadowElevation = 2.dp,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(rememberGlassLight(Color(0xFF3985C8)))
-                .padding(start = 17.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+                .padding(start = 18.dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "未使用优惠券 $unusedCount 张",
+                    text = "优惠券收纳",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF294B70),
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF183B32),
+                )
+                Text(
+                    text = "还有 $unusedCount 张券待使用",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF668078),
                 )
             }
-            Surface(
-                shape = CircleShape,
-                color = Color.White.copy(alpha = 0.78f),
-                border = BorderStroke(1.dp, Color(0xFFBBD9F2).copy(alpha = 0.75f)),
-            ) {
-                IconButton(onClick = onSettings) {
-                    Icon(
-                        Icons.Rounded.Settings,
-                        contentDescription = "设置",
-                        tint = Color(0xFF315B88),
-                    )
-                }
+            IconButton(onClick = onSettings) {
+                Icon(Icons.Rounded.Settings, contentDescription = "设置", tint = Color(0xFF477568))
             }
         }
     }
 }
-
 @Composable
 private fun SummaryCard(
     totalSaved: Double,
@@ -325,125 +318,95 @@ private fun SummaryCard(
     savingDetailsExpanded: Boolean,
     onToggleSavingDetails: () -> Unit,
 ) {
+    val cardShape = RoundedCornerShape(26.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 18.dp,
-                shape = RoundedCornerShape(28.dp),
-                ambientColor = Color(0xFF688FE0).copy(alpha = 0.20f),
-                spotColor = Color(0xFF8D6DE0).copy(alpha = 0.22f),
-            )
+            .shadow(8.dp, cardShape, ambientColor = Color(0xFF1D6B52).copy(alpha = 0.12f))
             .background(
-                brush = Brush.linearGradient(listOf(Color(0xDFFFFFFF), Color(0xA6DDF2FF), Color(0xBFECE5FF))),
-                shape = RoundedCornerShape(28.dp),
+                Brush.linearGradient(listOf(Color(0xFF174F40), Color(0xFF26745A), Color(0xFF32866A))),
+                cardShape,
             )
-            .border(
-                1.dp,
-                Brush.linearGradient(listOf(Color.White, Color(0xFF9BCBFF).copy(alpha = 0.72f), Color.White)),
-                RoundedCornerShape(28.dp),
-            )
-            .then(rememberGlassLight(Color(0xFF3985C8))),
+            .border(1.dp, Color.White.copy(alpha = 0.18f), cardShape),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             drawCircle(
-                color = Color.White.copy(alpha = 0.10f),
-                radius = size.width * 0.42f,
-                center = Offset(size.width * 0.95f, -size.height * 0.1f),
-            )
-            drawCircle(
-                color = Color.White.copy(alpha = 0.07f),
-                radius = size.width * 0.24f,
-                center = Offset(size.width * 0.55f, size.height * 1.15f),
+                color = Color.White.copy(alpha = 0.055f),
+                radius = size.width * 0.48f,
+                center = Offset(size.width * 1.02f, -size.height * 0.08f),
             )
         }
-
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 19.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "累计已省",
-                    color = Color(0xFF24415F).copy(alpha = 0.88f),
-                    style = MaterialTheme.typography.labelMedium,
-                    letterSpacing = 1.sp,
-                )
+                Text("累计已省", color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.weight(1f))
                 Surface(
-                    color = Color(0xFF7CB8E8).copy(alpha = 0.20f),
-                    contentColor = Color(0xFF24415F),
+                    modifier = Modifier.clickable(onClick = onAddSaving),
+                    color = Color.White.copy(alpha = 0.16f),
+                    contentColor = Color.White,
                     shape = RoundedCornerShape(50),
-                    modifier = Modifier.glassPressFeedback(onAddSaving),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            Icons.Rounded.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(Modifier.width(3.dp))
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text("补录", style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(5.dp))
             Row(verticalAlignment = Alignment.Bottom) {
+                Text("¥", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 5.dp))
+                Spacer(Modifier.width(4.dp))
                 Text(
-                    text = "¥",
-                    color = Color(0xFF24415F).copy(alpha = 0.92f),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 5.dp),
-                )
-                Spacer(Modifier.width(3.dp))
-                GradientText(
-                    text = DateUtils.money(totalSaved),
-                    style = MaterialTheme.typography.headlineLarge.copy(fontSize = 38.sp),
+                    DateUtils.money(totalSaved),
+                    color = Color.White,
+                    fontSize = 38.sp,
+                    lineHeight = 44.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SavedChip("未使用 $unusedCount")
-                SavedChip("已使用 $usedCount")
+            Spacer(Modifier.height(17.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                listOf("待使用" to unusedCount, "已使用/过期" to usedCount).forEach { (label, count) ->
+                    Surface(color = Color.White.copy(alpha = 0.14f), shape = RoundedCornerShape(12.dp)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(label, color = Color.White.copy(alpha = 0.78f), style = MaterialTheme.typography.labelSmall)
+                            Spacer(Modifier.width(6.dp))
+                            Text(count.toString(), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(15.dp))
+            HorizontalDivider(color = Color.White.copy(alpha = 0.18f))
+            Spacer(Modifier.height(11.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = buildString {
-                        append("已用券 ¥")
-                        append(DateUtils.money(couponTotal))
-                        if (manualTotal > 0) {
-                            append(" · 手动 ¥")
-                            append(DateUtils.money(manualTotal))
-                        }
-                    },
-                    color = Color(0xFF36516E).copy(alpha = 0.88f),
+                    text = "优惠券 ¥${DateUtils.money(couponTotal)}" +
+                        if (manualTotal > 0) "  ·  手动补录 ¥${DateUtils.money(manualTotal)}" else "",
+                    color = Color.White.copy(alpha = 0.82f),
                     style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.weight(1f))
-                Row(
-                    modifier = Modifier.glassPressFeedback(onToggleSavingDetails),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(modifier = Modifier.clickable(onClick = onToggleSavingDetails), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = if (savingDetailsExpanded) "收起明细" else "补录明细",
-                        color = Color(0xFF24415F).copy(alpha = 0.92f),
+                        color = Color.White,
                         style = MaterialTheme.typography.labelSmall,
                     )
-                    Icon(
-                        Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = Color(0xFF24415F).copy(alpha = 0.92f),
-                    )
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
                 }
             }
         }
     }
 }
-
 @Composable
 private fun ManualSavingDetails(entries: List<ManualSaving>, onDelete: (ManualSaving) -> Unit, onEdit: (ManualSaving) -> Unit) {
     Surface(
@@ -827,8 +790,8 @@ private fun CouponCard(
     var menuOpen by remember { mutableStateOf(false) }
     val statusColor = StatusPalette.of(status)
     val panelColor = when (status) {
-        CouponStatus.UNUSED -> Color(0xFFBDE8FF).copy(alpha = 0.58f)
-        else -> Color(0xFFDCE6F2).copy(alpha = 0.52f)
+        CouponStatus.UNUSED -> Color(0xFFDDF1E7)
+        else -> Color(0xFFEAF0EC)
     }
     val amountColor = when (status) {
         CouponStatus.UNUSED -> CouponRed
