@@ -176,6 +176,25 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
  */
 @Composable
 internal fun rememberGlassLight(accent: Color): Modifier {
+    val transition = rememberInfiniteTransition(label = "glass-surface-reflection")
+    val reflection by transition.animateFloat(
+        initialValue = -0.38f,
+        targetValue = 1.38f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(7200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "glass-reflection-position",
+    )
+    val glow by transition.animateFloat(
+        initialValue = 0.10f,
+        targetValue = 0.24f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3600, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "glass-reflection-glow",
+    )
     return Modifier.drawBehind {
         val w = size.width
         val h = size.height
@@ -231,6 +250,36 @@ internal fun rememberGlassLight(accent: Color): Modifier {
                 ),
                 start = Offset(w * 0.08f, 0f),
                 end = Offset(w * 0.78f, h),
+            ),
+            cornerRadius = radius,
+        )
+
+        // A moving, narrow caustic travels across the glass surface. The
+        // low-opacity edges keep text readable while making the material
+        // visibly alive even when the screen itself is otherwise still.
+        val reflectionX = w * reflection
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color.White.copy(alpha = glow * 0.28f),
+                    Color.White.copy(alpha = glow),
+                    accent.copy(alpha = glow * 0.42f),
+                    Color.Transparent,
+                ),
+                start = Offset(reflectionX - w * 0.22f, 0f),
+                end = Offset(reflectionX + w * 0.16f, h),
+            ),
+            cornerRadius = radius,
+        )
+        drawRoundRect(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = glow * 0.72f),
+                    Color.Transparent,
+                ),
+                center = Offset(w * (0.18f + reflection * 0.62f), h * 0.08f),
+                radius = size.maxDimension * 0.58f,
             ),
             cornerRadius = radius,
         )
