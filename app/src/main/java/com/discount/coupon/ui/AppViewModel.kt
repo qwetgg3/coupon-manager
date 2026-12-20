@@ -13,6 +13,7 @@ import com.discount.coupon.data.CouponStatus
 import com.discount.coupon.data.FundActual
 import com.discount.coupon.data.FundInvestment
 import com.discount.coupon.data.FundDividend
+import com.discount.coupon.data.FundLedgerTransaction
 import com.discount.coupon.data.ManualSaving
 import com.discount.coupon.util.DateUtils
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,6 +34,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val appContainer = (application as DiscountApp).container
     private val repository = appContainer.repository
 
+
+    val fundLedgerTransactions = appContainer.database.fundLedgerTransactionDao().observeAll().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
+
+    fun confirmFundSubscription(
+        sourceKey: String,
+        effectiveDate: String,
+        confirmationDate: String,
+        confirmationNav: Double,
+        confirmedShares: Double
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.confirmFundSubscription(
+                    sourceKey, effectiveDate, confirmationDate, confirmationNav, confirmedShares
+                )
+            }.onSuccess {
+                message = "基金公司确认数据已入账，真实持仓已更新"
+            }.onFailure {
+                message = it.message ?: "申购确认失败"
+            }
+        }
+    }
 
     val fundDividends = appContainer.database.fundDividendDao().observeAll().stateIn(
         scope = viewModelScope,
