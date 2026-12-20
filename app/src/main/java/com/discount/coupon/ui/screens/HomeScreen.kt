@@ -370,7 +370,7 @@ private fun SummaryCard(
                     color = Color(0xFF7CB8E8).copy(alpha = 0.20f),
                     contentColor = Color(0xFF24415F),
                     shape = RoundedCornerShape(50),
-                    modifier = Modifier.clickable(onClick = onAddSaving),
+                    modifier = Modifier.glassPressFeedback(onAddSaving),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -423,7 +423,7 @@ private fun SummaryCard(
                 )
                 Spacer(Modifier.weight(1f))
                 Row(
-                    modifier = Modifier.clickable(onClick = onToggleSavingDetails),
+                    modifier = Modifier.glassPressFeedback(onToggleSavingDetails),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -488,7 +488,7 @@ private fun SavingsMiniChartCard(
     val total = series.sumOf { it.amount }
     val maxValue = (series.maxOfOrNull { it.amount } ?: 0.0).coerceAtLeast(1.0)
     Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().glassPressFeedback(onClick),
         shape = RoundedCornerShape(22.dp),
         color = Color.White.copy(alpha = 0.58f),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
@@ -768,7 +768,7 @@ private fun FilterRow(
                 shape = RoundedCornerShape(50),
                 color = Color.White.copy(alpha = 0.62f),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.9f)),
-                modifier = Modifier.clickable { sortMenuOpen = true },
+                modifier = Modifier.glassPressFeedback { sortMenuOpen = true },
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
