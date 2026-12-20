@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
 
 /**
@@ -547,6 +548,24 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
         ),
         label = "crystal-droplet-glint",
     )
+    val ripple by transition.animateFloat(
+        initialValue = 0.72f,
+        targetValue = 1.42f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "crystal-droplet-ripple",
+    )
+    val caustic by transition.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4300, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "crystal-droplet-caustic",
+    )
     return Modifier.drawWithContent {
         drawContent()
         val w = size.width
@@ -600,40 +619,106 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
             style = Stroke(width = 1.45.dp.toPx()),
         )
 
-        // Inner liquid energy ribbon and refracted blue-violet caustic.
-        drawLine(
+        // Refractive inner volume: keep all energy inside the glass silhouette.
+        clipPath(body) {
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.58f),
+                        Color(0xFF8CEBFF).copy(alpha = 0.22f),
+                        Color(0xFF8C7BFF).copy(alpha = 0.08f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(cx - rx * 0.18f, cy - ry * 0.22f),
+                    radius = ry * 0.92f,
+                ),
+                topLeft = Offset(cx - rx * 0.72f, cy - ry * 0.70f),
+                size = androidx.compose.ui.geometry.Size(rx * 1.44f, ry * 1.62f),
+            )
+            // Layered energy stream with a softer halo beneath its bright core.
+            drawLine(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color(0xFF66DFFF).copy(alpha = 0.20f),
+                        Color(0xFF7B8CFF).copy(alpha = 0.28f),
+                        Color.Transparent,
+                    ),
+                    start = Offset(cx - rx, cy + ry * (flow - 0.58f)),
+                    end = Offset(cx + rx, cy + ry * (flow + 0.28f)),
+                ),
+                start = Offset(cx - rx * 0.60f, cy + ry * (flow - 0.42f)),
+                end = Offset(cx + rx * 0.60f, cy + ry * (flow + 0.22f)),
+                strokeWidth = 7.dp.toPx(),
+            )
+            drawLine(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = glint),
+                        Color(0xFF65D9FF).copy(alpha = 0.88f),
+                        Color(0xFF9A82FF).copy(alpha = 0.66f),
+                        Color.Transparent,
+                    ),
+                    start = Offset(cx - rx * 0.70f, cy + ry * (flow - 0.62f)),
+                    end = Offset(cx + rx * 0.70f, cy + ry * (flow + 0.22f)),
+                ),
+                start = Offset(cx - rx * 0.54f, cy + ry * (flow - 0.44f)),
+                end = Offset(cx + rx * 0.54f, cy + ry * (flow + 0.20f)),
+                strokeWidth = 2.3.dp.toPx(),
+            )
+            // A moving caustic band adds a second, slower refraction layer.
+            drawLine(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.08f),
+                        Color.White.copy(alpha = 0.48f),
+                        Color(0xFFB7A5FF).copy(alpha = 0.20f),
+                        Color.Transparent,
+                    ),
+                    start = Offset(cx - rx, cy + ry * (caustic - 0.45f)),
+                    end = Offset(cx + rx, cy + ry * (caustic + 0.20f)),
+                ),
+                start = Offset(cx - rx * 0.56f, cy + ry * (caustic - 0.34f)),
+                end = Offset(cx + rx * 0.56f, cy + ry * (caustic + 0.16f)),
+                strokeWidth = 3.2.dp.toPx(),
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.92f),
+                radius = 2.8.dp.toPx(),
+                center = Offset(cx - rx * 0.34f, cy - ry * 0.48f),
+            )
+            drawLine(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.78f), Color.White.copy(alpha = 0.02f)),
+                    startY = cy - ry * 0.32f,
+                    endY = cy + ry * 0.25f,
+                ),
+                start = Offset(cx - rx * 0.43f, cy - ry * 0.28f),
+                end = Offset(cx - rx * 0.55f, cy + ry * 0.18f),
+                strokeWidth = 1.7.dp.toPx(),
+            )
+        }
+
+        // Outer contour reflections make the droplet feel thicker and more lens-like.
+        drawOval(
             brush = Brush.linearGradient(
                 colors = listOf(
-                    Color.Transparent,
-                    Color.White.copy(alpha = glint),
-                    Color(0xFF65D9FF).copy(alpha = 0.72f),
-                    Color(0xFF9A82FF).copy(alpha = 0.54f),
-                    Color.Transparent,
+                    Color.White.copy(alpha = 0.82f),
+                    Color(0xFF8DDFFF).copy(alpha = 0.22f),
+                    Color(0xFFA58EFF).copy(alpha = 0.34f),
+                    Color.White.copy(alpha = 0.66f),
                 ),
-                start = Offset(cx - rx * 0.62f, cy + ry * (flow - 0.65f)),
-                end = Offset(cx + rx * 0.62f, cy + ry * (flow + 0.18f)),
+                start = Offset(cx - rx, cy - ry),
+                end = Offset(cx + rx, cy + ry),
             ),
-            start = Offset(cx - rx * 0.48f, cy + ry * (flow - 0.50f)),
-            end = Offset(cx + rx * 0.48f, cy + ry * (flow + 0.26f)),
-            strokeWidth = 2.2.dp.toPx(),
-        )
-        drawCircle(
-            color = Color.White.copy(alpha = 0.92f),
-            radius = 2.8.dp.toPx(),
-            center = Offset(cx - rx * 0.34f, cy - ry * 0.48f),
-        )
-        drawLine(
-            brush = Brush.verticalGradient(
-                colors = listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.02f)),
-                startY = cy - ry * 0.32f,
-                endY = cy + ry * 0.25f,
-            ),
-            start = Offset(cx - rx * 0.43f, cy - ry * 0.28f),
-            end = Offset(cx - rx * 0.55f, cy + ry * 0.18f),
-            strokeWidth = 1.7.dp.toPx(),
+            topLeft = Offset(cx - rx * 0.84f, cy - ry * 0.78f),
+            size = androidx.compose.ui.geometry.Size(rx * 1.68f, ry * 1.62f),
+            style = Stroke(width = 0.85.dp.toPx()),
         )
 
-        // Orbiting micro droplets and a restrained ripple ring.
+        // Orbiting micro droplets and two expanding, fading ripple rings.
         for (i in 0..2) {
             val angle = (flow * 1.4f + i * 2.094f)
             val px = cx + kotlin.math.cos(angle) * rx * (1.28f + i * 0.12f)
@@ -642,10 +727,16 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
             drawCircle(Color.White.copy(alpha = 0.68f), pr, Offset(px, py))
         }
         drawOval(
-            color = Color.White.copy(alpha = 0.24f + glint * 0.12f),
-            topLeft = Offset(cx - rx * 1.48f, cy + ry * 0.82f),
-            size = androidx.compose.ui.geometry.Size(rx * 2.96f, ry * 0.28f),
-            style = Stroke(width = 1.dp.toPx()),
+            color = Color.White.copy(alpha = (0.42f * (1f - (ripple - 0.72f) / 0.70f)).coerceIn(0.06f, 0.42f)),
+            topLeft = Offset(cx - rx * 1.22f * ripple, cy + ry * 0.80f),
+            size = androidx.compose.ui.geometry.Size(rx * 2.44f * ripple, ry * 0.24f * ripple),
+            style = Stroke(width = 1.15.dp.toPx()),
+        )
+        drawOval(
+            color = Color(0xFFB6EFFF).copy(alpha = (0.26f * (1f - (ripple - 0.72f) / 0.70f)).coerceIn(0.03f, 0.26f)),
+            topLeft = Offset(cx - rx * 1.52f * ripple, cy + ry * 0.88f),
+            size = androidx.compose.ui.geometry.Size(rx * 3.04f * ripple, ry * 0.30f * ripple),
+            style = Stroke(width = 0.75.dp.toPx()),
         )
     }
 }
