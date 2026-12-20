@@ -32,6 +32,7 @@ class CouponRepository(
     private val investmentDao: FundInvestmentDao,
     private val dividendDao: FundDividendDao,
     private val navDao: FundNavDao,
+    private val ledgerDao: FundLedgerTransactionDao,
     private val context: Context,
 ) {
     val coupons: Flow<List<Coupon>> = dao.observeAll()
@@ -211,7 +212,7 @@ class CouponRepository(
         }
 
         // 当日净值尚未公布时先保存申购时间和金额，份额留空，待净值同步后再确认。
-        investmentDao.insert(
+        val investmentId = investmentDao.insert(
             FundInvestment(
                 code = code,
                 amount = rounded,
@@ -222,6 +223,25 @@ class CouponRepository(
                 shares = shares,
                 fee = 0.0,
                 isEstimated = false
+            )
+        )
+
+        ledgerDao.insertIgnore(
+            FundLedgerTransaction(
+                code = code,
+                sourceKey = "investment:$investmentId",
+                type = "SUBSCRIPTION",
+                requestDate = tradeDateTime.substring(0, 10),
+                effectiveDate = null,
+                confirmationDate = null,
+                amount = rounded,
+                fee = 0.0,
+                unitNav = null,
+                sharesDelta = 0.0,
+                cashFlow = -rounded,
+                status = "PENDING",
+                source = "new-investment",
+                note = "申购已登记，等待基金公司实际份额确认"
             )
         )
 
@@ -299,7 +319,7 @@ class CouponRepository(
 
         val now = System.currentTimeMillis()
 
-        investmentDao.insert(
+        val investmentId = investmentDao.insert(
             FundInvestment(
                 code = code,
                 amount = rounded,
@@ -310,6 +330,26 @@ class CouponRepository(
                 shares = shares,
                 fee = fee,
                 isEstimated = true
+            )
+        )
+
+        ledgerDao.insertIgnore(
+            FundLedgerTransaction(
+                code = code,
+                sourceKey = "investment:$investmentId",
+                type = "SUBSCRIPTION",
+                requestDate = tradeDateTime.substring(0, 10),
+                effectiveDate = null,
+                confirmationDate = null,
+                amount = rounded,
+                fee = fee,
+                unitNav = nav.unitNav,
+                sharesDelta = shares,
+                cashFlow = -rounded,
+                status = "REVIEW_REQUIRED",
+                isEstimated = true,
+                source = "historical-backtrace",
+                note = "历史补录份额仅为估算，不计入真实确认持仓"
             )
         )
 
@@ -498,6 +538,27 @@ class CouponRepository(
             id, confirmationNav, confirmedShares, confirmedAt, reinvestDate
         )
         check(changed == 1) { "分红状态已变化，请刷新后核对，未重复入账" }
+        val ledgerRow = FundLedgerTransaction(
+            code = event.code,
+            sourceKey = "dividend:${event.id}",
+            type = "DIVIDEND_REINVESTMENT",
+            requestDate = event.exDate,
+            effectiveDate = reinvestDate,
+            confirmationDate = reinvestDate,
+            amount = amount,
+            fee = 0.0,
+            unitNav = confirmationNav,
+            sharesDelta = confirmedShares,
+            cashFlow = 0.0,
+            dividendAmount = amount,
+            status = "CONFIRMED",
+            source = "fund-company-confirmation",
+            note = "基金公司红利再投资确认"
+        )
+        val inserted = ledgerDao.insertIgnore(ledgerRow)
+        check(inserted != -1L || ledgerDao.findBySourceKey("dividend:${event.id}") != null) {
+            "分红账务流水写入失败，请核对后重试"
+        }
         recomputeDividendEntitlements(event.code)
     }
 
@@ -519,6 +580,7 @@ class CouponRepository(
         actualDao.deleteAll()
         investmentDao.deleteAll()
         dividendDao.deleteAll()
+        ledgerDao.deleteAll()
         ImageStore.clearAll(context)
     }
 
