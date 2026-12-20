@@ -16,6 +16,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -389,7 +390,7 @@ private fun FundBacktraceDialog(
                                     Text(if (item.isEstimated) "历史估算" else "投资记录", color = Color(0xFF236BC2), style = MaterialTheme.typography.labelSmall)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("¥${DateUtils.money(item.amount)}", color = Color(0xFF16845F), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    Text("¥${DateUtils.money(item.amount)}", color = Color(0xFF236BC2), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                     Text(item.shares?.takeIf { it.isFinite() && it > 0.0 }?.let { "买入份额 ${String.format(Locale.CHINA, "%.4f", it)} 份" } ?: "买入份额 --", color = Color(0xFF526A86), style = MaterialTheme.typography.labelMedium)
                                 }
                                 if (item.unitNav != null && item.unitNav > 0.0) {
@@ -1284,14 +1285,30 @@ private fun FundCard(
 
             Spacer(Modifier.height(4.dp))
 
-            LinearProgressIndicator(
-                progress = { progress },
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(8.dp),
-                trackColor = Color(0xFFDCE7F4),
-                color = if (remaining > 0) Color(0xFF3985C8) else Color(0xFF65E6BC),
-            )
+                    .height(8.dp)
+                    .background(Color(0xFFDCE7F4), RoundedCornerShape(50)),
+            ) {
+                if (progress > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress)
+                            .height(8.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF39B8AE),
+                                        Color(0xFF557FE8),
+                                        Color(0xFF8B69D9),
+                                    )
+                                ),
+                                RoundedCornerShape(50),
+                            ),
+                    )
+                }
+            }
         }
     }
 }
