@@ -15,7 +15,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FundSettings::class,
         FundActual::class,
         FundInvestment::class,
-        FundNav::class,\n        FundDividend::class,
+        FundNav::class,
+        FundDividend::class,
     ],
     version = 9,
     exportSchema = false,
@@ -32,7 +33,9 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun fundInvestmentDao(): FundInvestmentDao
 
-    abstract fun fundNavDao(): FundNavDao\n\n    abstract fun fundDividendDao(): FundDividendDao
+    abstract fun fundNavDao(): FundNavDao
+
+    abstract fun fundDividendDao(): FundDividendDao
 
     companion object {
 
@@ -165,7 +168,8 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_fund_dividends_eventKey` ON `fund_dividends` (`eventKey`)")
             }
         }
-\n        fun create(context: Context): AppDatabase =
+
+        fun create(context: Context): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 AppDatabase::class.java,
@@ -178,7 +182,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_4_5,
                     MIGRATION_5_6,
                     MIGRATION_6_7,
-                    MIGRATION_7_8,\n                    MIGRATION_8_9,
+                    MIGRATION_7_8,
+                    MIGRATION_8_9,
                 )
                 .build()
     }
