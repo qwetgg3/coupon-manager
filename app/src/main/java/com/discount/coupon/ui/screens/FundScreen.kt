@@ -301,8 +301,14 @@ fun FundScreen(
                     .thenByDescending { it.createdAt }
             ),
             onDismiss = { showBacktrace = false },
-            onEdit = { editingBacktraceRecord = it },
-            onDelete = { deletingBacktraceRecord = it },
+            onEdit = {
+                showBacktrace = false
+                editingBacktraceRecord = it
+            },
+            onDelete = {
+                showBacktrace = false
+                deletingBacktraceRecord = it
+            },
         )
     }
 
