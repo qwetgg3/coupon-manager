@@ -1,120 +1,82 @@
 package com.discount.coupon.data
 
-/**
- * 基金账务核心：只消费已确认的份额流水，不从交易申请日或净值日期直接推定持仓。
- *
- * investorCashFlow 采用投资者视角：申购为负数、赎回/现金分红为正数；
- * 红利再投资属于基金内部资产转换，现金流为 0，只增加份额。
- */
-enum class FundLedgerEntryType {
-    SUBSCRIPTION,
-    REDEMPTION,
-    DIVIDEND_CASH,
-    DIVIDEND_REINVESTMENT,
-    MANUAL_ADJUSTMENT,
-}
+import java.time.LocalDate
 
-data class FundLedgerEntry(
-    val id: String,
-    val code: String,
-    val type: FundLedgerEntryType,
-    /** 实际份额确认日，而非申购申请日或净值日期。 */
-    val effectiveDate: String?,
-    /** 正数增加份额，负数减少份额。 */
-    val sharesDelta: Double,
-    /** 投资者视角现金流：投入为负，收到现金为正。 */
-    val investorCashFlow: Double,
-    /** 仅供展示累计分红，不参与再次计算盈亏。 */
-    val dividendAmount: Double = 0.0,
-    val confirmed: Boolean,
-    val estimated: Boolean = false,
-) {
-    fun isValid(): Boolean =
-        id.isNotBlank() &&
-            code.matches(Regex("\\d{6}")) &&
-            sharesDelta.isFinite() &&
-            investorCashFlow.isFinite() &&
-            dividendAmount.isFinite() &&
-            dividendAmount >= 0.0 &&
-            (type == FundLedgerEntryType.DIVIDEND_CASH ||
-                type == FundLedgerEntryType.DIVIDEND_REINVESTMENT ||
-                !confirmed || sharesDelta != 0.0)
-}
+enum class FundLedgerType { SUBSCRIPTION, REDEMPTION, DIVIDEND_CASH, DIVIDEND_REINVESTMENT, ADJUSTMENT }
 
-data class FundLedgerSnapshot(
-    val asOfDate: String,
-    val confirmedShares: Double,
-    val netInvestedCapital: Double,
-    val marketValue: Double?,
-    val profitLoss: Double?,
-    val returnRatePercent: Double?,
-    val cumulativeDividends: Double,
-    val pendingEntryCount: Int,
-    val estimatedEntryCount: Int,
+data class FundLedgerSnapshotV2(
+    val code: String, val asOfDate: String, val confirmedShares: Double, val estimatedShares: Double,
+    val marketValue: Double?, val grossSubscriptions: Double, val grossRedemptions: Double,
+    val cashDividends: Double, val reinvestedDividends: Double, val pendingSubscriptionCash: Double,
+    val pendingCount: Int, val reviewRequiredCount: Int, val estimatedCount: Int,
+    val profitLoss: Double?, val returnRatePercent: Double?
 )
 
-/**
- * 纯函数账务引擎，不依赖 UI、Room 或网络。
- * 所有日期必须是 yyyy-MM-dd；日期比较使用 ISO 字符串顺序。
- */
-object FundLedgerEngine {
+/** 真实确认、待确认、估算与复核流水严格分离。 */
+object FundLedgerV2Engine {
+    private const val EPSILON = 1e-8
 
-    fun snapshot(
-        code: String,
-        asOfDate: String,
-        entries: List<FundLedgerEntry>,
-        unitNav: Double?,
-    ): FundLedgerSnapshot {
-        require(code.matches(Regex("\\d{6}"))) { "基金代码无效" }
-        require(isIsoDate(asOfDate)) { "核算日期无效" }
-
-        val relevant = entries.filter { it.code == code }
-        require(relevant.all { it.isValid() }) { "基金流水包含无效数据" }
-
-        val confirmed = relevant.filter {
-            it.confirmed && it.effectiveDate != null &&
-                isIsoDate(it.effectiveDate) && it.effectiveDate <= asOfDate
+    fun validate(item: FundLedgerTransaction): String? {
+        if (item.code.isBlank() || item.sourceKey.isBlank()) return "基金代码或流水唯一标识不能为空"
+        if (!item.amount.isFinite() || item.amount < 0.0) return "金额无效"
+        if (!item.fee.isFinite() || item.fee < 0.0) return "费用无效"
+        if (!item.cashFlow.isFinite() || !item.sharesDelta.isFinite()) return "现金流或份额无效"
+        if (!item.dividendAmount.isFinite() || item.dividendAmount < 0.0) return "分红金额无效"
+        if (item.unitNav != null && (!item.unitNav.isFinite() || item.unitNav <= 0.0)) return "单位净值无效"
+        if (listOfNotNull(item.requestDate, item.effectiveDate, item.confirmationDate).any { parseDate(it) == null }) return "日期格式无效"
+        if (item.status !in setOf("PENDING", "CONFIRMED", "REVIEW_REQUIRED", "CANCELLED")) return "流水状态无效"
+        when (item.type) {
+            "SUBSCRIPTION" -> if (item.amount <= 0.0 || item.cashFlow >= 0.0 || item.sharesDelta < 0.0) return "申购流水方向无效"
+            "REDEMPTION" -> if (item.amount <= 0.0 || item.cashFlow <= 0.0 || item.sharesDelta > 0.0) return "赎回流水方向无效"
+            "DIVIDEND_CASH" -> if (item.cashFlow < 0.0 || item.sharesDelta != 0.0) return "现金分红流水方向无效"
+            "DIVIDEND_REINVESTMENT" -> if (item.cashFlow != 0.0 || item.sharesDelta < 0.0) return "红利再投资流水方向无效"
+            "ADJUSTMENT" -> Unit
+            else -> return "未知流水类型"
         }
-        val pending = relevant.count { !it.confirmed || it.effectiveDate == null }
-        val shares = confirmed.sumOf { it.sharesDelta }
-        val cashFlow = confirmed.sumOf { it.investorCashFlow }
-        val capital = (-cashFlow).coerceAtLeast(0.0)
-        val nav = unitNav?.takeIf { it.isFinite() && it > 0.0 }
-        val marketValue = nav?.let { shares * it }
-        val profit = marketValue?.let { it + cashFlow }
-        val returnRate = if (capital > 0.0 && profit != null) {
-            profit / capital * 100.0
-        } else {
-            null
+        if (item.status == "CONFIRMED" && !item.isEstimated) {
+            if (item.effectiveDate == null || item.confirmationDate == null) return "确认流水缺少生效日或确认日"
+            if (item.type !in setOf("DIVIDEND_CASH", "ADJUSTMENT") && item.unitNav == null) return "确认流水缺少实际确认净值"
+            if (item.type in setOf("SUBSCRIPTION", "REDEMPTION", "DIVIDEND_REINVESTMENT") && kotlin.math.abs(item.sharesDelta) <= EPSILON) return "确认份额不能为零"
         }
+        return null
+    }
 
-        return FundLedgerSnapshot(
-            asOfDate = asOfDate,
-            confirmedShares = shares,
-            netInvestedCapital = capital,
-            marketValue = marketValue,
-            profitLoss = profit,
-            returnRatePercent = returnRate,
-            cumulativeDividends = confirmed.sumOf { it.dividendAmount },
-            pendingEntryCount = pending,
-            estimatedEntryCount = confirmed.count { it.estimated },
+    fun snapshot(code: String, asOfDate: String, transactions: List<FundLedgerTransaction>, unitNav: Double): FundLedgerSnapshotV2 {
+        require(parseDate(asOfDate) != null) { "估值日期无效" }
+        require(unitNav.isFinite() && unitNav > 0.0) { "估值净值无效" }
+        val relevant = transactions.filter { it.code == code }
+        val asOf = LocalDate.parse(asOfDate)
+        val effective = relevant.filter { row ->
+            row.status == "CONFIRMED" && !row.isEstimated &&
+                row.effectiveDate?.let(::parseDate)?.let { !it.isAfter(asOf) } == true && validate(row) == null
+        }
+        val shares = effective.sumOf { it.sharesDelta }
+        require(shares >= -EPSILON) { "持仓份额为负，必须人工核对流水" }
+        val marketValue = shares.coerceAtLeast(0.0) * unitNav
+        val subscriptions = effective.filter { it.type == "SUBSCRIPTION" }.sumOf { -it.cashFlow }
+        val redemptions = effective.filter { it.type == "REDEMPTION" }.sumOf { it.cashFlow }
+        val cashDividends = effective.filter { it.type == "DIVIDEND_CASH" }.sumOf { it.cashFlow }
+        val reinvested = effective.filter { it.type == "DIVIDEND_REINVESTMENT" }.sumOf { it.dividendAmount }
+        val profit = marketValue + effective.sumOf { it.cashFlow }
+        val pending = relevant.filter { it.status == "PENDING" }
+        val estimated = relevant.filter { it.isEstimated && it.status != "CANCELLED" }
+        return FundLedgerSnapshotV2(
+            code, asOfDate, shares.coerceAtLeast(0.0), estimated.sumOf { it.sharesDelta }, marketValue,
+            subscriptions, redemptions, cashDividends, reinvested,
+            pending.filter { it.type == "SUBSCRIPTION" }.sumOf { it.amount },
+            pending.size, relevant.count { it.status == "REVIEW_REQUIRED" }, estimated.size,
+            if (subscriptions > 0.0) profit else null,
+            if (subscriptions > 0.0) profit / subscriptions * 100.0 else null
         )
     }
 
-    fun holdingsAt(
-        code: String,
-        date: String,
-        entries: List<FundLedgerEntry>,
-    ): Double = snapshot(code, date, entries, null).confirmedShares
-
-    private fun isIsoDate(value: String): Boolean {
-        if (!value.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) return false
-        return runCatching {
-            val formatter = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-                .apply { isLenient = false; timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai") }
-            val position = java.text.ParsePosition(0)
-            val parsed = formatter.parse(value, position)
-            parsed != null && position.index == value.length && formatter.format(parsed) == value
-        }.getOrDefault(false)
+    fun holdingsAt(code: String, date: String, transactions: List<FundLedgerTransaction>): Double {
+        val target = parseDate(date) ?: return 0.0
+        return transactions.asSequence()
+            .filter { it.code == code && it.status == "CONFIRMED" && !it.isEstimated && validate(it) == null }
+            .filter { it.effectiveDate?.let(::parseDate)?.let { d -> !d.isAfter(target) } == true }
+            .sumOf { it.sharesDelta }.coerceAtLeast(0.0)
     }
+
+    private fun parseDate(value: String): LocalDate? = runCatching { LocalDate.parse(value) }.getOrNull()
 }
