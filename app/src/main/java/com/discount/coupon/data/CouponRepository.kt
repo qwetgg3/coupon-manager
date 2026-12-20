@@ -388,24 +388,61 @@ class CouponRepository(
      */
     private suspend fun recomputePendingDividendEntitlements(code: String) {
         val investments = investmentDao.getAllForCode(code)
-        dividendDao.getAllForCode(code).filter { it.status == "PENDING" || it.status == "REVIEW_REQUIRED" }.forEach { event ->
-            val unverifiable = investments.any { item ->
-                item.navDate.isNullOrBlank() || item.shares == null ||
-                    !item.shares.isFinite() || item.shares <= 0.0
+        val dividendEvents = dividendDao.getAllForCode(code)
+        dividendEvents
+            .filter { it.status == "PENDING" || it.status == "REVIEW_REQUIRED" }
+            .forEach { event ->
+                var unverifiable = false
+                var eligibleShares = 0.0
+
+                // 只核验登记日当日及之前可能参与分红的记录。
+                // 登记日之后的未确认申购不能污染本次权益计算。
+                investments.forEach { item ->
+                    val effectiveDate = item.navDate ?: item.tradeDate?.let { trade ->
+                        runCatching { FundTradeDate.effectiveNavDate(trade) }.getOrNull()
+                    }
+                    if (effectiveDate == null) {
+                        // 旧记录既没有交易日期，也没有净值日期，无法判断登记日归属。
+                        unverifiable = true
+                    } else if (effectiveDate <= event.recordDate) {
+                        val shares = item.shares
+                        if (shares == null || !shares.isFinite() || shares <= 0.0 ||
+                            item.navDate.isNullOrBlank()
+                        ) {
+                            unverifiable = true
+                        } else {
+                            eligibleShares += shares
+                        }
+                    }
+                }
+
+                // 之前已确认的红利再投资，只有在实际再投资确认日期不晚于本次登记日时，
+                // 才能计入本次权益份额。旧数据缺少确认日期时保守转人工核验。
+                dividendEvents.filter { it.status == "CONFIRMED" && it.id != event.id }.forEach { prior ->
+                    if (prior.exDate <= event.recordDate) {
+                        val reinvestDate = prior.reinvestDate
+                        val reinvestShares = prior.reinvestShares
+                        if (reinvestDate.isNullOrBlank() ||
+                            reinvestShares == null || !reinvestShares.isFinite() ||
+                            reinvestShares <= 0.0
+                        ) {
+                            unverifiable = true
+                        } else if (reinvestDate <= event.recordDate) {
+                            eligibleShares += reinvestShares
+                        }
+                    }
+                }
+
+                if (unverifiable || !eligibleShares.isFinite()) {
+                    dividendDao.markReviewRequired(event.id)
+                } else {
+                    dividendDao.updateEntitlement(
+                        event.id,
+                        eligibleShares,
+                        roundCents(eligibleShares * event.amountPerShare)
+                    )
+                }
             }
-            if (unverifiable) {
-                dividendDao.markReviewRequired(event.id)
-                return@forEach
-            }
-            val eligibleShares = investments
-                .filter { it.navDate!! <= event.recordDate }
-                .sumOf { it.shares!! }
-            dividendDao.updateEntitlement(
-                event.id,
-                eligibleShares,
-                roundCents(eligibleShares * event.amountPerShare)
-            )
-        }
     }
 
     suspend fun registerFundDividend(
@@ -441,7 +478,13 @@ class CouponRepository(
         val amount = event.dividendAmount ?: throw IllegalArgumentException("尚未计算出分红权益，请先核对登记日持仓")
         val shares = amount / confirmationNav
         require(shares > 0.0 && shares.isFinite()) { "新增份额计算失败" }
-        val changed = dividendDao.confirmReinvestment(id, confirmationNav, shares, System.currentTimeMillis())
+        val confirmedAt = System.currentTimeMillis()
+        val reinvestDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
+        }.format(java.util.Date(confirmedAt))
+        val changed = dividendDao.confirmReinvestment(
+            id, confirmationNav, shares, confirmedAt, reinvestDate
+        )
         check(changed == 1) { "分红状态已变化，请刷新后核对，未重复入账" }
     }
 
@@ -575,6 +618,29 @@ class CouponRepository(
         }
 
         root.put("fundInvestments", investmentArray)
+
+        val dividendArray = JSONArray()
+        dividendDao.observeAll().first().forEach { item ->
+            dividendArray.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("code", item.code)
+                    .put("eventKey", item.eventKey)
+                    .put("recordDate", item.recordDate)
+                    .put("exDate", item.exDate)
+                    .put("amountPerShare", item.amountPerShare)
+                    .put("eligibleShares", item.eligibleShares ?: JSONObject.NULL)
+                    .put("dividendAmount", item.dividendAmount ?: JSONObject.NULL)
+                    .put("reinvestNav", item.reinvestNav ?: JSONObject.NULL)
+                    .put("reinvestShares", item.reinvestShares ?: JSONObject.NULL)
+                    .put("status", item.status)
+                    .put("source", item.source)
+                    .put("createdAt", item.createdAt)
+                    .put("confirmedAt", item.confirmedAt ?: JSONObject.NULL)
+                    .put("reinvestDate", item.reinvestDate ?: JSONObject.NULL)
+            )
+        }
+        root.put("fundDividends", dividendArray)
 
         return root.toString(2)
     }
@@ -718,6 +784,40 @@ class CouponRepository(
             }
         }
 
+        val dividends = mutableListOf<FundDividend>()
+        val dividendArray = root.optJSONArray("fundDividends") ?: JSONArray()
+        for (i in 0 until dividendArray.length()) {
+            val o = dividendArray.optJSONObject(i) ?: continue
+            val code = o.optString("code", "")
+            val eventKey = o.optString("eventKey", "")
+            val recordDate = o.optString("recordDate", "")
+            val exDate = o.optString("exDate", "")
+            val perShare = o.optDouble("amountPerShare", 0.0)
+            if (code.matches(Regex("\\d{6}")) && eventKey.isNotBlank() &&
+                recordDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) &&
+                exDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) &&
+                perShare > 0.0 && perShare.isFinite()
+            ) {
+                dividends += FundDividend(
+                    id = o.optLong("id", 0L),
+                    code = code,
+                    eventKey = eventKey,
+                    recordDate = recordDate,
+                    exDate = exDate,
+                    amountPerShare = perShare,
+                    eligibleShares = if (o.isNull("eligibleShares")) null else o.optDouble("eligibleShares"),
+                    dividendAmount = if (o.isNull("dividendAmount")) null else o.optDouble("dividendAmount"),
+                    reinvestNav = if (o.isNull("reinvestNav")) null else o.optDouble("reinvestNav"),
+                    reinvestShares = if (o.isNull("reinvestShares")) null else o.optDouble("reinvestShares"),
+                    status = o.optString("status", "PENDING"),
+                    source = o.optString("source", "backup"),
+                    createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+                    confirmedAt = if (o.isNull("confirmedAt")) null else o.optLong("confirmedAt"),
+                    reinvestDate = if (o.isNull("reinvestDate")) null else o.optString("reinvestDate")
+                )
+            }
+        }
+
         val baseline = root.optJSONObject("fundSettings")
             ?.optDouble("baseline", 0.0) ?: 0.0
 
@@ -746,6 +846,7 @@ class CouponRepository(
         fundDao.deleteAll()
         actualDao.deleteAll()
         investmentDao.deleteAll()
+        dividendDao.deleteAll()
         ImageStore.clearAll(context)
 
         val restoredPaths = mutableMapOf<String, String>()
@@ -778,6 +879,7 @@ class CouponRepository(
 
         actualDao.insertAll(actuals)
         investmentDao.insertAll(investments)
+        dividendDao.insertAll(dividends)
 
         return ImportResult(
             coupons = coupons.size,
