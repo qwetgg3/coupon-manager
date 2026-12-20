@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -58,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.discount.coupon.data.expectedFundAmount
 import com.discount.coupon.data.roundCents
@@ -809,16 +809,24 @@ private fun FundCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF4C83FF).copy(alpha = 0.16f),
-                    contentColor = Color(0xFF3985C8),
+                    shape = RoundedCornerShape(13.dp),
+                    color = Color.White.copy(alpha = 0.92f),
+                    border = BorderStroke(1.dp, Color(0xFFD7E4F3)),
+                    shadowElevation = 4.dp,
                 ) {
                     Icon(
-                        Icons.Rounded.Savings,
-                        contentDescription = null,
+                        painter = painterResource(
+                            id = if (fund.code == "020602") {
+                                R.drawable.fund_company_efunds
+                            } else {
+                                R.drawable.fund_company_southern
+                            }
+                        ),
+                        contentDescription = if (fund.code == "020602") "易方达基金" else "南方基金",
+                        tint = Color.Unspecified,
                         modifier = Modifier
-                            .padding(10.dp)
-                            .size(20.dp),
+                            .padding(7.dp)
+                            .size(30.dp),
                     )
                 }
 
