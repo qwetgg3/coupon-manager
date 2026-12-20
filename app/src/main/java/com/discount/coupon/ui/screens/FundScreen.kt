@@ -171,11 +171,6 @@ fun FundScreen(
                     }
                 }
             }
-
-            item {
-                ReinvestmentCard(total = total)
-            }
-
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -806,76 +801,6 @@ private fun FundNavCard(
     }
 }
 
-@Composable
-private fun ReinvestmentCard(total: Double) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                brush = Brush.linearGradient(
-                    listOf(
-                        Color(0xFFD8E9FF),
-                        Color(0xFFE7E9FF),
-                        Color(0xFFF1F6FF)
-                    )
-                ),
-                shape = RoundedCornerShape(26.dp),
-            )
-            .shadow(16.dp, RoundedCornerShape(26.dp))
-            .then(rememberGlassLight(Color(0xFF7655C9)))
-            .padding(horizontal = 20.dp, vertical = 20.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "优惠再投资金额",
-                color = Color(0xFF24415F),
-                style = MaterialTheme.typography.labelMedium,
-                letterSpacing = 1.sp,
-            )
-
-            Spacer(Modifier.weight(1f))
-
-            Text(
-                text = "自动同步",
-                color = Color(0xFF526A86),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                text = "¥",
-                color = Color(0xFF24415F),
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(bottom = 6.dp),
-            )
-
-            Spacer(Modifier.width(3.dp))
-
-            GradientText(
-                text = DateUtils.money(total),
-                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 40.sp),
-                maxLines = 1,
-            )
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        Text(
-            text = if (total == 0.0) {
-                "目前还没有新增的累计已省，两只基金均为 0；以后新增会自动同步"
-            } else {
-                "= 累计已省的新增部分（此前的金额不追溯），两只基金各占一半"
-            },
-            color = Color(0xFF526A86),
-            style = MaterialTheme.typography.labelSmall,
-        )
-    }
-}
 
 @Composable
 private fun FundCard(
