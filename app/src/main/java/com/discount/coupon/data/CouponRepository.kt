@@ -173,10 +173,8 @@ class CouponRepository(
      * 正常新增基金投资。
      *
      * 保留原来的简便录入方式，只需输入金额。
-     * 自动尝试获取最近公布的有效净值并估算份额。
-     *
-     * 如果网络或净值接口不可用，则仍然保存金额，
-     * 份额和净值留空，避免丢失投资记录。
+     * 根据中国时区的实际提交时间和 15:00 截止规则确定净值生效日。
+     * 当目标净值尚未公布时先保存金额，待后续同步到正确净值后再确认份额。
      */
     suspend fun addFundInvestment(code: String, amount: Double) {
         if (code.isBlank()) return
@@ -234,9 +232,8 @@ class CouponRepository(
      * 历史基金投入补录。
      *
      * 输入格式：yyyy-MM-dd HH:mm
-     * 15:00 之前按当天开始查询。
-     * 15:00 及以后从下一个自然日开始查询。
-     * 非交易日自动寻找之后第一个有效净值日。
+     * 15:00 之前按当天净值日；15:00 及以后按下一个自然日。
+     * 只有目标日净值已公布才确认；周末可顺延，工作日缺少净值时不擅自使用后一天。
      *
      * 历史记录自动标记为估算记录。
      */
@@ -693,6 +690,11 @@ class CouponRepository(
                         null
                     } else {
                         o.optDouble("unitNav").takeIf { it > 0.0 }
+                    },
+                    navDate = if (o.isNull("navDate")) {
+                        null
+                    } else {
+                        o.optString("navDate").takeIf { it.isNotBlank() }
                     },
                     shares = if (o.isNull("shares")) {
                         null
