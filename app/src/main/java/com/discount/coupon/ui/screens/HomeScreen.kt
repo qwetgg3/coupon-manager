@@ -389,7 +389,8 @@ private fun SummaryCard(
                 Brush.linearGradient(listOf(Color(0xFF174F40), Color(0xFF26745A), Color(0xFF32866A))),
                 cardShape,
             )
-            .border(1.dp, Color.White.copy(alpha = 0.18f), cardShape),
+            .border(1.dp, Color.White.copy(alpha = 0.18f), cardShape)
+            .then(rememberGlassLight(Color(0xFF7655C9))),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             drawCircle(
@@ -400,7 +401,10 @@ private fun SummaryCard(
         }
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 19.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("累计已省", color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.labelMedium)
+                GradientText(
+                    text = "累计已省",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp),
+                )
                 IconButton(
                     onClick = onSettings,
                     modifier = Modifier.size(32.dp),
@@ -433,12 +437,14 @@ private fun SummaryCard(
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("¥", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 5.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(
-                    DateUtils.money(totalSaved),
-                    color = Color.White,
-                    fontSize = 38.sp,
-                    lineHeight = 44.sp,
-                    fontWeight = FontWeight.Bold,
+                GradientText(
+                    text = "¥${DateUtils.money(totalSaved)}",
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontSize = 38.sp,
+                        lineHeight = 44.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.8).sp,
+                    ),
                     maxLines = 1,
                 )
             }
