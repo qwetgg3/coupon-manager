@@ -516,8 +516,6 @@ private fun AlarmStyleDateWheel(
                 wrapSelectorWheel = false
                 descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
                 setOnLongPressUpdateInterval(80L)
-                textSize = 22f
-                setTextColor(android.graphics.Color.rgb(35, 74, 112))
             }
             val yearWheel = wheel()
             val monthWheel = wheel()
