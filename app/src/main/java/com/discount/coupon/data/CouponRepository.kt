@@ -226,6 +226,7 @@ class CouponRepository(
         )
 
         refreshFundActual(code, now)
+        recomputePendingDividendEntitlements(code)
     }
 
     /**
