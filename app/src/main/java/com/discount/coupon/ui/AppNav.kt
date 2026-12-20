@@ -3,6 +3,11 @@ package com.discount.coupon.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -187,6 +192,34 @@ fun DiscountNavHost(vm: AppViewModel) {
             navController = navController,
             startDestination = "home",
             modifier = Modifier.padding(innerPadding),
+            enterTransition = {
+                fadeIn(animationSpec = tween(260)) +
+                    slideInHorizontally(
+                        initialOffsetX = { width -> width / 18 },
+                        animationSpec = tween(300),
+                    )
+            },
+            exitTransition = {
+                fadeOut(animationSpec = tween(170)) +
+                    slideOutHorizontally(
+                        targetOffsetX = { width -> -width / 28 },
+                        animationSpec = tween(170),
+                    )
+            },
+            popEnterTransition = {
+                fadeIn(animationSpec = tween(260)) +
+                    slideInHorizontally(
+                        initialOffsetX = { width -> -width / 22 },
+                        animationSpec = tween(300),
+                    )
+            },
+            popExitTransition = {
+                fadeOut(animationSpec = tween(170)) +
+                    slideOutHorizontally(
+                        targetOffsetX = { width -> width / 28 },
+                        animationSpec = tween(170),
+                    )
+            },
         ) {
             composable("home") {
                 HomeScreen(
