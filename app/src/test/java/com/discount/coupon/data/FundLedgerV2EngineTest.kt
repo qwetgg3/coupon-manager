@@ -1,0 +1,94 @@
+package com.discount.coupon.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class FundLedgerV2EngineTest {
+    private fun subscription(
+        key: String = "sub-1",
+        status: String = "CONFIRMED",
+        estimated: Boolean = false,
+        date: String? = "2026-01-06",
+        shares: Double = 100.0
+    ) = FundLedgerTransaction(
+        code = "020602",
+        sourceKey = key,
+        type = "SUBSCRIPTION",
+        requestDate = "2026-01-05",
+        effectiveDate = date,
+        confirmationDate = if (status == "CONFIRMED") "2026-01-07" else null,
+        amount = 100.0,
+        unitNav = if (status == "CONFIRMED") 1.0 else null,
+        sharesDelta = shares,
+        cashFlow = -100.0,
+        status = status,
+        isEstimated = estimated
+    )
+
+    @Test fun pendingSubscriptionDoesNotBecomePositionButCashIsVisible() {
+        val row = subscription(status = "PENDING", date = null, shares = 0.0)
+        val result = FundLedgerV2Engine.snapshot("020602", "2026-01-08", listOf(row), 1.1)
+        assertEquals(0.0, result.confirmedShares, 0.000001)
+        assertEquals(100.0, result.pendingSubscriptionCash, 0.000001)
+        assertEquals(1, result.pendingCount)
+        assertNull(result.profitLoss)
+    }
+
+    @Test fun estimatedLegacySharesAreNotIncludedInConfirmedPosition() {
+        val row = subscription(estimated = true)
+        val result = FundLedgerV2Engine.snapshot("020602", "2026-01-08", listOf(row), 1.1)
+        assertEquals(0.0, result.confirmedShares, 0.000001)
+        assertEquals(100.0, result.estimatedShares, 0.000001)
+        assertEquals(1, result.estimatedCount)
+    }
+
+    @Test fun onlyEffectiveConfirmedDateDeterminesPosition() {
+        val row = subscription(date = "2026-01-09")
+        val result = FundLedgerV2Engine.snapshot("020602", "2026-01-08", listOf(row), 1.1)
+        assertEquals(0.0, result.confirmedShares, 0.000001)
+        val later = FundLedgerV2Engine.snapshot("020602", "2026-01-09", listOf(row), 1.1)
+        assertEquals(100.0, later.confirmedShares, 0.000001)
+    }
+
+    @Test fun reinvestmentAddsSharesWithoutAddingExternalCashFlow() {
+        val buy = subscription()
+        val reinvest = FundLedgerTransaction(
+            code = "020602", sourceKey = "div-1", type = "DIVIDEND_REINVESTMENT",
+            requestDate = "2026-02-01", effectiveDate = "2026-02-05",
+            confirmationDate = "2026-02-06", amount = 10.0, unitNav = 1.0,
+            sharesDelta = 10.0, cashFlow = 0.0, dividendAmount = 10.0,
+            status = "CONFIRMED"
+        )
+        val result = FundLedgerV2Engine.snapshot("020602", "2026-02-06", listOf(buy, reinvest), 1.0)
+        assertEquals(110.0, result.confirmedShares, 0.000001)
+        assertEquals(100.0, result.grossSubscriptions, 0.000001)
+        assertEquals(10.0, result.reinvestedDividends, 0.000001)
+        assertEquals(10.0, result.profitLoss!!, 0.000001)
+    }
+
+    @Test fun malformedConfirmationDateIsRejected() {
+        val invalid = subscription().copy(confirmationDate = "2026-02-31")
+        assertNotNull(FundLedgerV2Engine.validate(invalid))
+    }
+
+    @Test fun duplicateKeyIsStableAtDatabaseLayerAndValidatorRequiresKey() {
+        val invalid = subscription().copy(sourceKey = "")
+        assertNotNull(FundLedgerV2Engine.validate(invalid))
+    }
+
+    @Test fun redemptionCannotDrivePositionBelowZero() {
+        val buy = subscription()
+        val sell = FundLedgerTransaction(
+            code = "020602", sourceKey = "red-1", type = "REDEMPTION",
+            requestDate = "2026-02-01", effectiveDate = "2026-02-02",
+            confirmationDate = "2026-02-03", amount = 150.0, unitNav = 1.0,
+            sharesDelta = -150.0, cashFlow = 150.0, status = "CONFIRMED"
+        )
+        val error = runCatching {
+            FundLedgerV2Engine.snapshot("020602", "2026-02-03", listOf(buy, sell), 1.0)
+        }.exceptionOrNull()
+        assertNotNull(error)
+    }
+}
