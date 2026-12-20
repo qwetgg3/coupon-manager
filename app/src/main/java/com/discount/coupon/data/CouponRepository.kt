@@ -401,7 +401,7 @@ class CouponRepository(
      */
     private suspend fun recomputePendingDividendEntitlements(code: String) {
         val investments = investmentDao.getAllForCode(code)
-        dividendDao.getAllForCode(code).filter { it.status == "PENDING" }.forEach { event ->
+        dividendDao.getAllForCode(code).filter { it.status == "PENDING" || it.status == "REVIEW_REQUIRED" }.forEach { event ->
             val unverifiable = investments.any { item ->
                 item.navDate.isNullOrBlank() || item.shares == null ||
                     !item.shares.isFinite() || item.shares <= 0.0
@@ -450,7 +450,7 @@ class CouponRepository(
         require(confirmationNav > 0.0 && confirmationNav.isFinite()) { "再投资确认净值无效" }
         val event = dividendDao.observeAll().first().firstOrNull { it.id == id }
             ?: throw IllegalArgumentException("找不到这笔分红记录")
-        require(event.status != "CONFIRMED") { "这笔分红已经确认，不能重复入账" }
+        require(event.status == "PENDING") { "这笔分红尚未通过权益核验，不能确认再投资" }
         val amount = event.dividendAmount ?: throw IllegalArgumentException("尚未计算出分红权益，请先核对登记日持仓")
         val shares = amount / confirmationNav
         require(shares > 0.0 && shares.isFinite()) { "新增份额计算失败" }
