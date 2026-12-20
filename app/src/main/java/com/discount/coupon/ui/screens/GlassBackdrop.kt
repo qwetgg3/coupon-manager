@@ -539,6 +539,24 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
         ),
         label = "crystal-droplet-flow",
     )
+    val deformation by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4600, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "crystal-droplet-deformation",
+    )
+    val sheen by transition.animateFloat(
+        initialValue = -0.18f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3600, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "crystal-droplet-sheen",
+    )
     val glint by transition.animateFloat(
         initialValue = 0.22f,
         targetValue = 0.78f,
@@ -572,10 +590,12 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
         val h = size.height
         if (w <= 0f || h <= 0f) return@drawWithContent
 
-        val cx = w * 0.865f
+        // A tiny lateral drift and asymmetric squeeze keep the liquid organic,
+        // while the restrained range protects the summary text and card bounds.
+        val cx = w * (0.865f + deformation * 0.0035f)
         val cy = h * 0.43f
-        val rx = w * 0.105f * pulse
-        val ry = h * 0.245f * pulse
+        val rx = w * 0.105f * pulse * (1f + deformation * 0.012f)
+        val ry = h * 0.245f * pulse * (1f - deformation * 0.008f)
 
         // A soft refracted aura gives the droplet visual separation from the card.
         drawCircle(
@@ -610,9 +630,21 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
 
         val body = Path().apply {
             moveTo(cx, cy - ry)
-            cubicTo(cx + rx * 0.48f, cy - ry * 0.42f, cx + rx * 1.18f, cy + ry * 0.12f, cx + rx * 0.72f, cy + ry * 0.68f)
-            cubicTo(cx + rx * 0.34f, cy + ry * 1.18f, cx - rx * 0.34f, cy + ry * 1.18f, cx - rx * 0.72f, cy + ry * 0.68f)
-            cubicTo(cx - rx * 1.18f, cy + ry * 0.12f, cx - rx * 0.48f, cy - ry * 0.42f, cx, cy - ry)
+            cubicTo(
+                cx + rx * (0.48f + deformation * 0.025f), cy - ry * 0.42f,
+                cx + rx * (1.18f + deformation * 0.035f), cy + ry * 0.12f,
+                cx + rx * (0.72f + deformation * 0.018f), cy + ry * 0.68f,
+            )
+            cubicTo(
+                cx + rx * (0.34f - deformation * 0.018f), cy + ry * (1.18f + deformation * 0.012f),
+                cx - rx * (0.34f + deformation * 0.018f), cy + ry * (1.18f - deformation * 0.012f),
+                cx - rx * (0.72f - deformation * 0.018f), cy + ry * 0.68f,
+            )
+            cubicTo(
+                cx - rx * (1.18f - deformation * 0.035f), cy + ry * 0.12f,
+                cx - rx * (0.48f - deformation * 0.025f), cy - ry * 0.42f,
+                cx, cy - ry,
+            )
             close()
         }
         drawPath(
@@ -714,6 +746,26 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
                 start = Offset(cx - rx * 0.43f, cy - ry * 0.28f),
                 end = Offset(cx - rx * 0.55f, cy + ry * 0.18f),
                 strokeWidth = 1.7.dp.toPx(),
+            )
+
+            // A narrow moving softbox streak gives the curved surface a
+            // second, independent reflection layer instead of a static shine.
+            val sheenX = cx + rx * (sheen - 0.5f) * 0.72f
+            drawLine(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.08f),
+                        Color.White.copy(alpha = 0.54f),
+                        Color(0xFFB8ECFF).copy(alpha = 0.18f),
+                        Color.Transparent,
+                    ),
+                    start = Offset(sheenX - rx * 0.16f, cy - ry * 0.44f),
+                    end = Offset(sheenX + rx * 0.12f, cy + ry * 0.42f),
+                ),
+                start = Offset(sheenX - rx * 0.10f, cy - ry * 0.38f),
+                end = Offset(sheenX + rx * 0.08f, cy + ry * 0.34f),
+                strokeWidth = 1.35.dp.toPx(),
             )
 
             // A broad, low-contrast studio softbox reflection gives the surface
