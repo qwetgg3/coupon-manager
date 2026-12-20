@@ -85,6 +85,7 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
     var granularity by remember { mutableStateOf(ChartGranularity.MONTH) }
     var periodOffset by remember { mutableStateOf(0) }
     var selectedKey by remember { mutableStateOf<String?>(null) }
+    var showPeriodPicker by remember { mutableStateOf(false) }
 
     val month = remember(today, periodOffset) { java.time.YearMonth.from(today).plusMonths(periodOffset.toLong()) }
     val year = remember(today, periodOffset) { today.year + periodOffset }
@@ -171,9 +172,11 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             TextButton(onClick = { periodOffset--; selectedKey = null }) { Text("‹ 上一周期") }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(rangeText, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text(if (periodOffset == 0) "当前周期" else "${kotlin.math.abs(periodOffset)} 个周期前", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            TextButton(onClick = { showPeriodPicker = true }) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(rangeText, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text("⌄ 选择日期", style = MaterialTheme.typography.labelSmall, color = Color(0xFF397FC1))
+                                }
                             }
                             TextButton(onClick = { periodOffset++; selectedKey = null }, enabled = periodOffset < 0) { Text("下一周期 ›") }
                         }
@@ -250,6 +253,56 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+    if (showPeriodPicker && granularity != ChartGranularity.ALL) {
+        val anchorDate = when (granularity) {
+            ChartGranularity.WEEK -> weekStart
+            ChartGranularity.MONTH -> month.atDay(1)
+            ChartGranularity.YEAR -> LocalDate.of(year, 1, 1)
+            ChartGranularity.ALL -> today
+        }
+        val pickerState = androidx.compose.material3.rememberDatePickerState(
+            initialSelectedDateMillis = anchorDate.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        )
+        androidx.compose.material3.DatePickerDialog(
+            onDismissRequest = { showPeriodPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { millis ->
+                        val picked = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                        periodOffset = when (granularity) {
+                            ChartGranularity.WEEK -> {
+                                val currentMonday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+                                val pickedMonday = picked.minusDays((picked.dayOfWeek.value - 1).toLong())
+                                java.time.temporal.ChronoUnit.WEEKS.between(currentMonday, pickedMonday).toInt()
+                            }
+                            ChartGranularity.MONTH -> java.time.temporal.ChronoUnit.MONTHS.between(
+                                java.time.YearMonth.from(today), java.time.YearMonth.from(picked)
+                            ).toInt()
+                            ChartGranularity.YEAR -> picked.year - today.year
+                            ChartGranularity.ALL -> 0
+                        }
+                        selectedKey = null
+                    }
+                    showPeriodPicker = false
+                }) { Text("跳转") }
+            },
+            dismissButton = { TextButton(onClick = { showPeriodPicker = false }) { Text("取消") } },
+        ) {
+            androidx.compose.material3.DatePicker(state = pickerState, title = {
+                Text("选择要查看的日期", modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+            }, headline = {
+                Text(
+                    when (granularity) {
+                        ChartGranularity.WEEK -> "跳转到所选日期所在周"
+                        ChartGranularity.MONTH -> "跳转到所选月份"
+                        ChartGranularity.YEAR -> "跳转到所选年份"
+                        ChartGranularity.ALL -> "全部历史"
+                    },
+                    modifier = Modifier.padding(start = 24.dp)
+                )
+            })
         }
     }
     if (selectedPoint != null) {
