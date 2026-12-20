@@ -639,7 +639,7 @@ class CouponRepository(
         val root = JSONObject()
 
         root.put("app", "coupon-manager")
-        root.put("formatVersion", 3)
+        root.put("formatVersion", 4)
         root.put("exportedAt", System.currentTimeMillis())
 
         val images = JSONObject()
@@ -764,6 +764,33 @@ class CouponRepository(
         }
         root.put("fundDividends", dividendArray)
 
+        val ledgerArray = JSONArray()
+        ledgerDao.observeAll().first().forEach { item ->
+            ledgerArray.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("code", item.code)
+                    .put("sourceKey", item.sourceKey)
+                    .put("type", item.type)
+                    .put("requestDate", item.requestDate ?: JSONObject.NULL)
+                    .put("effectiveDate", item.effectiveDate ?: JSONObject.NULL)
+                    .put("confirmationDate", item.confirmationDate ?: JSONObject.NULL)
+                    .put("amount", item.amount)
+                    .put("fee", item.fee)
+                    .put("unitNav", item.unitNav ?: JSONObject.NULL)
+                    .put("sharesDelta", item.sharesDelta)
+                    .put("cashFlow", item.cashFlow)
+                    .put("dividendAmount", item.dividendAmount)
+                    .put("status", item.status)
+                    .put("isEstimated", item.isEstimated)
+                    .put("source", item.source)
+                    .put("note", item.note)
+                    .put("createdAt", item.createdAt)
+                    .put("updatedAt", item.updatedAt)
+            )
+        }
+        root.put("fundLedgerTransactions", ledgerArray)
+
         return root.toString(2)
     }
 
@@ -784,7 +811,7 @@ class CouponRepository(
 
         val format = root.optInt("formatVersion", 1)
 
-        if (format > 3) {
+        if (format > 4) {
             throw IllegalArgumentException(
                 "备份文件版本过新，请升级 App 后再导入"
             )
@@ -940,6 +967,78 @@ class CouponRepository(
             }
         }
 
+        val ledgerTransactions = mutableListOf<FundLedgerTransaction>()
+        val ledgerArray = root.optJSONArray("fundLedgerTransactions") ?: JSONArray()
+        for (i in 0 until ledgerArray.length()) {
+            val o = ledgerArray.optJSONObject(i) ?: continue
+            val code = o.optString("code", "")
+            val sourceKey = o.optString("sourceKey", "")
+            val type = o.optString("type", "")
+            if (code.isBlank() || sourceKey.isBlank() || type.isBlank()) continue
+            ledgerTransactions += FundLedgerTransaction(
+                id = o.optLong("id", 0L),
+                code = code,
+                sourceKey = sourceKey,
+                type = type,
+                requestDate = if (o.isNull("requestDate")) null else o.optString("requestDate"),
+                effectiveDate = if (o.isNull("effectiveDate")) null else o.optString("effectiveDate"),
+                confirmationDate = if (o.isNull("confirmationDate")) null else o.optString("confirmationDate"),
+                amount = o.optDouble("amount", 0.0),
+                fee = o.optDouble("fee", 0.0),
+                unitNav = if (o.isNull("unitNav")) null else o.optDouble("unitNav"),
+                sharesDelta = o.optDouble("sharesDelta", 0.0),
+                cashFlow = o.optDouble("cashFlow", 0.0),
+                dividendAmount = o.optDouble("dividendAmount", 0.0),
+                status = o.optString("status", "REVIEW_REQUIRED"),
+                isEstimated = o.optBoolean("isEstimated", true),
+                source = o.optString("source", "backup"),
+                note = o.optString("note", ""),
+                createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+                updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
+            )
+        }
+
+        // 旧备份没有统一账务流水时，保守重建为待核验估算，不伪造真实份额确认。
+        if (ledgerTransactions.isEmpty()) {
+            investments.forEach { item ->
+                ledgerTransactions += FundLedgerTransaction(
+                    code = item.code,
+                    sourceKey = "backup-investment:${item.id}:${item.createdAt}",
+                    type = "SUBSCRIPTION",
+                    requestDate = item.tradeDate?.take(10),
+                    amount = item.amount,
+                    fee = item.fee,
+                    unitNav = item.unitNav,
+                    sharesDelta = item.shares ?: 0.0,
+                    cashFlow = -item.amount,
+                    status = "REVIEW_REQUIRED",
+                    isEstimated = true,
+                    source = "legacy-backup",
+                    note = "旧备份迁移；待核验实际份额确认"
+                )
+            }
+            dividends.filter { it.status == "CONFIRMED" }.forEach { item ->
+                val valid = !item.reinvestDate.isNullOrBlank() &&
+                    (item.reinvestNav ?: 0.0) > 0.0 && (item.reinvestShares ?: 0.0) > 0.0
+                ledgerTransactions += FundLedgerTransaction(
+                    code = item.code,
+                    sourceKey = "backup-dividend:${item.id}:${item.eventKey}",
+                    type = "DIVIDEND_REINVESTMENT",
+                    requestDate = item.exDate,
+                    effectiveDate = item.reinvestDate,
+                    confirmationDate = item.reinvestDate,
+                    amount = item.dividendAmount ?: 0.0,
+                    unitNav = item.reinvestNav,
+                    sharesDelta = item.reinvestShares ?: 0.0,
+                    cashFlow = 0.0,
+                    dividendAmount = item.dividendAmount ?: 0.0,
+                    status = if (valid) "CONFIRMED" else "REVIEW_REQUIRED",
+                    source = "legacy-backup",
+                    note = "旧备份分红迁移"
+                )
+            }
+        }
+
         val baseline = root.optJSONObject("fundSettings")
             ?.optDouble("baseline", 0.0) ?: 0.0
 
@@ -969,6 +1068,7 @@ class CouponRepository(
         actualDao.deleteAll()
         investmentDao.deleteAll()
         dividendDao.deleteAll()
+        ledgerDao.deleteAll()
         ImageStore.clearAll(context)
 
         val restoredPaths = mutableMapOf<String, String>()
@@ -1002,6 +1102,7 @@ class CouponRepository(
         actualDao.insertAll(actuals)
         investmentDao.insertAll(investments)
         dividendDao.insertAll(dividends)
+        ledgerDao.insertAll(ledgerTransactions)
 
         return ImportResult(
             coupons = coupons.size,
