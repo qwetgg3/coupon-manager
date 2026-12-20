@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 fun ManualSavingDialog(
     onDismiss: () -> Unit,
     onConfirm: (amount: Double, note: String) -> Unit,
+    initialSaving: ManualSaving? = null,
 ) {
     val categories = listOf("银行立减金", "支付宝立减金", "微信立减金", "京东立减金", "活动收入", "自定义")
     val banks = listOf(
@@ -39,12 +40,22 @@ fun ManualSavingDialog(
         "邮储银行", "招商银行", "浦发银行", "兴业银行",
     )
 
-    var amountText by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(categories.first()) }
-    var bank by remember { mutableStateOf(banks.first()) }
-    var icbcRewardType by remember { mutableStateOf("立减金") }
+    val initialNote = initialSaving?.note.orEmpty()
+    val initialCategory = when {
+        initialNote.startsWith("银行立减金") -> "银行立减金"
+        initialNote == "支付宝立减金" -> "支付宝立减金"
+        initialNote == "微信立减金" -> "微信立减金"
+        initialNote == "京东立减金" -> "京东立减金"
+        initialNote == "活动收入" -> "活动收入"
+        initialNote.startsWith("自定义 · ") -> "自定义"
+        else -> categories.first()
+    }
+    var amountText by remember(initialSaving?.id) { mutableStateOf(initialSaving?.amount?.let { String.format(java.util.Locale.US, "%.2f", it) } ?: "") }
+    var category by remember(initialSaving?.id) { mutableStateOf(initialCategory) }
+    var bank by remember(initialSaving?.id) { mutableStateOf(banks.firstOrNull { initialNote.contains(it) } ?: banks.first()) }
+    var icbcRewardType by remember(initialSaving?.id) { mutableStateOf(if (initialNote.contains("i豆")) "i豆" else "立减金") }
     var bankMenuExpanded by remember { mutableStateOf(false) }
-    var customNote by remember { mutableStateOf("") }
+    var customNote by remember(initialSaving?.id) { mutableStateOf(initialNote.removePrefix("自定义 · ").takeIf { initialCategory == "自定义" }.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
 
     val resolvedNote = when (category) {
@@ -55,7 +66,7 @@ fun ManualSavingDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("手动补录") },
+        title = { Text(if (initialSaving == null) "手动补录" else "修改补录记录") },
         text = {
             Column {
                 Text(
@@ -187,7 +198,7 @@ fun ManualSavingDialog(
                     }
                 }
             ) {
-                Text("加入累计已省")
+                Text(if (initialSaving == null) "加入累计已省" else "保存修改")
             }
         },
         dismissButton = {

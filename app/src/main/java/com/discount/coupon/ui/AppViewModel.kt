@@ -167,6 +167,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateManualSaving(item: ManualSaving, amount: Double, note: String) {
+        if (amount <= 0 || amount.isNaN() || amount.isInfinite()) return
+        viewModelScope.launch {
+            repository.updateManualSaving(item, amount, note)
+            message = "已修改补录记录，累计已省已更新"
+        }
+    }
+
     fun deleteManualSaving(item: ManualSaving) {
         viewModelScope.launch {
             repository.deleteManualSaving(item)

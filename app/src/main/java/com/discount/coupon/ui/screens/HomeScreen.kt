@@ -117,6 +117,7 @@ fun HomeScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingDelete by remember { mutableStateOf<Coupon?>(null) }
     var pendingDeleteSaving by remember { mutableStateOf<ManualSaving?>(null) }
+    var editingSaving by remember { mutableStateOf<ManualSaving?>(null) }
     var showSavingDialog by remember { mutableStateOf(false) }
     var showSavingDetails by remember { mutableStateOf(false) }
 
@@ -174,6 +175,7 @@ fun HomeScreen(
                         ManualSavingDetails(
                             entries = manualSavings.sortedByDescending { it.createdAt },
                             onDelete = { pendingDeleteSaving = it },
+                            onEdit = { editingSaving = it },
                         )
                     }
                 }
@@ -255,6 +257,13 @@ fun HomeScreen(
         ManualSavingDialog(
             onDismiss = { showSavingDialog = false },
             onConfirm = { amount, note -> vm.addManualSaving(amount, note) },
+        )
+    }
+    editingSaving?.let { saving ->
+        ManualSavingDialog(
+            initialSaving = saving,
+            onDismiss = { editingSaving = null },
+            onConfirm = { amount, note -> vm.updateManualSaving(saving, amount, note); editingSaving = null },
         )
     }
 }
@@ -422,7 +431,7 @@ private fun SummaryCard(
 }
 
 @Composable
-private fun ManualSavingDetails(entries: List<ManualSaving>, onDelete: (ManualSaving) -> Unit) {
+private fun ManualSavingDetails(entries: List<ManualSaving>, onDelete: (ManualSaving) -> Unit, onEdit: (ManualSaving) -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -446,6 +455,9 @@ private fun ManualSavingDetails(entries: List<ManualSaving>, onDelete: (ManualSa
                             Text(DateUtils.formatDateTime(entry.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("+¥${DateUtils.money(entry.amount)}", style = MaterialTheme.typography.titleSmall, color = Color(0xFF16845F), fontWeight = FontWeight.Bold)
+                        IconButton(onClick = { onEdit(entry) }, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Rounded.Edit, contentDescription = "编辑补录记录", tint = Color(0xFF3979B9), modifier = Modifier.size(18.dp))
+                        }
                         IconButton(onClick = { onDelete(entry) }, modifier = Modifier.size(36.dp)) {
                             Icon(Icons.Rounded.Delete, contentDescription = "删除补录记录", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                         }

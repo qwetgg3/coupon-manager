@@ -89,6 +89,10 @@ class CouponRepository(
         )
     }
 
+    suspend fun updateManualSaving(item: ManualSaving, amount: Double, note: String) {
+        manualDao.insert(item.copy(amount = roundCents(amount), note = note.trim()))
+    }
+
     suspend fun deleteManualSaving(item: ManualSaving) {
         manualDao.deleteById(item.id)
     }
