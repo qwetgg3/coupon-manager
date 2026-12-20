@@ -96,7 +96,6 @@ fun FundScreen(
     var historicalFund by remember { mutableStateOf<BuiltInFund?>(null) }
 
     Scaffold(
-        modifier = Modifier.then(rememberRainGlassOverlay()),
         containerColor = Color.Transparent,
         
     ) { innerPadding ->
