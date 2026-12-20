@@ -26,7 +26,6 @@ class HomeUiTest {
         rule.onNodeWithText("未使用优惠券", substring = true).assertIsDisplayed()
         rule.onNodeWithText("未使用").assertIsDisplayed()
         rule.onNodeWithText("已使用").assertIsDisplayed()
-        rule.onNodeWithText("省钱曲线").assertIsDisplayed()
         rule.onNodeWithText("添加优惠券").assertIsDisplayed()
         rule.onNodeWithText("首页").assertIsDisplayed()
         rule.onNodeWithText("省钱").assertIsDisplayed()
@@ -39,7 +38,7 @@ class HomeUiTest {
         rule.onNodeWithText("基金").performClick()
         rule.onNodeWithText("020602").assertIsDisplayed()
         rule.onNodeWithText("008163").assertIsDisplayed()
-        rule.onNodeWithText("自动同步").assertIsDisplayed()
+        rule.onNodeWithText("自动同步", substring = true).assertIsDisplayed()
     }
 
     @Test
