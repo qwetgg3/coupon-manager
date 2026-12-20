@@ -1,6 +1,7 @@
 package com.discount.coupon.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -358,8 +360,12 @@ private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit)
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Surface(shape = RoundedCornerShape(15.dp), color = category.second.copy(alpha = 0.13f), border = BorderStroke(1.dp, category.second.copy(alpha = 0.18f))) {
-                    Icon(category.first, contentDescription = category.third, tint = category.second, modifier = Modifier.padding(9.dp).size(23.dp))
+                Surface(shape = RoundedCornerShape(15.dp), color = Color.White.copy(alpha = 0.86f), border = BorderStroke(1.dp, category.second.copy(alpha = 0.18f))) {
+                    if (category.fourth != 0) {
+                        Image(painter = painterResource(category.fourth), contentDescription = category.third, modifier = Modifier.padding(5.dp).size(31.dp))
+                    } else {
+                        Icon(category.first, contentDescription = category.third, tint = category.second, modifier = Modifier.padding(9.dp).size(23.dp))
+                    }
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(category.third, style = MaterialTheme.typography.labelSmall, color = category.second, maxLines = 1)
@@ -368,18 +374,33 @@ private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit)
     }
 }
 
-private fun savingsCategory(entry: SavingsTimelineEntry): Triple<androidx.compose.ui.graphics.vector.ImageVector, Color, String> {
+private fun savingsCategory(entry: SavingsTimelineEntry): Quadruple<androidx.compose.ui.graphics.vector.ImageVector, Color, String, Int> {
     val source = (entry.manualSaving?.note ?: (entry.title + " " + entry.subtitle)).trim()
+    val bankLogo = when {
+        source.contains("工商银行") -> com.discount.coupon.R.drawable.bank_icbc
+        source.contains("建设银行") -> com.discount.coupon.R.drawable.bank_ccb
+        source.contains("农业银行") -> com.discount.coupon.R.drawable.bank_abc
+        source.contains("中国银行") -> com.discount.coupon.R.drawable.bank_boc
+        source.contains("交通银行") -> com.discount.coupon.R.drawable.bank_bocom
+        source.contains("邮储银行") || source.contains("邮政储蓄") || source.contains("邮政银行") -> com.discount.coupon.R.drawable.bank_psbc
+        source.contains("招商银行") -> com.discount.coupon.R.drawable.bank_cmb
+        source.contains("浦发") || source.contains("浦东发展银行") -> com.discount.coupon.R.drawable.bank_spdb
+        source.contains("兴业银行") -> com.discount.coupon.R.drawable.bank_cib
+        else -> 0
+    }
     return when {
-        listOf("工商银行", "建设银行", "农业银行", "中国银行", "交通银行", "邮储银行", "招商银行", "浦发", "兴业").any { source.contains(it) } || source.startsWith("银行立减金") ->
-            Triple(Icons.Rounded.AccountBalance, Color(0xFFD34B5D), "银行")
-        source.contains("支付宝") -> Triple(Icons.Rounded.AccountBalanceWallet, Color(0xFF1689D8), "支付宝")
-        source.contains("微信") -> Triple(Icons.Rounded.Chat, Color(0xFF20A66A), "微信")
-        source.contains("活动") -> Triple(Icons.Rounded.CardGiftcard, Color(0xFF9A55D6), "活动")
-        source.contains("自定义") -> Triple(Icons.Rounded.Star, Color(0xFFE69A27), "自定义")
-        else -> Triple(Icons.Rounded.LocalOffer, Color(0xFF3985C8), if (entry.isCoupon) "优惠券" else "收入")
+        bankLogo != 0 -> Quadruple(Icons.Rounded.AccountBalance, Color(0xFFD34B5D), "银行", bankLogo)
+        source.contains("支付宝") -> Quadruple(Icons.Rounded.AccountBalanceWallet, Color(0xFF1689D8), "支付宝", 0)
+        source.contains("微信") -> Quadruple(Icons.Rounded.Chat, Color(0xFF20A66A), "微信", 0)
+        source.contains("抖音") -> Quadruple(Icons.Rounded.Star, Color(0xFF202020), "抖音", 0)
+        source.contains("活动") -> Quadruple(Icons.Rounded.CardGiftcard, Color(0xFF9A55D6), "活动", 0)
+        source.contains("自定义") -> Quadruple(Icons.Rounded.Star, Color(0xFFE69A27), "自定义", 0)
+        source.startsWith("银行立减金") -> Quadruple(Icons.Rounded.AccountBalance, Color(0xFFD34B5D), "银行", 0)
+        else -> Quadruple(Icons.Rounded.LocalOffer, Color(0xFF3985C8), if (entry.isCoupon) "优惠券" else "收入", 0)
     }
 }
+
+private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
 @Composable
 private fun SavingsSectionTitle(title: String, subtitle: String) {
