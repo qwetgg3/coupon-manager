@@ -519,7 +519,7 @@ fun FundDetailScreen(
                     Text("PERFORMANCE HISTORY", color = Color(0xFF238B69), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                     Text("历史持仓盈亏", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("按历史净值回算已知份额部分，不代表实际每日结算收益。", color = Color(0xFF5D718B), style = MaterialTheme.typography.labelSmall)
-                    if (visibleProfitHistory.size >= 2) {
+                    if (visibleProfitHistory.isNotEmpty()) {
                         val latestProfit = visibleProfitHistory.last().second
                         Spacer(Modifier.height(10.dp))
                         Text(
@@ -528,28 +528,32 @@ fun FundDetailScreen(
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                         )
-                        Canvas(Modifier.fillMaxWidth().height(140.dp)) {
-                            val values = visibleProfitHistory.map { it.second }
-                            val minValue = minOf(values.minOrNull() ?: 0.0, 0.0)
-                            val maxValue = maxOf(values.maxOrNull() ?: 0.0, 0.0)
-                            val range = (maxValue - minValue).takeIf { it > 0.0 } ?: 1.0
-                            val top = 8.dp.toPx()
-                            val bottom = size.height - 8.dp.toPx()
-                            val zeroY = bottom - ((0.0 - minValue) / range).toFloat() * (bottom - top)
-                            drawLine(Color(0xFF90A1B6).copy(alpha = 0.5f), androidx.compose.ui.geometry.Offset(0f, zeroY), androidx.compose.ui.geometry.Offset(size.width, zeroY), 1.dp.toPx())
-                            val path = Path()
-                            values.forEachIndexed { index, value ->
-                                val x = size.width * index / (values.size - 1)
-                                val y = bottom - ((value - minValue) / range).toFloat() * (bottom - top)
-                                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                        if (visibleProfitHistory.size >= 2) {
+                            Canvas(Modifier.fillMaxWidth().height(140.dp)) {
+                                val values = visibleProfitHistory.map { it.second }
+                                val minValue = minOf(values.minOrNull() ?: 0.0, 0.0)
+                                val maxValue = maxOf(values.maxOrNull() ?: 0.0, 0.0)
+                                val range = (maxValue - minValue).takeIf { it > 0.0 } ?: 1.0
+                                val top = 8.dp.toPx()
+                                val bottom = size.height - 8.dp.toPx()
+                                val zeroY = bottom - ((0.0 - minValue) / range).toFloat() * (bottom - top)
+                                drawLine(Color(0xFF90A1B6).copy(alpha = 0.5f), androidx.compose.ui.geometry.Offset(0f, zeroY), androidx.compose.ui.geometry.Offset(size.width, zeroY), 1.dp.toPx())
+                                val path = Path()
+                                values.forEachIndexed { index, value ->
+                                    val x = size.width * index / (values.size - 1)
+                                    val y = bottom - ((value - minValue) / range).toFloat() * (bottom - top)
+                                    if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                }
+                                val lineColor = if ((values.lastOrNull() ?: 0.0) >= 0.0) Color(0xFFE53935) else Color(0xFF16A765)
+                                drawPath(path, lineColor.copy(alpha = 0.16f), style = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round))
+                                drawPath(path, lineColor, style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round))
                             }
-                            val lineColor = if ((values.lastOrNull() ?: 0.0) >= 0.0) Color(0xFFE53935) else Color(0xFF16A765)
-                            drawPath(path, lineColor.copy(alpha = 0.16f), style = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round))
-                            drawPath(path, lineColor, style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round))
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(visibleProfitHistory.first().first, color = Color(0xFF60738D), style = MaterialTheme.typography.labelSmall)
-                            Text(visibleProfitHistory.last().first, color = Color(0xFF60738D), style = MaterialTheme.typography.labelSmall)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(visibleProfitHistory.first().first, color = Color(0xFF60738D), style = MaterialTheme.typography.labelSmall)
+                                Text(visibleProfitHistory.last().first, color = Color(0xFF60738D), style = MaterialTheme.typography.labelSmall)
+                            }
+                        } else {
+                            Text("当前区间只有一个有效净值日，以下显示当日估算结果。", color = Color(0xFF60738D), style = MaterialTheme.typography.labelSmall)
                         }
                         Spacer(Modifier.height(14.dp))
                         HorizontalDivider(color = Color(0xFFC8D4E8).copy(alpha = 0.35f))
