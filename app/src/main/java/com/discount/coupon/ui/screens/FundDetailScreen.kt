@@ -166,14 +166,10 @@ fun FundDetailScreen(
         val datedRecords = pricedRecords.mapNotNull { item ->
             val tradeDateText = item.tradeDate?.takeIf { it.isNotBlank() }
             if (tradeDateText != null) {
-                val parsedTradeDate = runCatching {
-                    tradeDateFormat.parse(tradeDateText)?.takeIf { tradeDateFormat.format(it) == tradeDateText }
+                val effectiveDate = runCatching {
+                    com.discount.coupon.data.FundTradeDate.effectiveNavDate(tradeDateText)
                 }.getOrNull() ?: return@mapNotNull null
-                val calendar = java.util.Calendar.getInstance().apply { time = parsedTradeDate }
-                if (calendar.get(java.util.Calendar.HOUR_OF_DAY) >= 15) {
-                    calendar.add(java.util.Calendar.DAY_OF_MONTH, 1)
-                }
-                Triple(item, dayFormat.format(calendar.time), true)
+                Triple(item, effectiveDate, true)
             } else {
                 Triple(item, dayFormat.format(Date(item.createdAt)), false)
             }
