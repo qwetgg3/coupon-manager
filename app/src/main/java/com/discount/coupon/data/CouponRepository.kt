@@ -426,72 +426,38 @@ class CouponRepository(
      * Legacy rows without a reliable NAV date are sent for manual review; createdAt is never
      * substituted for a transaction date.
      */
+    /**
+     * 分红权益只按权益登记日之前已经实际确认生效的份额计算。
+     * 不再使用“下一条净值日期”推测份额确认日；存在未确认/历史估算流水时转人工复核。
+     */
     suspend fun recomputeDividendEntitlements(code: String) {
-        val investments = investmentDao.getAllForCode(code)
-        val navRows = navDao.history(code).sortedBy { it.navDate }
-        val dividendEvents = dividendDao.getAllForCode(code)
-        dividendEvents
-            .filter { it.status == "PENDING" || it.status == "REVIEW_REQUIRED" }
-            .forEach { event ->
-                var unverifiable = false
-                var eligibleShares = 0.0
-
-                // 只核验登记日当日及之前可能参与分红的记录。
-                // 登记日之后的未确认申购不能污染本次权益计算。
-                investments.forEach { item ->
-                    val navDate = item.navDate
-                    if (navDate == null) {
-                        val effectiveDate = item.tradeDate?.let { trade ->
-                            runCatching { FundTradeDate.effectiveNavDate(trade) }.getOrNull()
-                        }
-                        if (effectiveDate == null || effectiveDate <= event.recordDate) {
-                            // 无法确定适用净值日/份额确认日，不能擅自推断登记日权益。
-                            unverifiable = true
-                        }
-                    } else if (navDate < event.recordDate) {
-                        // 用净值历史定位申购净值日后的下一个开放日，作为 T+1 份额确认日。
-                        // 缺少后续净值数据时不猜测，转人工核验。
-                        val confirmDate = navRows.firstOrNull { it.navDate > navDate }?.navDate
-                        val shares = item.shares
-                        if (confirmDate == null) {
-                            unverifiable = true
-                        } else if (confirmDate <= event.recordDate) {
-                            if (shares == null || !shares.isFinite() || shares <= 0.0) {
-                                unverifiable = true
-                            } else {
-                                eligibleShares += shares
-                            }
-                        }
-                    }
-                }
-
-                // 之前已确认的红利再投资，只有在实际再投资确认日期不晚于本次登记日时，
-                // 才能计入本次权益份额。旧数据缺少确认日期时保守转人工核验。
-                dividendEvents.filter { it.status == "CONFIRMED" && it.id != event.id }.forEach { prior ->
-                    if (prior.exDate <= event.recordDate) {
-                        val reinvestDate = prior.reinvestDate
-                        val reinvestShares = prior.reinvestShares
-                        if (reinvestDate.isNullOrBlank() ||
-                            reinvestShares == null || !reinvestShares.isFinite() ||
-                            reinvestShares <= 0.0
-                        ) {
-                            unverifiable = true
-                        } else if (reinvestDate <= event.recordDate) {
-                            eligibleShares += reinvestShares
-                        }
-                    }
-                }
-
-                if (unverifiable || !eligibleShares.isFinite()) {
-                    dividendDao.markReviewRequired(event.id)
-                } else {
-                    dividendDao.updateEntitlement(
-                        event.id,
-                        eligibleShares,
-                        roundCents(eligibleShares * event.amountPerShare)
-                    )
-                }
+        val transactions = ledgerDao.getAllForCode(code)
+        val events = dividendDao.getAllForCode(code)
+        events.filter { it.status == "PENDING" || it.status == "REVIEW_REQUIRED" }.forEach { event ->
+            val unresolvedBeforeRecordDate = transactions.any { row ->
+                if (row.code != code || row.status == "CANCELLED") return@any false
+                val requestDate = row.requestDate
+                val couldAffectRecordDate = requestDate == null || requestDate <= event.recordDate ||
+                    (row.effectiveDate != null && row.effectiveDate <= event.recordDate)
+                couldAffectRecordDate && (
+                    row.status == "PENDING" ||
+                    row.status == "REVIEW_REQUIRED" ||
+                    row.isEstimated ||
+                    FundLedgerV2Engine.validate(row) != null
+                )
             }
+
+            val eligibleShares = FundLedgerV2Engine.holdingsAt(code, event.recordDate, transactions)
+            if (unresolvedBeforeRecordDate || !eligibleShares.isFinite() || eligibleShares < 0.0) {
+                dividendDao.markReviewRequired(event.id)
+            } else {
+                dividendDao.updateEntitlement(
+                    event.id,
+                    eligibleShares,
+                    roundCents(eligibleShares * event.amountPerShare)
+                )
+            }
+        }
     }
 
     suspend fun registerFundDividend(
