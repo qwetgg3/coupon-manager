@@ -20,10 +20,10 @@ interface FundDividendDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(item: FundDividend): Long
 
-    @Query("UPDATE fund_dividends SET eligibleShares = :shares, dividendAmount = :amount WHERE id = :id AND status = 'PENDING'")
+    @Query("UPDATE fund_dividends SET eligibleShares = :shares, dividendAmount = :amount, status = 'PENDING' WHERE id = :id AND status IN ('PENDING', 'REVIEW_REQUIRED')")
     suspend fun updateEntitlement(id: Long, shares: Double, amount: Double): Int
 
-    @Query("UPDATE fund_dividends SET eligibleShares = NULL, dividendAmount = NULL, status = 'REVIEW_REQUIRED' WHERE id = :id AND status = 'PENDING'")
+    @Query("UPDATE fund_dividends SET eligibleShares = NULL, dividendAmount = NULL, status = 'REVIEW_REQUIRED' WHERE id = :id AND status IN ('PENDING', 'REVIEW_REQUIRED')")
     suspend fun markReviewRequired(id: Long): Int
 
     @Query("UPDATE fund_dividends SET reinvestNav = :nav, reinvestShares = :shares, status = 'CONFIRMED', confirmedAt = :confirmedAt WHERE id = :id AND status != 'CONFIRMED'")
