@@ -388,6 +388,7 @@ class CouponRepository(
      */
     suspend fun recomputeDividendEntitlements(code: String) {
         val investments = investmentDao.getAllForCode(code)
+        val navRows = navDao.history(code).sortedBy { it.navDate }
         val dividendEvents = dividendDao.getAllForCode(code)
         dividendEvents
             .filter { it.status == "PENDING" || it.status == "REVIEW_REQUIRED" }
@@ -398,20 +399,28 @@ class CouponRepository(
                 // 只核验登记日当日及之前可能参与分红的记录。
                 // 登记日之后的未确认申购不能污染本次权益计算。
                 investments.forEach { item ->
-                    val effectiveDate = item.navDate ?: item.tradeDate?.let { trade ->
-                        runCatching { FundTradeDate.effectiveNavDate(trade) }.getOrNull()
-                    }
-                    if (effectiveDate == null) {
-                        // 旧记录既没有交易日期，也没有净值日期，无法判断登记日归属。
-                        unverifiable = true
-                    } else if (effectiveDate <= event.recordDate) {
-                        val shares = item.shares
-                        if (shares == null || !shares.isFinite() || shares <= 0.0 ||
-                            item.navDate.isNullOrBlank()
-                        ) {
+                    val navDate = item.navDate
+                    if (navDate == null) {
+                        val effectiveDate = item.tradeDate?.let { trade ->
+                            runCatching { FundTradeDate.effectiveNavDate(trade) }.getOrNull()
+                        }
+                        if (effectiveDate == null || effectiveDate <= event.recordDate) {
+                            // 无法确定适用净值日/份额确认日，不能擅自推断登记日权益。
                             unverifiable = true
-                        } else {
-                            eligibleShares += shares
+                        }
+                    } else if (navDate < event.recordDate) {
+                        // 用净值历史定位申购净值日后的下一个开放日，作为 T+1 份额确认日。
+                        // 缺少后续净值数据时不猜测，转人工核验。
+                        val confirmDate = navRows.firstOrNull { it.navDate > navDate }?.navDate
+                        val shares = item.shares
+                        if (confirmDate == null) {
+                            unverifiable = true
+                        } else if (confirmDate <= event.recordDate) {
+                            if (shares == null || !shares.isFinite() || shares <= 0.0) {
+                                unverifiable = true
+                            } else {
+                                eligibleShares += shares
+                            }
                         }
                     }
                 }
@@ -470,18 +479,18 @@ class CouponRepository(
         recomputePendingDividendEntitlements(code)
     }
 
-    suspend fun confirmFundDividendReinvestment(id: Long, confirmationNav: Double, reinvestDate: String) {
+    suspend fun confirmFundDividendReinvestment(id: Long, confirmationNav: Double, confirmedShares: Double, reinvestDate: String) {
         require(confirmationNav > 0.0 && confirmationNav.isFinite()) { "再投资确认净值无效" }
+        require(confirmedShares > 0.0 && confirmedShares.isFinite()) { "请输入基金公司确认的实际新增份额" }
         require(reinvestDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "请输入实际份额确认日期，格式 yyyy-MM-dd" }
         val event = dividendDao.observeAll().first().firstOrNull { it.id == id }
             ?: throw IllegalArgumentException("找不到这笔分红记录")
         require(event.status == "PENDING") { "这笔分红尚未通过权益核验，不能确认再投资" }
         val amount = event.dividendAmount ?: throw IllegalArgumentException("尚未计算出分红权益，请先核对登记日持仓")
-        val shares = amount / confirmationNav
-        require(shares > 0.0 && shares.isFinite()) { "新增份额计算失败" }
+        require(reinvestDate >= event.exDate) { "再投资份额确认日期不能早于除息日" }
         val confirmedAt = System.currentTimeMillis()
         val changed = dividendDao.confirmReinvestment(
-            id, confirmationNav, shares, confirmedAt, reinvestDate
+            id, confirmationNav, confirmedShares, confirmedAt, reinvestDate
         )
         check(changed == 1) { "分红状态已变化，请刷新后核对，未重复入账" }
     }
