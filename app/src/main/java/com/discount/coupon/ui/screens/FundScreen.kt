@@ -788,7 +788,7 @@ private fun FundCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .glassPressFeedback(onClick),
         shape = RoundedCornerShape(22.dp),
         color = Color.White.copy(alpha = 0.70f),
         border = BorderStroke(
