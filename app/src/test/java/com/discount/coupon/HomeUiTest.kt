@@ -49,7 +49,7 @@ class HomeUiTest {
         rule.onNodeWithText("月").assertIsDisplayed()
         rule.onNodeWithText("年").assertIsDisplayed()
         rule.onNodeWithText("全部").assertIsDisplayed()
-        rule.onNodeWithText("本月每日变化").assertIsDisplayed()
+        rule.onNodeWithText("近7天每日变化").assertIsDisplayed()
     }
 
     @Test
