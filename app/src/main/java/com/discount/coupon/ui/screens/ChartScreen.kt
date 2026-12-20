@@ -75,7 +75,6 @@ import kotlin.math.roundToInt
 
 private enum class MarkerMode { ALL, NONE }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
     val coupons by vm.coupons.collectAsStateWithLifecycle()
@@ -264,8 +263,7 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
             ChartGranularity.ALL -> today
         }
         val pickerState = androidx.compose.material3.rememberDatePickerState(
-            initialSelectedDateMillis = anchorDate.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(),
-            initialDisplayMode = androidx.compose.material3.DisplayMode.Input,
+            initialSelectedDateMillis = anchorDate.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
         )
         androidx.compose.material3.DatePickerDialog(
             onDismissRequest = { showPeriodPicker = false },
@@ -292,7 +290,7 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { showPeriodPicker = false }) { Text("取消") } },
         ) {
-            androidx.compose.material3.DatePicker(state = pickerState, showModeToggle = false, title = {
+            androidx.compose.material3.DatePicker(state = pickerState, title = {
                 Text("选择要查看的日期", modifier = Modifier.padding(start = 24.dp, top = 16.dp))
             }, headline = {
                 Text(

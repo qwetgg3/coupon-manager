@@ -108,7 +108,6 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
         }
         (couponEntries + manualEntries).sortedByDescending { it.timestamp }
     }
-    val couponTotal by vm.couponUsedTotal.collectAsStateWithLifecycle()
     val rawManualTotal by vm.manualTotal.collectAsStateWithLifecycle()
     val rawCouponTotal by vm.couponUsedTotal.collectAsStateWithLifecycle()
     val usedTotal by vm.usedTotal.collectAsStateWithLifecycle()
