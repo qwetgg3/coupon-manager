@@ -567,7 +567,7 @@ private fun FundEntryCard(total: Double, onClick: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .glassPressFeedback(onClick),
         shape = RoundedCornerShape(22.dp),
         color = Color.White.copy(alpha = 0.58f),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.92f)),
@@ -614,7 +614,7 @@ private fun ChartEntryCard(onClick: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .glassPressFeedback(onClick),
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),

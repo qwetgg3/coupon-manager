@@ -511,7 +511,12 @@ private fun ChartCard(
                             if (series.isEmpty() || markerMode == MarkerMode.NONE) return@detectTapGestures
                             val left = 32.dp.toPx()
                             val right = 12.dp.toPx()
-                            val plotWidth = (size.width - left - right).coerceAtLeast(1f)
+                            val rightEdge = size.width - right
+                            val plotBottom = size.height - 28.dp.toPx()
+                            if (offset.x < left || offset.x > rightEdge ||
+                                offset.y < 16.dp.toPx() || offset.y > plotBottom
+                            ) return@detectTapGestures
+                            val plotWidth = (rightEdge - left).coerceAtLeast(1f)
                             val count = series.size
                             val index = if (count == 1) {
                                 0
@@ -654,13 +659,20 @@ private fun smoothCurvePath(points: List<Offset>, minY: Float, maxY: Float): Pat
     }
 
 private fun DrawScope.drawMarker(center: Offset, color: Color, selected: Boolean) {
+    if (selected) {
+        drawCircle(
+            color = color.copy(alpha = 0.18f),
+            radius = 11.dp.toPx(),
+            center = center,
+        )
+    }
     val radius = if (selected) 6.dp.toPx() else 4.dp.toPx()
     drawCircle(color = color, radius = radius, center = center)
     drawCircle(
-        color = if (selected) color else Color.White,
+        color = Color.White,
         radius = radius,
         center = center,
-        style = Stroke(width = 2.dp.toPx()),
+        style = Stroke(width = if (selected) 2.4.dp.toPx() else 1.8.dp.toPx()),
     )
 }
 
