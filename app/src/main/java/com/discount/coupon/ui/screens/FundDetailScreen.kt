@@ -561,7 +561,7 @@ fun FundDetailScreen(
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("净值日期", Modifier.weight(1.1f), color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
                             Text("浮动盈亏", Modifier.weight(1f), color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
-                            Text("收益率", Modifier.weight(0.8f), color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                            Text("持仓收益率", Modifier.weight(0.8f), color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.End)
                         }
                         LazyColumn(
                             modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
