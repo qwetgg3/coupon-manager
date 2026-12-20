@@ -387,13 +387,13 @@ private fun SummaryCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(10.dp, cardShape, ambientColor = Color(0xFF6554C8).copy(alpha = 0.20f))
+            .shadow(12.dp, cardShape, ambientColor = Color(0xFF8D78D6).copy(alpha = 0.16f))
             .background(
-                Brush.linearGradient(listOf(Color(0xFF315FCB), Color(0xFF594FC7), Color(0xFF7957C9))),
+                Brush.linearGradient(listOf(Color(0xF7F2EEFF), Color(0xEAE9E7FF), Color(0xE4E7F2FF), Color(0xE8EAF7F0))),
                 cardShape,
             )
-            .border(1.dp, Color.White.copy(alpha = 0.22f), cardShape)
-            .then(rememberGlassLight(Color(0xFFB39BFF)))
+            .border(1.dp, Color.White.copy(alpha = 0.92f), cardShape)
+            .then(rememberGlassLight(Color(0xFF9A83D8)))
             .clip(cardShape)
             .then(rememberRainGlassOverlay()),
     ) {
@@ -424,8 +424,8 @@ private fun SummaryCard(
                 Spacer(Modifier.weight(1f))
                 Surface(
                     modifier = Modifier.clickable(onClick = onAddSaving),
-                    color = Color.White.copy(alpha = 0.16f),
-                    contentColor = Color.White,
+                    color = Color.White.copy(alpha = 0.68f),
+                    contentColor = Color(0xFF62558F),
                     shape = RoundedCornerShape(50),
                 ) {
                     Row(
@@ -440,7 +440,7 @@ private fun SummaryCard(
             }
             Spacer(Modifier.height(5.dp))
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("¥", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 5.dp))
+                Text("¥", color = Color(0xFF655A91), fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 5.dp))
                 Spacer(Modifier.width(4.dp))
                 GradientText(
                     text = "¥${DateUtils.money(totalSaved)}",
@@ -463,39 +463,39 @@ private fun SummaryCard(
                         (status == CouponStatus.USED && selectedTab == CouponStatus.EXPIRED)
                     Surface(
                         modifier = Modifier.clickable { onSelectTab(status) },
-                        color = Color.White.copy(alpha = if (selected) 0.25f else 0.14f),
+                        color = Color.White.copy(alpha = if (selected) 0.88f else 0.58f),
                         shape = RoundedCornerShape(12.dp),
-                        border = if (selected) BorderStroke(1.dp, Color.White.copy(alpha = 0.38f)) else null,
+                        border = if (selected) BorderStroke(1.dp, Color(0xFFB7A9E8).copy(alpha = 0.72f)) else BorderStroke(1.dp, Color.White.copy(alpha = 0.70f)),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(label, color = Color.White.copy(alpha = 0.88f), style = MaterialTheme.typography.labelSmall)
+                            Text(label, color = Color(0xFF625B7D), style = MaterialTheme.typography.labelSmall)
                             Spacer(Modifier.width(6.dp))
-                            Text(count.toString(), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                            Text(count.toString(), color = Color(0xFF514477), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
             Spacer(Modifier.height(15.dp))
-            HorizontalDivider(color = Color.White.copy(alpha = 0.18f))
+            HorizontalDivider(color = Color(0xFFBEB5DE).copy(alpha = 0.48f))
             Spacer(Modifier.height(11.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "优惠券 ¥${DateUtils.money(couponTotal)}" +
                         if (manualTotal > 0) "  ·  手动补录 ¥${DateUtils.money(manualTotal)}" else "",
-                    color = Color.White.copy(alpha = 0.82f),
+                    color = Color(0xFF6C6686),
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.weight(1f),
                 )
                 Row(modifier = Modifier.clickable(onClick = onToggleSavingDetails), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = if (savingDetailsExpanded) "收起明细" else "补录明细",
-                        color = Color.White,
+                        color = Color(0xFF62558F),
                         style = MaterialTheme.typography.labelSmall,
                     )
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color(0xFF62558F))
                 }
             }
         }
