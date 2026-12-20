@@ -20,127 +20,178 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
 /**
- * One animated ambient canvas per screen. Individual cards remain lightweight;
- * the page-level light field supplies motion while surfaces provide static glass optics.
+ * Shared liquid-glass environment. One canvas animation per screen keeps the
+ * atmosphere rich while avoiding an animation instance for every lazy-list card.
  */
 internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
-    val transition = rememberInfiniteTransition(label = "liquid-glass-backdrop")
-    val progress by transition.animateFloat(
-        initialValue = -0.18f,
-        targetValue = 1.18f,
+    val transition = rememberInfiniteTransition(label = "liquid-glass-environment")
+    val sweep by transition.animateFloat(
+        initialValue = -0.24f,
+        targetValue = 1.24f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 24000, easing = LinearEasing),
+            animation = tween(19000, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse,
         ),
-        label = "ambient-light-position",
+        label = "prism-sweep",
+    )
+    val counterSweep by transition.animateFloat(
+        initialValue = 1.12f,
+        targetValue = -0.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(26000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "counter-prism-sweep",
+    )
+    val shimmer by transition.animateFloat(
+        initialValue = 0.12f,
+        targetValue = 0.34f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "glass-shimmer",
     )
 
     drawBehind {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@drawBehind
+
         drawRect(
             Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFEAF5FF),
-                    Color(0xFFF1EEFF),
-                    Color(0xFFE9F7F2),
-                    Color(0xFFF7FAFF),
+                    Color(0xFFE5F3FF),
+                    Color(0xFFF0EDFF),
+                    Color(0xFFE7F8F4),
+                    Color(0xFFF9F7FF),
+                    Color(0xFFE7F2FF),
                 ),
-                start = Offset.Zero,
-                end = Offset(size.width * 0.82f, size.height),
+                start = Offset(0f, 0f),
+                end = Offset(w, h),
             )
         )
 
-        val orbRadius = size.width * 0.76f
-        val firstCenter = Offset(size.width * progress, size.height * 0.10f)
+        // Large overlapping light volumes create depth behind the glass panels.
+        val blueCenter = Offset(w * sweep, h * 0.10f)
+        val blueRadius = w * 0.92f
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = 0.98f),
-                    Color(0xFF75C8F4).copy(alpha = 0.30f),
+                    Color(0xFF62BFFF).copy(alpha = 0.52f),
+                    Color(0xFF75C9F5).copy(alpha = 0.22f),
                     Color.Transparent,
                 ),
-                center = firstCenter,
-                radius = orbRadius,
+                center = blueCenter,
+                radius = blueRadius,
             ),
-            radius = orbRadius,
-            center = firstCenter,
+            radius = blueRadius,
+            center = blueCenter,
         )
 
-        val secondCenter = Offset(size.width * (1.08f - progress * 0.58f), size.height * 0.56f)
+        val violetCenter = Offset(w * counterSweep, h * 0.48f)
+        val violetRadius = w * 0.86f
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFFB5A5FF).copy(alpha = 0.25f),
-                    Color(0xFFB5A5FF).copy(alpha = 0.08f),
+                    Color(0xFF9B7BEE).copy(alpha = 0.36f),
+                    Color(0xFFB5A1F4).copy(alpha = 0.15f),
                     Color.Transparent,
                 ),
-                center = secondCenter,
-                radius = size.width * 0.70f,
+                center = violetCenter,
+                radius = violetRadius,
             ),
-            radius = size.width * 0.70f,
-            center = secondCenter,
+            radius = violetRadius,
+            center = violetCenter,
         )
 
-        val thirdCenter = Offset(size.width * (0.16f + progress * 0.42f), size.height * 0.92f)
+        val mintCenter = Offset(w * (0.12f + sweep * 0.54f), h * 0.94f)
+        val mintRadius = w * 0.78f
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFF8EDCCB).copy(alpha = 0.22f),
+                    Color(0xFF65D9C2).copy(alpha = 0.30f),
+                    Color(0xFF8BE5D2).copy(alpha = 0.11f),
                     Color.Transparent,
                 ),
-                center = thirdCenter,
-                radius = size.width * 0.60f,
+                center = mintCenter,
+                radius = mintRadius,
             ),
-            radius = size.width * 0.60f,
-            center = thirdCenter,
+            radius = mintRadius,
+            center = mintCenter,
         )
 
-        // A very restrained surface grid gives the background depth without visual noise.
-        val gridStep = 30.dp.toPx()
-        var y = gridStep
-        while (y < size.height) {
+        // Crossing refracted light ribbons; each ribbon travels at a different speed.
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color.White.copy(alpha = shimmer),
+                    Color(0xFF83C9FF).copy(alpha = 0.20f),
+                    Color.Transparent,
+                ),
+                start = Offset(w * sweep - w * 0.30f, 0f),
+                end = Offset(w * sweep + w * 0.24f, h),
+            )
+        )
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color(0xFFB39AFF).copy(alpha = 0.20f),
+                    Color.White.copy(alpha = 0.26f),
+                    Color.Transparent,
+                ),
+                start = Offset(w * counterSweep + w * 0.18f, 0f),
+                end = Offset(w * counterSweep - w * 0.22f, h),
+            )
+        )
+
+        // Fine horizontal reflections hint at a wet, reflective glass plane.
+        for (i in 1..5) {
+            val y = h * (0.18f + i * 0.145f)
             drawLine(
-                color = Color(0xFF7197C2).copy(alpha = 0.055f),
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.16f - i * 0.012f),
+                        Color(0xFF8BBBEA).copy(alpha = 0.07f),
+                        Color.Transparent,
+                    )
+                ),
                 start = Offset(0f, y),
-                end = Offset(size.width, y),
-                strokeWidth = 0.6.dp.toPx(),
+                end = Offset(w, y),
+                strokeWidth = (0.7f + i * 0.12f).dp.toPx(),
             )
-            y += gridStep
         }
 
-        val beamX = size.width * progress
-        drawRect(
-            Brush.linearGradient(
-                colors = listOf(
-                    Color.Transparent,
-                    Color.White.copy(alpha = 0.25f),
-                    Color.Transparent,
-                ),
-                start = Offset(beamX - size.width * 0.24f, 0f),
-                end = Offset(beamX + size.width * 0.24f, size.height),
-            )
-        )
-        drawRainDroplets(progress)
+        drawRainDroplets(sweep, shimmer)
     }
 }
 
 /**
- * Lightweight glass optics for a card. Motion is owned by the page backdrop,
- * avoiding a separate infinite animation for every item in a scrolling list.
+ * A layered crystal-glass treatment shared by headers, cards and summary panels.
+ * The bright upper rim, tinted side refraction and lower inner reflection make
+ * the surface read as thick glass rather than a flat translucent white fill.
  */
 @Composable
 internal fun rememberGlassLight(accent: Color): Modifier {
     return Modifier.drawBehind {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@drawBehind
         val radius = CornerRadius(22.dp.toPx())
 
         drawRoundRect(
             brush = Brush.linearGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = 0.20f),
-                    Color.White.copy(alpha = 0.075f),
-                    accent.copy(alpha = 0.045f),
+                    Color.White.copy(alpha = 0.42f),
+                    Color(0xFFEAF5FF).copy(alpha = 0.19f),
+                    Color.White.copy(alpha = 0.10f),
+                    accent.copy(alpha = 0.075f),
                 ),
-                start = Offset.Zero,
-                end = Offset(size.width, size.height),
+                start = Offset(0f, 0f),
+                end = Offset(w, h),
             ),
             cornerRadius = radius,
         )
@@ -148,173 +199,223 @@ internal fun rememberGlassLight(accent: Color): Modifier {
         drawRoundRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    accent.copy(alpha = 0.16f),
-                    accent.copy(alpha = 0.045f),
+                    Color.White.copy(alpha = 0.38f),
+                    accent.copy(alpha = 0.14f),
                     Color.Transparent,
                 ),
-                center = Offset(size.width * 0.82f, size.height * 0.12f),
-                radius = size.maxDimension * 0.88f,
+                center = Offset(w * 0.12f, h * 0.02f),
+                radius = size.maxDimension * 0.92f,
             ),
             cornerRadius = radius,
         )
 
+        // Side caustics and a soft diagonal reflection.
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color(0xFF77C7FF).copy(alpha = 0.12f),
+                    Color.Transparent,
+                    Color(0xFFB99BFF).copy(alpha = 0.12f),
+                ),
+                start = Offset(0f, h * 0.15f),
+                end = Offset(w, h * 0.88f),
+            ),
+            cornerRadius = radius,
+        )
         drawRoundRect(
             brush = Brush.linearGradient(
                 colors = listOf(
                     Color.Transparent,
-                    Color.White.copy(alpha = 0.20f),
-                    accent.copy(alpha = 0.075f),
+                    Color.White.copy(alpha = 0.19f),
                     Color.Transparent,
                 ),
-                start = Offset(size.width * 0.12f, 0f),
-                end = Offset(size.width * 0.88f, size.height),
+                start = Offset(w * 0.08f, 0f),
+                end = Offset(w * 0.78f, h),
             ),
             cornerRadius = radius,
         )
 
+        // Double rim: crisp outer edge plus a restrained inner refraction.
         drawRoundRect(
-            color = Color.White.copy(alpha = 0.62f),
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.98f),
+                    Color(0xFF9BCFFF).copy(alpha = 0.64f),
+                    Color.White.copy(alpha = 0.86f),
+                    accent.copy(alpha = 0.34f),
+                    Color.White.copy(alpha = 0.92f),
+                ),
+                start = Offset(0f, 0f),
+                end = Offset(w, h),
+            ),
             cornerRadius = radius,
-            style = Stroke(width = 1.dp.toPx()),
+            style = Stroke(width = 1.35.dp.toPx()),
+        )
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.28f),
+            topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
+            size = androidx.compose.ui.geometry.Size(
+                (w - 4.dp.toPx()).coerceAtLeast(0f),
+                (h - 4.dp.toPx()).coerceAtLeast(0f),
+            ),
+            cornerRadius = CornerRadius(20.dp.toPx()),
+            style = Stroke(width = 0.7.dp.toPx()),
         )
 
         drawLine(
             brush = Brush.horizontalGradient(
                 colors = listOf(
                     Color.Transparent,
-                    Color.White.copy(alpha = 0.76f),
-                    accent.copy(alpha = 0.20f),
+                    Color.White.copy(alpha = 0.98f),
+                    Color(0xFFB7DFFF).copy(alpha = 0.58f),
+                    accent.copy(alpha = 0.26f),
                     Color.Transparent,
                 )
             ),
-            start = Offset(0f, 1.5.dp.toPx()),
-            end = Offset(size.width, 1.5.dp.toPx()),
-            strokeWidth = 1.4.dp.toPx(),
+            start = Offset(w * 0.08f, 1.5.dp.toPx()),
+            end = Offset(w * 0.92f, 1.5.dp.toPx()),
+            strokeWidth = 1.7.dp.toPx(),
         )
         drawLine(
-            color = accent.copy(alpha = 0.075f),
-            start = Offset(18.dp.toPx(), size.height - 1.dp.toPx()),
-            end = Offset(size.width - 18.dp.toPx(), size.height - 1.dp.toPx()),
+            brush = Brush.horizontalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color.White.copy(alpha = 0.42f),
+                    Color.Transparent,
+                )
+            ),
+            start = Offset(w * 0.16f, h - 1.8.dp.toPx()),
+            end = Offset(w * 0.84f, h - 1.8.dp.toPx()),
             strokeWidth = 1.dp.toPx(),
         )
     }
 }
 
-
-/** Stronger crossed light field reserved for the savings ledger. */
+/** A stronger, crossed light field for the savings ledger. */
 internal fun Modifier.savingsGlassBackdrop(): Modifier = composed {
-    val transition = rememberInfiniteTransition(label = "savings-cross-light")
+    val transition = rememberInfiniteTransition(label = "savings-liquid-glass")
     val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
+        initialValue = -0.12f,
+        targetValue = 1.12f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14500, easing = LinearEasing),
+            animation = tween(14500, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse,
         ),
-        label = "savings-light-phase",
+        label = "savings-prism-phase",
     )
     drawBehind {
+        val w = size.width
+        val h = size.height
         drawRect(
             Brush.linearGradient(
-                colors = listOf(Color(0xFFEAF5FF), Color(0xFFF0ECFF), Color(0xFFE6F7F1), Color(0xFFFFF4EA)),
+                colors = listOf(
+                    Color(0xFFE4F3FF),
+                    Color(0xFFF0EBFF),
+                    Color(0xFFE3F8F1),
+                    Color(0xFFFFF1EC),
+                ),
                 start = Offset.Zero,
-                end = Offset(size.width, size.height),
+                end = Offset(w, h),
             )
         )
-        val radius = size.width * 0.82f
-        val blueCenter = Offset(size.width * (0.08f + phase * 0.76f), size.height * 0.12f)
+        val radius = w * 0.88f
+        val blueCenter = Offset(w * phase, h * 0.10f)
         drawCircle(
             Brush.radialGradient(
-                listOf(Color(0xFF65BFFF).copy(alpha = 0.48f), Color(0xFF65BFFF).copy(alpha = 0.13f), Color.Transparent),
+                listOf(Color(0xFF61BFFF).copy(alpha = 0.55f), Color(0xFF61BFFF).copy(alpha = 0.13f), Color.Transparent),
                 center = blueCenter,
                 radius = radius,
             ),
             radius = radius,
             center = blueCenter,
         )
-        val violetCenter = Offset(size.width * (0.94f - phase * 0.70f), size.height * 0.48f)
+        val violetCenter = Offset(w * (1.05f - phase * 0.82f), h * 0.54f)
         drawCircle(
             Brush.radialGradient(
-                listOf(Color(0xFF9A78F4).copy(alpha = 0.35f), Color(0xFF9A78F4).copy(alpha = 0.10f), Color.Transparent),
+                listOf(Color(0xFF9A78F4).copy(alpha = 0.40f), Color(0xFF9A78F4).copy(alpha = 0.10f), Color.Transparent),
                 center = violetCenter,
-                radius = size.width * 0.72f,
+                radius = w * 0.78f,
             ),
-            radius = size.width * 0.72f,
+            radius = w * 0.78f,
             center = violetCenter,
         )
-        val mintCenter = Offset(size.width * (0.16f + phase * 0.55f), size.height * 0.91f)
+        val mintCenter = Offset(w * (0.12f + phase * 0.56f), h * 0.92f)
         drawCircle(
             Brush.radialGradient(
-                listOf(Color(0xFF50D5B0).copy(alpha = 0.30f), Color.Transparent),
+                listOf(Color(0xFF50D5B0).copy(alpha = 0.34f), Color.Transparent),
                 center = mintCenter,
-                radius = size.width * 0.66f,
+                radius = w * 0.70f,
             ),
-            radius = size.width * 0.66f,
+            radius = w * 0.70f,
             center = mintCenter,
         )
-        val beam = size.width * (0.12f + phase * 0.78f)
         drawRect(
             Brush.linearGradient(
-                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.42f), Color(0xFF8ABEFF).copy(alpha = 0.12f), Color.Transparent),
-                start = Offset(beam - size.width * 0.30f, 0f),
-                end = Offset(beam + size.width * 0.16f, size.height),
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.48f), Color(0xFF8ABEFF).copy(alpha = 0.16f), Color.Transparent),
+                start = Offset(w * phase - w * 0.34f, 0f),
+                end = Offset(w * phase + w * 0.18f, h),
             )
         )
         drawRect(
             Brush.linearGradient(
-                colors = listOf(Color.Transparent, Color(0xFFB69AFF).copy(alpha = 0.13f), Color.White.copy(alpha = 0.24f), Color.Transparent),
-                start = Offset(size.width * (0.92f - phase * 0.35f), 0f),
-                end = Offset(size.width * (0.52f - phase * 0.35f), size.height),
+                colors = listOf(Color.Transparent, Color(0xFFB69AFF).copy(alpha = 0.18f), Color.White.copy(alpha = 0.28f), Color.Transparent),
+                start = Offset(w * (0.94f - phase * 0.34f), 0f),
+                end = Offset(w * (0.52f - phase * 0.34f), h),
             )
         )
-        drawRainDroplets(phase)
+        drawRainDroplets(phase, 0.34f)
     }
 }
 
-
-/**
- * Subtle animated water beads and rain trails on the glass plane.
- * Positions drift slowly with the ambient light phase; highlights remain
- * small enough to keep text and controls readable.
- */
-private fun DrawScope.drawRainDroplets(phase: Float) {
+/** Fine rain beads with a white specular highlight and short water trail. */
+private fun DrawScope.drawRainDroplets(phase: Float, shimmer: Float) {
     val w = size.width
     val h = size.height
     if (w <= 0f || h <= 0f) return
 
-    for (i in 0 until 56) {
+    for (i in 0 until 64) {
         val seed = i.toFloat()
         val baseX = ((seed * 0.6180339f + 0.11f) % 1f) * w
         val baseY = ((seed * 0.371f + 0.07f) % 1f) * h
-        val drift = (phase * (0.075f + (i % 4) * 0.012f) * h)
+        val drift = phase * (0.10f + (i % 5) * 0.016f) * h
         val y = (baseY + drift + h) % h
-        val radius = (1.65f + (i % 5) * 0.78f).dp.toPx()
-        val alpha = 0.14f + (i % 5) * 0.028f
+        val radius = (1.35f + (i % 5) * 0.72f).dp.toPx()
+        val alpha = (0.16f + (i % 5) * 0.025f) * (0.82f + shimmer * 0.35f)
         val center = Offset(baseX, y)
 
         drawCircle(
-            color = Color(0xFF79B9E8).copy(alpha = alpha),
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = alpha * 0.95f),
+                    Color(0xFF7CBDEB).copy(alpha = alpha * 0.62f),
+                    Color(0xFF6BA8D8).copy(alpha = alpha * 0.12f),
+                ),
+                center = Offset(baseX - radius * 0.22f, y - radius * 0.26f),
+                radius = radius * 2.4f,
+            ),
             radius = radius,
             center = center,
         )
         drawCircle(
-            color = Color.White.copy(alpha = alpha + 0.22f),
-            radius = radius * 0.58f,
-            center = Offset(baseX - radius * 0.28f, y - radius * 0.30f),
-        )
-        drawLine(
-            color = Color.White.copy(alpha = alpha * 0.72f),
-            start = Offset(baseX - radius * 0.35f, y - radius * 0.72f),
-            end = Offset(baseX + radius * 0.24f, y - radius * 0.24f),
-            strokeWidth = (0.55f).dp.toPx(),
+            color = Color.White.copy(alpha = alpha + 0.20f),
+            radius = radius * 0.38f,
+            center = Offset(baseX - radius * 0.30f, y - radius * 0.34f),
         )
 
         if (i % 2 == 0) {
-            val trail = (7f + (i % 4) * 2.5f).dp.toPx()
+            val trail = (8f + (i % 4) * 3f).dp.toPx()
             drawLine(
-                color = Color(0xFF8BC7EE).copy(alpha = alpha * 0.48f),
-                start = Offset(baseX + radius * 1.5f, y + radius),
-                end = Offset(baseX + radius * 1.5f + trail * 0.34f, y + radius + trail),
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = alpha * 0.50f),
+                        Color(0xFF83BCE8).copy(alpha = alpha * 0.08f),
+                        Color.Transparent,
+                    ),
+                    startY = y + radius,
+                    endY = y + radius + trail,
+                ),
+                start = Offset(baseX + radius * 0.55f, y + radius),
+                end = Offset(baseX + radius * 0.55f, y + radius + trail),
                 strokeWidth = 0.8.dp.toPx(),
             )
         }
