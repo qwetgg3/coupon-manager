@@ -592,6 +592,22 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
             center = Offset(cx, cy),
         )
 
+        // A restrained contact shadow anchors the glass in the card instead of
+        // letting the droplet look like a floating sticker.
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFF557DB8).copy(alpha = 0.20f),
+                    Color(0xFF8B9FCB).copy(alpha = 0.09f),
+                    Color.Transparent,
+                ),
+                center = Offset(cx, cy + ry * 0.94f),
+                radius = rx * 1.85f,
+            ),
+            topLeft = Offset(cx - rx * 1.72f, cy + ry * 0.78f),
+            size = androidx.compose.ui.geometry.Size(rx * 3.44f, ry * 0.42f),
+        )
+
         val body = Path().apply {
             moveTo(cx, cy - ry)
             cubicTo(cx + rx * 0.48f, cy - ry * 0.42f, cx + rx * 1.18f, cy + ry * 0.12f, cx + rx * 0.72f, cy + ry * 0.68f)
@@ -699,6 +715,33 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
                 end = Offset(cx - rx * 0.55f, cy + ry * 0.18f),
                 strokeWidth = 1.7.dp.toPx(),
             )
+
+            // A broad, low-contrast studio softbox reflection gives the surface
+            // a readable curved volume; a short pin highlight adds a crisp focal point.
+            drawOval(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.34f),
+                        Color(0xFFDDF8FF).copy(alpha = 0.12f),
+                        Color.Transparent,
+                    ),
+                    start = Offset(cx - rx * 0.70f, cy - ry * 0.55f),
+                    end = Offset(cx + rx * 0.10f, cy + ry * 0.08f),
+                ),
+                topLeft = Offset(cx - rx * 0.66f, cy - ry * 0.58f),
+                size = androidx.compose.ui.geometry.Size(rx * 0.62f, ry * 0.76f),
+            )
+            drawLine(
+                color = Color.White.copy(alpha = 0.76f),
+                start = Offset(cx + rx * 0.32f, cy - ry * 0.30f),
+                end = Offset(cx + rx * 0.49f, cy - ry * 0.12f),
+                strokeWidth = 1.1.dp.toPx(),
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.72f),
+                radius = 1.15.dp.toPx(),
+                center = Offset(cx + rx * 0.52f, cy - ry * 0.20f),
+            )
         }
 
         // Outer contour reflections make the droplet feel thicker and more lens-like.
@@ -716,6 +759,15 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
             topLeft = Offset(cx - rx * 0.84f, cy - ry * 0.78f),
             size = androidx.compose.ui.geometry.Size(rx * 1.68f, ry * 1.62f),
             style = Stroke(width = 0.85.dp.toPx()),
+        )
+
+        // A fine secondary contour separates the refractive inner edge from
+        // the bright outer rim, a common cue for thick optical glass.
+        drawOval(
+            color = Color(0xFFBCEEFF).copy(alpha = 0.34f),
+            topLeft = Offset(cx - rx * 0.76f, cy - ry * 0.69f),
+            size = androidx.compose.ui.geometry.Size(rx * 1.52f, ry * 1.46f),
+            style = Stroke(width = 0.55.dp.toPx()),
         )
 
         // Orbiting micro droplets and two expanding, fading ripple rings.
