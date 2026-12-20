@@ -103,7 +103,7 @@ fun SavingsScreen(vm: AppViewModel, onBack: () -> Unit) {
             SavingsTimelineEntry(
                 id = "manual-${saving.id}",
                 timestamp = saving.createdAt,
-                title = saving.note.ifBlank { "其他收入" },
+                title = compactSavingTitle(saving.note),
                 subtitle = DateUtils.formatShortDate(saving.createdAt),
                 amount = saving.amount,
                 isCoupon = isCouponLikeManualNote(saving.note),
@@ -329,7 +329,7 @@ private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit)
         shadowElevation = 10.dp,
     ) {
         Row(
-            modifier = Modifier.height(104.dp).then(rememberGlassLight(amountColor)),
+            modifier = Modifier.height(88.dp).then(rememberGlassLight(amountColor)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -357,21 +357,51 @@ private fun SavingsTimelineRow(entry: SavingsTimelineEntry, onClick: () -> Unit)
             }
             val category = savingsCategory(entry)
             Column(
-                modifier = Modifier.width(58.dp).padding(end = 8.dp),
+                modifier = Modifier.width(48.dp).padding(end = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Surface(shape = RoundedCornerShape(15.dp), color = Color.White.copy(alpha = 0.86f), border = BorderStroke(1.dp, category.second.copy(alpha = 0.18f))) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.White.copy(alpha = 0.86f),
+                    border = BorderStroke(1.dp, category.second.copy(alpha = 0.18f)),
+                ) {
                     if (category.fourth != 0) {
-                        Image(painter = painterResource(category.fourth), contentDescription = category.third, modifier = Modifier.padding(5.dp).size(31.dp))
+                        Image(painter = painterResource(category.fourth), contentDescription = category.third, modifier = Modifier.padding(4.dp).size(27.dp))
                     } else {
-                        Icon(category.first, contentDescription = category.third, tint = category.second, modifier = Modifier.padding(9.dp).size(23.dp))
+                        Icon(category.first, contentDescription = category.third, tint = category.second, modifier = Modifier.padding(7.dp).size(21.dp))
                     }
                 }
-                Spacer(Modifier.height(3.dp))
-                Text(category.third, style = MaterialTheme.typography.labelSmall, color = category.second, maxLines = 1)
             }
         }
+    }
+}
+
+private fun compactSavingTitle(note: String): String {
+    val value = note.trim()
+    if (value.isBlank()) return "其他收入"
+    if (value.startsWith("银行立减金")) {
+        val bank = when {
+            value.contains("工商银行") || value.contains("工行") -> "工行"
+            value.contains("建设银行") || value.contains("建行") -> "建行"
+            value.contains("农业银行") || value.contains("农行") -> "农行"
+            value.contains("中国银行") || value.contains("中行") -> "中行"
+            value.contains("交通银行") || value.contains("交行") -> "交行"
+            value.contains("邮储银行") || value.contains("邮政储蓄") || value.contains("邮政银行") -> "邮储"
+            value.contains("招商银行") || value.contains("招行") -> "招行"
+            value.contains("浦发") || value.contains("浦东发展银行") -> "浦发"
+            value.contains("兴业银行") || value.contains("兴业") -> "兴业"
+            else -> ""
+        }
+        val reward = if (value.contains("i豆")) "*i豆" else ""
+        return if (bank.isNotEmpty()) "$bank立减金$reward" else "银行立减金"
+    }
+    return when {
+        value.contains("支付宝") -> "支付宝立减金"
+        value.contains("微信") -> "微信立减金"
+        value.contains("京东") -> "京东立减金"
+        value.contains("抖音") -> "抖音立减金"
+        else -> value.replace(" · ", "·")
     }
 }
 
