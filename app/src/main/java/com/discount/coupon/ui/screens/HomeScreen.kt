@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -386,13 +387,15 @@ private fun SummaryCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(8.dp, cardShape, ambientColor = Color(0xFF1D6B52).copy(alpha = 0.12f))
+            .shadow(10.dp, cardShape, ambientColor = Color(0xFF6554C8).copy(alpha = 0.20f))
             .background(
-                Brush.linearGradient(listOf(Color(0xFF174F40), Color(0xFF26745A), Color(0xFF32866A))),
+                Brush.linearGradient(listOf(Color(0xFF315FCB), Color(0xFF594FC7), Color(0xFF7957C9))),
                 cardShape,
             )
-            .border(1.dp, Color.White.copy(alpha = 0.18f), cardShape)
-            .then(rememberGlassLight(Color(0xFF7655C9))),
+            .border(1.dp, Color.White.copy(alpha = 0.22f), cardShape)
+            .then(rememberGlassLight(Color(0xFFB39BFF)))
+            .clip(cardShape)
+            .then(rememberRainGlassOverlay()),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             drawCircle(
@@ -577,17 +580,37 @@ private fun SavingsMiniChartCard(
                     strokeWidth = 1.dp.toPx(),
                 )
                 if (points.size > 1) {
+                    // Catmull-Rom 转三次贝塞尔：保持数据点位置，同时让曲线过渡自然。
+                    val line = Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        for (index in 0 until points.lastIndex) {
+                            val p0 = points[index]
+                            val p1 = points[index + 1]
+                            val previous = points.getOrNull(index - 1) ?: p0
+                            val next = points.getOrNull(index + 2) ?: p1
+                            val control1 = Offset(
+                                p0.x + (p1.x - previous.x) / 6f,
+                                p0.y + (p1.y - previous.y) / 6f,
+                            )
+                            val control2 = Offset(
+                                p1.x - (next.x - p0.x) / 6f,
+                                p1.y - (next.y - p0.y) / 6f,
+                            )
+                            cubicTo(
+                                control1.x, control1.y,
+                                control2.x, control2.y,
+                                p1.x, p1.y,
+                            )
+                        }
+                    }
                     val area = Path().apply {
                         moveTo(points.first().x, size.height)
-                        points.forEach { lineTo(it.x, it.y) }
+                        lineTo(points.first().x, points.first().y)
+                        addPath(line)
                         lineTo(points.last().x, size.height)
                         close()
                     }
                     drawPath(area, Brush.verticalGradient(listOf(Color(0xFF168C78).copy(alpha = 0.22f), Color(0xFF168C78).copy(alpha = 0.01f))))
-                    val line = Path().apply {
-                        moveTo(points.first().x, points.first().y)
-                        points.drop(1).forEach { lineTo(it.x, it.y) }
-                    }
                     drawPath(
                         line,
                         color = Color(0xFF168C78),
