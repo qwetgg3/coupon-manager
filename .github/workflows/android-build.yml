@@ -12,6 +12,7 @@ concurrency:
       - main
       - feature/1.11.1-additive-ui
       - feature/1.12.0-expiry-reminders
+      - feature/1.13.0-liquid-drop-evolution
 
 permissions:
   contents: write
