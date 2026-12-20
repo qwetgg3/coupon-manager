@@ -42,13 +42,14 @@ fun ManualSavingDialog(
     var amountText by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(categories.first()) }
     var bank by remember { mutableStateOf(banks.first()) }
+    var icbcRewardType by remember { mutableStateOf("立减金") }
     var bankMenuExpanded by remember { mutableStateOf(false) }
     var customNote by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
     val resolvedNote = when (category) {
-        "银行立减金" -> "$category · $bank"
-        "自定义" -> customNote.trim()
+        "银行立减金" -> if (bank == "工商银行") "$category · $bank · $icbcRewardType" else "$category · $bank"
+        "自定义" -> "自定义 · ${customNote.trim()}"
         else -> category
     }
 
@@ -125,6 +126,15 @@ fun ManualSavingDialog(
                                         bankMenuExpanded = false
                                     },
                                 )
+                            }
+                        }
+                    }
+                    if (bank == "工商银行") {
+                        Spacer(Modifier.height(6.dp))
+                        Text("工商银行类型", style = MaterialTheme.typography.labelMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("i豆", "立减金").forEach { option ->
+                                FilterChip(selected = icbcRewardType == option, onClick = { icbcRewardType = option }, label = { Text(option) })
                             }
                         }
                     }
