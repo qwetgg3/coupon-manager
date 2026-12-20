@@ -145,59 +145,6 @@ fun FundScreen(
             }
 
             item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color.White.copy(alpha = 0.78f),
-                    border = BorderStroke(1.dp, Color(0xFF7655C9).copy(alpha = 0.24f)),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .then(rememberGlassLight(Color(0xFF7655C9)))
-                            .padding(horizontal = 15.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("REINVESTMENT ENGINE", color = Color(0xFF674CB4), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                            Text("优惠收益自动转化为基金投入计划", color = Color(0xFF183653), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF7655C9).copy(alpha = 0.13f),
-                            border = BorderStroke(1.dp, Color(0xFF674CB4).copy(alpha = 0.22f)),
-                        ) {
-                            Icon(Icons.Rounded.Savings, contentDescription = null, tint = Color(0xFF7655C9), modifier = Modifier.padding(10.dp).size(21.dp))
-                        }
-                    }
-                }
-            }
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(17.dp),
-                    color = Color.White.copy(alpha = 0.78f),
-                    shadowElevation = 10.dp,
-                    border = BorderStroke(1.dp, Color(0xFF3985C8).copy(alpha = 0.26f)),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .clickable { showHistoricalFundPicker = true }
-                            .then(rememberGlassLight(Color(0xFF3985C8)))
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("＋", color = Color(0xFF236BC2), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("补录历史投入", color = Color(0xFF183653), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text("按历史日期与净值估算份额", color = Color(0xFF5D718B), style = MaterialTheme.typography.labelSmall)
-                        }
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color(0xFF236BC2))
-                    }
-                }
-            }
-
-            item {
                 Text(
                     text = "我的基金",
                     style = MaterialTheme.typography.titleLarge,
@@ -261,6 +208,33 @@ fun FundScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp, start = 2.dp),
                 )
+            }
+
+
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(17.dp),
+                    color = Color.White.copy(alpha = 0.78f),
+                    shadowElevation = 10.dp,
+                    border = BorderStroke(1.dp, Color(0xFF3985C8).copy(alpha = 0.26f)),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clickable { showHistoricalFundPicker = true }
+                            .then(rememberGlassLight(Color(0xFF3985C8)))
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("＋", color = Color(0xFF236BC2), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("补录历史投入", color = Color(0xFF183653), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("按历史日期与净值估算份额", color = Color(0xFF5D718B), style = MaterialTheme.typography.labelSmall)
+                        }
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color(0xFF236BC2))
+                    }
+                }
             }
         }
     }
