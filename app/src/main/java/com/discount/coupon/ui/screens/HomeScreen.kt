@@ -3,6 +3,7 @@ package com.discount.coupon.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -325,9 +327,20 @@ private fun SummaryCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .shadow(
+                elevation = 18.dp,
+                shape = RoundedCornerShape(28.dp),
+                ambientColor = Color(0xFF688FE0).copy(alpha = 0.20f),
+                spotColor = Color(0xFF8D6DE0).copy(alpha = 0.22f),
+            )
             .background(
                 brush = Brush.linearGradient(listOf(Color(0xDFFFFFFF), Color(0xA6DDF2FF), Color(0xBFECE5FF))),
                 shape = RoundedCornerShape(28.dp),
+            )
+            .border(
+                1.dp,
+                Brush.linearGradient(listOf(Color.White, Color(0xFF9BCBFF).copy(alpha = 0.72f), Color.White)),
+                RoundedCornerShape(28.dp),
             )
             .then(rememberGlassLight(Color(0xFF3985C8))),
     ) {

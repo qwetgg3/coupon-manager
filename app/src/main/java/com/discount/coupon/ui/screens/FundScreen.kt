@@ -329,11 +329,10 @@ private fun FundOverviewHero(
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(5.dp))
-                    Text(
-                        "基金资产总览",
-                        color = Color(0xFF183653),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold
+                    GradientText(
+                        text = "基金资产总览",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        maxLines = 1,
                     )
                 }
                 Surface(

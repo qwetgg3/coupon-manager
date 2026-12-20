@@ -263,7 +263,12 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
                             androidx.compose.foundation.layout.Box(
                                 Modifier.fillMaxWidth().height(6.dp).background(Color(0xFFE7EDF4), RoundedCornerShape(50))
                             ) {
-                                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(fraction).height(6.dp).background(Color(0xFF279D91), RoundedCornerShape(50)))
+                                androidx.compose.foundation.layout.Box(
+                                    Modifier.fillMaxWidth(fraction).height(6.dp).background(
+                                        Brush.horizontalGradient(listOf(Color(0xFF39B8AE), Color(0xFF557FE8), Color(0xFF8B69D9))),
+                                        RoundedCornerShape(50),
+                                    )
+                                )
                             }
                         }
                     }
@@ -336,11 +341,31 @@ fun ChartScreen(vm: AppViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun SummaryMetric(label: String, value: Double, count: Boolean = false, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.background(Color.White.copy(alpha = 0.52f), RoundedCornerShape(14.dp)).padding(10.dp)
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(15.dp),
+        color = Color.White.copy(alpha = 0.68f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.94f)),
+        shadowElevation = 3.dp,
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF526A86), maxLines = 1)
-        Text(if (count) value.toInt().toString() else "¥${DateUtils.money(value)}", style = MaterialTheme.typography.titleSmall, color = Color(0xFF24415F), fontWeight = FontWeight.Bold, maxLines = 1)
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFF526A86),
+                maxLines = 1,
+            )
+            Text(
+                if (count) value.toInt().toString() else "¥${DateUtils.money(value)}",
+                style = MaterialTheme.typography.titleSmall,
+                color = Color(0xFF24415F),
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+            )
+        }
     }
 }
 
