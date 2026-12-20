@@ -364,8 +364,8 @@ fun FundDetailScreen(
                                     } ?: "--",
                                     color = when {
                                         estimatedProfitLoss == null -> Color(0xFF526A86)
-                                        estimatedProfitLoss >= 0 -> Color(0xFF16845F)
-                                        else -> Color(0xFFD94367)
+                                        estimatedProfitLoss >= 0 -> Color(0xFFE53935)
+                                        else -> Color(0xFF16A765)
                                     },
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.ExtraBold,
@@ -422,7 +422,7 @@ fun FundDetailScreen(
                         Spacer(Modifier.width(10.dp))
                         Text(
                             latestNav?.dailyGrowthRate?.let { String.format("%+.2f%%", it) } ?: "等待同步",
-                            color = if ((latestNav?.dailyGrowthRate ?: 0.0) >= 0) Color(0xFF16845F) else Color(0xFFD94367),
+                            color = if ((latestNav?.dailyGrowthRate ?: 0.0) >= 0) Color(0xFFE53935) else Color(0xFF16A765),
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(bottom = 5.dp),
                         )
@@ -469,7 +469,7 @@ fun FundDetailScreen(
                             Text(String.format("%.4f", row.unitNav), Modifier.weight(1f), color = Color(0xFF183653), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                             Text(
                                 row.dailyGrowthRate?.let { String.format("%+.2f%%", it) } ?: "--",
-                                color = if ((row.dailyGrowthRate ?: 0.0) >= 0) Color(0xFF16845F) else Color(0xFFD94367),
+                                color = if ((row.dailyGrowthRate ?: 0.0) >= 0) Color(0xFFE53935) else Color(0xFF16A765),
                                 style = MaterialTheme.typography.labelMedium,
                             )
                         }
@@ -533,7 +533,7 @@ fun FundDetailScreen(
                         Spacer(Modifier.height(10.dp))
                         Text(
                             "最新估算  ${if (latestProfit > 0) "+" else ""}¥${DateUtils.money(latestProfit)}",
-                            color = if (latestProfit >= 0.0) Color(0xFF16845F) else Color(0xFFD94367),
+                            color = if (latestProfit >= 0.0) Color(0xFFE53935) else Color(0xFF16A765),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                         )
@@ -552,7 +552,7 @@ fun FundDetailScreen(
                                 val y = bottom - ((value - minValue) / range).toFloat() * (bottom - top)
                                 if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
                             }
-                            val lineColor = if ((values.lastOrNull() ?: 0.0) >= 0.0) Color(0xFF16845F) else Color(0xFFD94367)
+                            val lineColor = if ((values.lastOrNull() ?: 0.0) >= 0.0) Color(0xFFE53935) else Color(0xFF16A765)
                             drawPath(path, lineColor.copy(alpha = 0.16f), style = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round))
                             drawPath(path, lineColor, style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round))
                         }
