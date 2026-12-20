@@ -285,8 +285,10 @@ class CouponRepository(
         val nav = TiantianFundClient().historyOnOrAfter(
             code = code,
             date = lookupDate
-        ) ?: throw IllegalArgumentException(
-            "没有找到投入日期之后的有效基金净值，请稍后重试"
+        )?.takeIf { candidate ->
+            candidate.navDate == lookupDate || FundTradeDate.isWeekend(lookupDate)
+        } ?: throw IllegalArgumentException(
+            "目标净值日尚未公布或无法核实。系统不会擅自使用下一交易日净值，请在净值公布后重试"
         )
 
         // 默认无申购费；以后可以根据实际费用扩展。
