@@ -225,6 +225,81 @@ class CouponRepositoryTest {
         assertEquals(2, repository.fundInvestments.first().size)
     }
 
+
+    @Test
+    fun dividendEditDeleteAndBackupRestoreKeepLedgerConsistent() = runBlocking {
+        repository.addManualSaving(500.0, "基金测试")
+        repository.addFundInvestment("020602", 100.0)
+        val buyShares = repository.fundInvestments.first().single().shares ?: 0.0
+
+        repository.addFundDividend("020602", 10.0, 1.25, reinvest = false)
+        repository.addFundDividend("020602", 12.5, 1.25, reinvest = true)
+
+        val dividendRows = repository.fundInvestments.first()
+            .filter { it.transactionType != "BUY" }
+        val cash = dividendRows.single { it.transactionType == "CASH_DIVIDEND" }
+        val reinvest = dividendRows.single { it.transactionType == "REINVEST_DIVIDEND" }
+
+        // 编辑现金分红金额；切换再投资类型后应按新净值重算份额。
+        repository.updateFundDividend(cash, 11.0, 1.20)
+        repository.updateFundDividend(
+            reinvest.copy(transactionType = "CASH_DIVIDEND"),
+            13.0,
+            1.30
+        )
+        val edited = repository.fundInvestments.first()
+        assertEquals(100.0, repository.fundActuals.first().single { it.code == "020602" }.amount, 0.001)
+        assertEquals(24.0, edited.filter { it.transactionType == "CASH_DIVIDEND" }.sumOf { it.dividendAmount }, 0.001)
+        assertEquals(0.0, edited.filter { it.transactionType == "REINVEST_DIVIDEND" }.sumOf { it.dividendAmount }, 0.001)
+        assertEquals(buyShares, edited.sumOf { it.shares ?: 0.0 }, 0.001)
+
+        // 再将一笔现金分红切回红利再投资，份额按分红金额/确认净值计算。
+        val switched = edited.single { it.transactionType == "CASH_DIVIDEND" && it.dividendAmount == 13.0 }
+        repository.updateFundDividend(
+            switched.copy(transactionType = "REINVEST_DIVIDEND"),
+            13.0,
+            1.30
+        )
+        val afterSwitch = repository.fundInvestments.first()
+        assertEquals(buyShares + 10.0, afterSwitch.sumOf { it.shares ?: 0.0 }, 0.001)
+
+        val backup = repository.exportJson()
+        repository.clearAll()
+        repository.importJson(backup)
+        val restored = repository.fundInvestments.first()
+        assertEquals(3, restored.size)
+        assertEquals(100.0, repository.fundActuals.first().single { it.code == "020602" }.amount, 0.001)
+        assertEquals(13.0, restored.single { it.transactionType == "REINVEST_DIVIDEND" }.dividendAmount, 0.001)
+        assertEquals(buyShares + 10.0, restored.sumOf { it.shares ?: 0.0 }, 0.001)
+
+        // 删除再投资流水后，份额随账本自动回退，实际买入金额不变。
+        repository.deleteFundInvestment(restored.single { it.transactionType == "REINVEST_DIVIDEND" })
+        val afterDelete = repository.fundInvestments.first()
+        assertEquals(buyShares, afterDelete.sumOf { it.shares ?: 0.0 }, 0.001)
+        assertEquals(100.0, repository.fundActuals.first().single { it.code == "020602" }.amount, 0.001)
+    }
+
+    @Test
+    fun legacyBackupWithoutDividendFieldsRestoresAsBuyLedger() = runBlocking {
+        val legacy = """
+            {
+              "app": "coupon-manager",
+              "formatVersion": 2,
+              "fundActuals": [{"code": "020602", "amount": 80.0, "updatedAt": 1234}],
+              "fundInvestments": [
+                {"code": "020602", "amount": 50.0, "createdAt": 1000}
+              ]
+            }
+        """.trimIndent()
+
+        repository.importJson(legacy)
+        val rows = repository.fundInvestments.first()
+        assertEquals(1, rows.size)
+        assertEquals("BUY", rows.single().transactionType)
+        assertEquals(0.0, rows.single().dividendAmount, 0.001)
+        assertEquals(50.0, repository.fundActuals.first().single { it.code == "020602" }.amount, 0.001)
+    }
+
     @Test
     fun sumAccumulatesMultipleUsedCoupons() = runBlocking {
         repository.add(Coupon(platform = "A", amount = 3.5, status = CouponStatus.USED.name))
