@@ -94,7 +94,7 @@ fun FundScreen(
         
     ) { innerPadding ->
 
-        val actualTotal = actuals.sumOf { it.amount }
+        val actualTotal = actuals.filter { row -> supportedFunds.any { it.code == row.code } }.sumOf { it.amount }
         val pricedFundValues = remember(investments, navRows, supportedFunds) {
             supportedFunds.mapNotNull { fund ->
                 val latestNav = navRows
@@ -111,7 +111,7 @@ fun FundScreen(
                 val cost = roundCents(pricedRecords.sumOf { it.amount })
                 if (cost <= 0.0) return@mapNotNull null
                 val shares = pricedRecords.sumOf { it.shares ?: 0.0 }
-                cost to roundCents(shares * latestNav)
+                cost to roundCents(shares * latestNav + investments.filter { it.code == fund.code && it.transactionType == "CASH_DIVIDEND" }.sumOf { it.dividendAmount })
             }
         }
         val pricedCostTotal = pricedFundValues.sumOf { it.first }
