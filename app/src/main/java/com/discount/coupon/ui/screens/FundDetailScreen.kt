@@ -706,7 +706,7 @@ fun FundDetailScreen(
     deletingRecord?.let { item ->
         ConfirmDialog(
             title = "删除投资记录",
-            message = "确定删除这笔 ¥${DateUtils.money(item.amount)} 的投资记录吗？删除后实际投资金额会自动重算。",
+            message = if (item.transactionType == "BUY") "确定删除这笔 ¥${DateUtils.money(item.amount)} 的买入记录吗？删除后实际投入金额会自动重算。" else "确定删除这笔 ¥${DateUtils.money(item.dividendAmount)} 的分红记录吗？删除后分红与持有份额会自动重算。",
             confirmText = "删除",
             destructive = true,
             onConfirm = { vm.deleteFundInvestment(item) },
