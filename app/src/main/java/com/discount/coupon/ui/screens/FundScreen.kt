@@ -415,15 +415,10 @@ private fun DividendEventsDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(events, key = { it.id }) { event ->
-                        val eligibleCost = transactions.asSequence()
-                            .filter { row ->
-                                row.type == "SUBSCRIPTION" &&
-                                    row.status in setOf("PRICED", "CONFIRMED") &&
-                                    !row.isEstimated &&
-                                    (row.confirmationDate ?: "9999-12-31") <= event.recordDate &&
-                                    com.discount.coupon.data.FundLedgerV2Engine.validate(row) == null
-                            }
-                            .sumOf { -it.cashFlow }
+                        val eligibleCost =
+                            com.discount.coupon.data.FundLedgerV2Engine.confirmedSubscriptionCostAt(
+                                fund.code, event.recordDate, transactions
+                            )
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(15.dp),

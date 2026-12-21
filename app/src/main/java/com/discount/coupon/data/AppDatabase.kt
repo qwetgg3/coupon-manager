@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FundDividend::class,
         FundLedgerTransaction::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -220,6 +220,26 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v14: 旧版本自动净值计价记录使用过不可靠的日期顺延规则。
+         * 只重置应用自动计价的 PRICED 申购；基金公司 CONFIRMED 数据保持不变。
+         * 金额和申请日期保留，份额/净值清空后按严格日期规则重新核验。
+         */
+        private val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE `fund_ledger_transactions` SET `effectiveDate` = NULL, " +
+                        "`confirmationDate` = NULL, `unitNav` = NULL, `sharesDelta` = 0.0, " +
+                        "`fee` = 0.0, `status` = 'REVIEW_REQUIRED', `isEstimated` = 1, " +
+                        "`source` = 'historical-reset', " +
+                        "`note` = '旧版本自动计价日期需复核；仅保留金额和原始申请日期，按严格净值日期重新计价', " +
+                        "`updatedAt` = strftime('%s','now') * 1000 " +
+                        "WHERE `type` = 'SUBSCRIPTION' AND `status` = 'PRICED' " +
+                        "AND `source` = 'published-nav-pricing'"
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
@@ -239,6 +259,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_10_11,
                     MIGRATION_11_12,
                     MIGRATION_12_13,
+                    MIGRATION_13_14,
                 )
                 .build()
     }

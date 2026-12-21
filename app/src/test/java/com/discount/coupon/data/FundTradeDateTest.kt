@@ -23,6 +23,21 @@ class FundTradeDateTest {
     }
 
     @Test
+    fun fridayAfterCutoffUsesMondayAsNextTradingDay() {
+        assertEquals("2026-12-28", FundTradeDate.effectiveNavDate("2026-12-25 15:01"))
+    }
+
+    @Test
+    fun weekendSubmissionBeforeCutoffUsesMondayAsNextTradingDay() {
+        assertEquals("2026-12-28", FundTradeDate.effectiveNavDate("2026-12-26 14:59"))
+    }
+
+    @Test
+    fun weekendSubmissionAfterCutoffUsesMondayAsNextTradingDay() {
+        assertEquals("2026-12-28", FundTradeDate.effectiveNavDate("2026-12-26 15:00"))
+    }
+
+    @Test
     fun cutoffUsesChinaTimeRegardlessOfDeviceTimezone() {
         assertEquals("2026-12-22", FundTradeDate.effectiveNavDate("2026-12-21 15:00"))
     }

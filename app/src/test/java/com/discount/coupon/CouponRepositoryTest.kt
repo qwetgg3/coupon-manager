@@ -237,6 +237,32 @@ class CouponRepositoryTest {
     }
 
     @Test
+    fun missingPastExactNavRequiresReviewAndCanBePricedWhenExactNavArrives() = runBlocking {
+        repository.addManualSaving(200.0, "严格净值匹配测试额度")
+        repository.addHistoricalFundInvestment("020602", 100.0, "2026-12-17 14:59")
+        val investment = repository.fundInvestments.first().single()
+
+        val laterOnly = listOf(FundNav("020602", "2026-12-18", 1.30, null, null))
+        repository.pricePendingFundInvestments("020602", laterOnly, "2026-12-21")
+        val review = db.fundLedgerTransactionDao()
+            .findBySourceKey("investment:" + investment.id)!!
+        assertEquals("REVIEW_REQUIRED", review.status)
+        assertEquals(true, review.isEstimated)
+        assertEquals(null, review.effectiveDate)
+        assertEquals(0.0, review.sharesDelta, 0.0)
+
+        val exactArrives = laterOnly + FundNav("020602", "2026-12-17", 1.25, null, null)
+        repository.pricePendingFundInvestments("020602", exactArrives, "2026-12-21")
+        val repriced = db.fundLedgerTransactionDao()
+            .findBySourceKey("investment:" + investment.id)!!
+        assertEquals("PRICED", repriced.status)
+        assertEquals(false, repriced.isEstimated)
+        assertEquals("2026-12-17", repriced.effectiveDate)
+        assertEquals("2026-12-18", repriced.confirmationDate)
+        assertEquals(80.0, repriced.sharesDelta, 0.0)
+    }
+
+    @Test
     fun publishedNavPricesHistoricalSubscriptionAndRepeatedRefreshDoesNotDuplicateIt() = runBlocking {
         repository.addManualSaving(200.0, "历史申购额度")
         repository.addHistoricalFundInvestment("020602", 100.0, "2026-12-17 14:59")

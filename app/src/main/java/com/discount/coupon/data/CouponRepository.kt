@@ -331,6 +331,28 @@ class CouponRepository(
             val nav = FundTradeDate.firstPublishedNavOnOrAfter(rows, effectiveDate, todayChina)
             if (nav == null) {
                 if (effectiveDate <= todayChina) waitingForPublishedNav++
+                if (effectiveDate < todayChina) {
+                    val reviewKeys = listOf(
+                        "investment:${investment.id}",
+                        "legacy-investment:${investment.id}",
+                        "legacy-projection:subscription:${investment.id}",
+                        "backup-investment:${investment.id}",
+                        "backup-investment:${investment.id}:${investment.createdAt}"
+                    )
+                    database.withTransaction {
+                        val unresolved = reviewKeys.mapNotNull { ledgerDao.findBySourceKey(it) }
+                            .firstOrNull { it.type == "SUBSCRIPTION" && it.status == "PENDING" }
+                        if (unresolved != null) {
+                            ledgerDao.update(unresolved.copy(
+                                status = "REVIEW_REQUIRED",
+                                isEstimated = true,
+                                source = "historical-reset",
+                                note = "目标工作日缺少精确净值记录；可能为节假日或数据缺失，禁止顺延，等待权威净值或基金公司确认",
+                                updatedAt = System.currentTimeMillis()
+                            ))
+                        }
+                    }
+                }
                 continue
             }
             database.withTransaction {
@@ -502,8 +524,12 @@ class CouponRepository(
             val unresolvedBeforeRecordDate = transactions.any { row ->
                 if (row.code != code || row.status == "CANCELLED") return@any false
                 val requestDate = row.requestDate
-                val couldAffectRecordDate = requestDate == null || requestDate <= event.recordDate ||
-                    (row.effectiveDate != null && row.effectiveDate <= event.recordDate)
+                val couldAffectRecordDate = when {
+                    requestDate == null -> true
+                    requestDate < event.recordDate -> true
+                    requestDate > event.recordDate -> row.effectiveDate?.let { it <= event.recordDate } == true
+                    else -> row.effectiveDate == null || row.effectiveDate <= event.recordDate
+                }
                 couldAffectRecordDate && (
                     row.status == "PENDING" ||
                     row.status == "REVIEW_REQUIRED" ||

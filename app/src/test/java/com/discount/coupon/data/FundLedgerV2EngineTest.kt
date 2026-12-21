@@ -104,6 +104,42 @@ class FundLedgerV2EngineTest {
         assertEquals(10.0, result.profitLoss!!, 0.000001)
     }
 
+    @Test fun cashDividendIsCountedOnceWhenExDividendNavFalls() {
+        val buy = subscription()
+        val cashDividend = FundLedgerTransaction(
+            code = "020602", sourceKey = "cash-div-once", type = "DIVIDEND_CASH",
+            requestDate = "2026-01-07", effectiveDate = "2026-01-07",
+            confirmationDate = "2026-01-07", amount = 5.0, unitNav = null,
+            sharesDelta = 0.0, cashFlow = 5.0, dividendAmount = 5.0,
+            status = "CONFIRMED"
+        )
+        val result = FundLedgerV2Engine.snapshot(
+            "020602", "2026-01-07", listOf(buy, cashDividend), 0.95
+        )
+        assertEquals(95.0, result.marketValue!!, 0.000001)
+        assertEquals(5.0, result.cashDividends, 0.000001)
+        assertEquals(0.0, result.profitLoss!!, 0.000001)
+    }
+
+    @Test fun reinvestedDividendAddsSharesWithoutDoubleCountingIncome() {
+        val buy = subscription()
+        val reinvestment = FundLedgerTransaction(
+            code = "020602", sourceKey = "reinvest-no-double-count",
+            type = "DIVIDEND_REINVESTMENT",
+            requestDate = "2026-01-07", effectiveDate = "2026-01-07",
+            confirmationDate = "2026-01-07", amount = 5.0, unitNav = 0.95,
+            sharesDelta = 5.26, cashFlow = 0.0, dividendAmount = 5.0,
+            status = "CONFIRMED"
+        )
+        val result = FundLedgerV2Engine.snapshot(
+            "020602", "2026-01-07", listOf(buy, reinvestment), 0.95
+        )
+        assertEquals(105.26, result.confirmedShares, 0.000001)
+        assertEquals(5.0, result.reinvestedDividends, 0.000001)
+        assertEquals(100.0, result.grossSubscriptions, 0.000001)
+        assertEquals(0.0, result.profitLoss!!, 0.01)
+    }
+
     @Test fun malformedConfirmationDateIsRejected() {
         val invalid = subscription().copy(confirmationDate = "2026-02-31")
         assertNotNull(FundLedgerV2Engine.validate(invalid))
@@ -152,6 +188,11 @@ class FundLedgerV2EngineTest {
         )
         assertEquals(100.0, recordDateSnapshot.grossSubscriptions, 0.000001)
         assertEquals(100.0, recordDateSnapshot.confirmedShares, 0.000001)
+        assertEquals(
+            100.0,
+            FundLedgerV2Engine.confirmedSubscriptionCostAt("020602", "2026-12-04", rows),
+            0.000001
+        )
 
         // 12月18日以后第二笔才进入持仓，不改变12月4日已确定的分红事件。
         assertEquals(350.0, FundLedgerV2Engine.holdingsAt("020602", "2026-12-18", rows), 0.000001)
