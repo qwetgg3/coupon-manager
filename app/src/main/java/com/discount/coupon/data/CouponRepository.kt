@@ -373,7 +373,8 @@ class CouponRepository(
                 val now = System.currentTimeMillis()
                 val priced = current.copy(
                     effectiveDate = nav.navDate,
-                    confirmationDate = nav.navDate,
+                    // 计价立即完成；份额分红资格仍从下一已公布净值日开始。
+                    confirmationDate = null,
                     amount = investment.amount,
                     fee = investment.fee,
                     unitNav = nav.unitNav,
