@@ -221,7 +221,6 @@ fun FundDetailScreen(
 
     var showInvest by remember { mutableStateOf(false) }
     var showDividend by remember { mutableStateOf(false) }
-    var showDividend by remember { mutableStateOf(false) }
     var editingRecord by remember {
         mutableStateOf<FundInvestment?>(null)
     }
@@ -676,8 +675,6 @@ fun FundDetailScreen(
             Spacer(Modifier.height(12.dp))
         }
     }
-
-    if (showDividend) { FundDividendDialog(onDismiss = { showDividend = false }, onConfirm = { amount, nav, reinvest -> vm.addFundDividend(fund.code, amount, nav, reinvest) }) }
 
     if (showDividend) { FundDividendDialog(onDismiss = { showDividend = false }, onConfirm = { amount, nav, reinvest -> vm.addFundDividend(fund.code, amount, nav, reinvest) }) }
 
