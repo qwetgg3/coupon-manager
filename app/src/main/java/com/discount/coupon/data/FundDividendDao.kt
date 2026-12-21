@@ -17,8 +17,8 @@ interface FundDividendDao {
     @Query("SELECT * FROM fund_dividends WHERE code = :code ORDER BY exDate ASC, id ASC")
     suspend fun getAllForCode(code: String): List<FundDividend>
 
-    @Query("SELECT * FROM fund_dividends WHERE eventKey = :eventKey LIMIT 1")
-    suspend fun findByEventKey(eventKey: String): FundDividend?
+    @Query("SELECT * FROM fund_dividends WHERE code = :code AND recordDate = :recordDate ORDER BY id")
+    suspend fun findByCodeAndRecordDate(code: String, recordDate: String): List<FundDividend>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(item: FundDividend): Long
