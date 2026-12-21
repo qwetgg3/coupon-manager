@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
 /**
  * 统一基金账务流水。历史旧表继续保留，本表作为新账务事实来源。
  *
- * status: PENDING / CONFIRMED / REVIEW_REQUIRED / CANCELLED
+ * status: PENDING / PRICED / CONFIRMED / REVIEW_REQUIRED / CANCELLED
  * type: SUBSCRIPTION / REDEMPTION / DIVIDEND_CASH / DIVIDEND_REINVESTMENT / ADJUSTMENT
  *
  * cashFlow 按投资者视角记账：申购为负，赎回/现金分红为正；
