@@ -18,7 +18,7 @@ class FundLegacyLedgerAdapterTest {
             ),
             dividends = emptyList(),
             navHistory = listOf(
-                FundNav(code = "020602", navDate = "2026-12-18", unitNav = 1.2345)
+                FundNav(code = "020602", navDate = "2026-12-18", unitNav = 1.2345, accumulatedNav = 1.2345, dailyGrowthRate = 0.0)
             )
         ).single()
 
