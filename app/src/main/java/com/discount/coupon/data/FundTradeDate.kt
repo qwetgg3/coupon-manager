@@ -34,18 +34,16 @@ object FundTradeDate {
     }
 
     /**
-     * 申购计价必须使用目标交易日自身的正式单位净值。
-     *
-     * 绝不因目标日期缺少净值记录而自动顺延到下一条记录：净值缺失可能是接口漏数，
-     * 不能据此推断为周末/节假日。历史日期缺失时保持待处理，避免把 T+1 净值
-     * 错用于 T 日申购。只有经过独立交易日历确认的非交易日，才允许显式顺延。
+     * 从申购规则对应的起始日期开始，选取第一条已抓取到的有效净值。
+     * 日期缺口直接按净值序列跳过，不再依赖静态交易日历。
+     * 实际采用的 navDate 会写入账本，供用户事后复核。
      */
-    fun exactPublishedNav(
+    fun firstPublishedNavOnOrAfter(
         rows: List<FundNav>,
-        effectiveDate: String,
+        startDate: String,
         todayChina: String
     ): FundNav? {
-        val target = runCatching { LocalDate.parse(effectiveDate) }.getOrNull()
+        val target = runCatching { LocalDate.parse(startDate) }.getOrNull()
             ?: throw IllegalArgumentException("目标净值日期格式错误")
         val today = runCatching { LocalDate.parse(todayChina) }.getOrNull()
             ?: throw IllegalArgumentException("当前日期格式错误")
@@ -53,7 +51,7 @@ object FundTradeDate {
 
         return rows.asSequence()
             .filter { row ->
-                row.navDate == effectiveDate &&
+                row.navDate >= startDate &&
                     row.navDate <= todayChina &&
                     row.unitNav > 0.0 &&
                     row.unitNav.isFinite()
