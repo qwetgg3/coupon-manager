@@ -49,30 +49,30 @@ class FundNavSyncWorker(
                 dao.upsertAll(rows)
                 updatedCount += rows.size
 
-                // Only confirm against the effective NAV date. Never substitute the next
-                // trading day's NAV for a weekday whose T-day NAV has not been published.
+                // 每次净值刷新都重新检查待确认记录。目标日尚未公布时继续等待；
+                // 已过去的休市日则识别之后首个实际公布净值的日期，不推算份额。
                 investmentDao.getPendingPricing()
                     .filter { it.code == code }
                     .forEach { item ->
                         val effectiveDate = runCatching {
                             FundTradeDate.effectiveNavDate(item.tradeDate ?: return@forEach)
                         }.getOrNull() ?: return@forEach
-                        val matchedNav = rows.firstOrNull { it.navDate == effectiveDate }
-                            ?: if (FundTradeDate.isWeekend(effectiveDate)) {
-                                rows.firstOrNull { it.navDate > effectiveDate }
-                            } else {
-                                null
-                            }
+                        val todayChina = java.time.LocalDate.now(
+                            java.time.ZoneId.of("Asia/Shanghai")
+                        ).toString()
+                        val matchedNav = FundTradeDate.firstPublishedNavOnOrAfter(
+                            rows,
+                            effectiveDate,
+                            todayChina
+                        )
                         if (matchedNav != null) {
-                            val shares = (item.amount - item.fee.coerceAtLeast(0.0)) / matchedNav.unitNav
-                            if (shares > 0.0 && shares.isFinite()) {
-                                investmentDao.updatePricing(
-                                    item.id,
-                                    matchedNav.unitNav,
-                                    matchedNav.navDate,
-                                    shares
-                                )
-                            }
+                            // 只记录已公布的候选净值日期；不按金额/净值推算并确认份额。
+                            // 实际份额仍须以基金公司确认结果为准。
+                            investmentDao.updateNavCandidate(
+                                item.id,
+                                matchedNav.unitNav,
+                                matchedNav.navDate
+                            )
                         }
                     }
 
