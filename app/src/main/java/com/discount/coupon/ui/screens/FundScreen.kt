@@ -841,7 +841,7 @@ private fun HistoricalFundInvestmentDialog(
                 )
 
                 Text(
-                    "历史净值可能与实际成交净值不同，系统会将该笔记录标记为「历史估算」。",
+                    "历史补录按所选交易时间匹配已公布净值；若对应净值尚未公布，系统会继续等待，不会虚构份额。",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1365,7 +1365,7 @@ private fun FundInvestmentDialog(
         text = {
             Column {
                 Text(
-                    text = if (isEdit) "修改这笔投入金额，保存后会按原买入净值重新估算份额。" else "输入本次投入金额，确认后会累加到该基金的实际投资额，并保留这次记录。",
+                    text = if (isEdit) "修改金额后会清除旧计价结果，并按原交易时间重新匹配已公布净值计算份额。" else "输入本次投入金额，确认后会累加到该基金的实际投资额，并保留这次记录。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
