@@ -123,6 +123,35 @@ class FundLedgerV2EngineTest {
         assertNotNull(error)
     }
 
+    @Test fun pricedSubscriptionUsesNextPublishedNavAndIncludesCashDividends() {
+        val buy = subscription(
+            key = "priced-sub",
+            status = "CONFIRMED",
+            date = "2026-01-06",
+            shares = 100.0
+        ).copy(status = "PRICED", confirmationDate = "2026-01-07")
+        val cashDividend = FundLedgerTransaction(
+            code = "020602", sourceKey = "cash-div-1", type = "DIVIDEND_CASH",
+            requestDate = "2026-01-07", effectiveDate = "2026-01-07",
+            confirmationDate = "2026-01-07", amount = 5.0, unitNav = null,
+            sharesDelta = 0.0, cashFlow = 5.0, dividendAmount = 5.0,
+            status = "CONFIRMED"
+        )
+        val result = FundLedgerV2Engine.snapshot(
+            "020602", "2026-01-07", listOf(buy, cashDividend), 1.02
+        )
+        assertEquals(100.0, result.confirmedShares, 0.000001)
+        assertEquals(102.0, result.marketValue!!, 0.000001)
+        assertEquals(5.0, result.cashDividends, 0.000001)
+        assertEquals(7.0, result.profitLoss!!, 0.000001)
+        assertEquals(7.0, result.returnRatePercent!!, 0.000001)
+    }
+
+    @Test fun calculatedSharesUseNetAmountAndPublishedNav() {
+        assertEquals(98.00, FundLedgerV2Engine.calculateSubscriptionShares(100.0, 2.0, 1.0), 0.0)
+        assertEquals(810.04, FundLedgerV2Engine.calculateSubscriptionShares(1000.0, 0.0, 1.2345), 0.0)
+    }
+
     @Test fun calculatedFundSharesAreRoundedHalfUpToTwoDecimals() {
         assertEquals(810.04, roundFundShares(1000.0 / 1.2345), 0.0)
         assertEquals(1.24, roundFundShares(1.235), 0.0)
