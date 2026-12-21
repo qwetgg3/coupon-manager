@@ -56,8 +56,13 @@ object FundLedgerV2Engine {
         val relevant = transactions.filter { it.code == code }
         val asOf = LocalDate.parse(asOfDate)
         val effective = relevant.filter { row ->
+            val holdingDate = when (row.type) {
+                "SUBSCRIPTION" -> row.confirmationDate
+                "DIVIDEND_REINVESTMENT" -> row.confirmationDate ?: row.effectiveDate
+                else -> row.effectiveDate
+            }
             row.status in setOf("PRICED", "CONFIRMED") && !row.isEstimated &&
-                row.effectiveDate?.let(::parseDate)?.let { !it.isAfter(asOf) } == true && validate(row) == null
+                holdingDate?.let(::parseDate)?.let { !it.isAfter(asOf) } == true && validate(row) == null
         }
         val shares = effective.sumOf { it.sharesDelta }
         require(shares >= -EPSILON) { "持仓份额为负，必须人工核对流水" }
@@ -67,7 +72,7 @@ object FundLedgerV2Engine {
         val cashDividends = effective.filter { it.type == "DIVIDEND_CASH" }.sumOf { it.cashFlow }
         val reinvested = effective.filter { it.type == "DIVIDEND_REINVESTMENT" }.sumOf { it.dividendAmount }
         val profit = marketValue + effective.sumOf { it.cashFlow }
-        val pending = relevant.filter { it.status == "PENDING" }
+        val pending = relevant.filter { it.status == "PENDING" || (it.type == "SUBSCRIPTION" && it.status == "PRICED" && it.confirmationDate == null) }
         val estimated = relevant.filter { it.isEstimated && it.status != "CANCELLED" }
         return FundLedgerSnapshotV2(
             code, asOfDate, shares.coerceAtLeast(0.0), estimated.sumOf { it.sharesDelta }, marketValue,
@@ -83,7 +88,14 @@ object FundLedgerV2Engine {
         val target = parseDate(date) ?: return 0.0
         return transactions.asSequence()
             .filter { it.code == code && it.status in setOf("PRICED", "CONFIRMED") && !it.isEstimated && validate(it) == null }
-            .filter { it.effectiveDate?.let(::parseDate)?.let { d -> !d.isAfter(target) } == true }
+            .filter { row ->
+                val holdingDate = when (row.type) {
+                    "SUBSCRIPTION" -> row.confirmationDate
+                    "DIVIDEND_REINVESTMENT" -> row.confirmationDate ?: row.effectiveDate
+                    else -> row.effectiveDate
+                }
+                holdingDate?.let(::parseDate)?.let { d -> !d.isAfter(target) } == true
+            }
             .sumOf { it.sharesDelta }.coerceAtLeast(0.0)
     }
 
