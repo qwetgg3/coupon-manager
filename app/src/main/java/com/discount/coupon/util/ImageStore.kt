@@ -103,14 +103,26 @@ object ImageStore {
         }
     }
 
-    /** Writes photo bytes from an imported backup and returns the new private path. */
+    /** Validates, normalizes and stores photo bytes from an imported backup. */
     fun restoreBackupBytes(context: Context, bytes: ByteArray): String {
         if (bytes.isEmpty()) throw IOException("图片数据为空")
+        val bitmap = decodeUpright(bytes) ?: throw IOException("备份中的图片无法解码")
         val file = File(
             couponsDir(context),
             "IMG_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}.jpg",
         )
-        FileOutputStream(file).use { it.write(bytes) }
+        try {
+            FileOutputStream(file).use { output ->
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)) {
+                    throw IOException("备份图片写入失败")
+                }
+            }
+        } catch (t: Throwable) {
+            file.delete()
+            throw t
+        } finally {
+            bitmap.recycle()
+        }
         return file.absolutePath
     }
 
