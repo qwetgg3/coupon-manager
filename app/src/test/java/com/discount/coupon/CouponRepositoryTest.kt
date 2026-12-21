@@ -242,7 +242,8 @@ class CouponRepositoryTest {
         repository.addHistoricalFundInvestment("020602", 100.0, "2026-12-17 14:59")
         val investment = repository.fundInvestments.first().single()
         val rows = listOf(
-            com.discount.coupon.data.FundNav("020602", "2026-12-17", 1.25, null, null)
+            com.discount.coupon.data.FundNav("020602", "2026-12-17", 1.25, null, null),
+            com.discount.coupon.data.FundNav("020602", "2026-12-18", 1.30, null, null)
         )
 
         repository.pricePendingFundInvestments("020602", rows, "2026-12-21")
@@ -251,6 +252,7 @@ class CouponRepositoryTest {
         assertEquals("PRICED", firstLedger.status)
         assertEquals(false, firstLedger.isEstimated)
         assertEquals("2026-12-17", firstLedger.effectiveDate)
+        assertEquals("2026-12-18", firstLedger.confirmationDate)
         assertEquals(1.25, firstLedger.unitNav!!, 0.0)
         assertEquals(80.0, firstLedger.sharesDelta, 0.0)
         assertEquals(80.0, repository.fundInvestments.first().single().shares!!, 0.0)
