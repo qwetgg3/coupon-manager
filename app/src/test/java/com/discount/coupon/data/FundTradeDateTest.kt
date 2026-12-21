@@ -20,6 +20,24 @@ class FundTradeDateTest {
     }
 
     @Test
+    fun legacyInvestmentWithoutTradeDateFallsBackToCreatedAtBeforeCutoff() {
+        val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
+        }
+        val createdAt = format.parse("2026-12-14 14:59")!!.time
+        assertEquals("2026-12-14", FundTradeDate.effectiveNavDate(null, createdAt))
+    }
+
+    @Test
+    fun legacyInvestmentWithoutTradeDateFallsBackToCreatedAtAfterCutoff() {
+        val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
+        }
+        val createdAt = format.parse("2026-12-14 15:01")!!.time
+        assertEquals("2026-12-15", FundTradeDate.effectiveNavDate(null, createdAt))
+    }
+
+    @Test
     fun before1500UsesSameCalendarDay() {
         assertEquals("2026-12-21", FundTradeDate.effectiveNavDate("2026-12-21 14:59"))
     }
