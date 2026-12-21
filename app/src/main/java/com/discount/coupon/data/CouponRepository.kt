@@ -324,9 +324,10 @@ class CouponRepository(
         val candidates = investmentDao.getPendingPricing().filter { it.code == code }
         var waitingForPublishedNav = 0
         for (investment in candidates) {
-            val tradeTime = investment.tradeDate ?: continue
+            // 兼容旧流水：旧版可能只写 createdAt，没有 tradeDate。
+            // 该时间仍是原始投资记录的时间戳，统一按中国时区还原后参与净值匹配。
             val effectiveDate = runCatching {
-                FundTradeDate.effectiveNavDate(tradeTime)
+                FundTradeDate.effectiveNavDate(investment.tradeDate, investment.createdAt)
             }.getOrNull() ?: continue
             val nav = FundTradeDate.firstPublishedNavOnOrAfter(rows, effectiveDate, todayChina)
             if (nav == null) {
