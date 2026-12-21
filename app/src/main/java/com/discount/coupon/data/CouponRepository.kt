@@ -491,7 +491,7 @@ class CouponRepository(
                 actualArray.put(
                     JSONObject()
                         .put("code", code)
-                        .put("amount", roundCents(items.sumOf { it.amount }))
+                        .put("amount", roundCents(items.filter { it.transactionType == "BUY" }.sumOf { it.amount }))
                         .put("updatedAt", items.maxOfOrNull { it.createdAt } ?: 0L)
                 )
             }
@@ -616,7 +616,7 @@ class CouponRepository(
             val code = o.optString("code", "")
             val amount = o.optDouble("amount", 0.0)
 
-            if (code.isNotBlank() && amount > 0.0) {
+            if (code.isNotBlank() && (amount > 0.0 || o.optString("transactionType") in setOf("CASH_DIVIDEND", "REINVEST_DIVIDEND"))) {
                 investments += FundInvestment(
                     id = o.optLong("id", 0L),
                     code = code,
