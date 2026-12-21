@@ -156,7 +156,6 @@ fun ScreenTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp)
-            .statusBarsPadding()
             .padding(top = 6.dp),
         shape = RoundedCornerShape(20.dp),
         color = Color.White.copy(alpha = 0.64f),

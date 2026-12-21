@@ -57,7 +57,7 @@ object SavingStats {
                 amount = item.amount,
                 title = if (note.isBlank()) "手动补录" else "手动补录 · $note",
                 subtitle = DateUtils.formatDateTime(item.createdAt),
-                kind = if (note.startsWith("银行立减金") || note == "支付宝立减金" || note == "微信立减金") SavingKind.COUPON else SavingKind.MANUAL,
+                kind = if (note.startsWith("银行立减金") || note == "支付宝立减金" || note == "微信立减金" || note == "京东立减金") SavingKind.COUPON else SavingKind.MANUAL,
                 source = note.ifBlank { "手动补录" },
             )
         }

@@ -1,7 +1,10 @@
 package com.discount.coupon
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -23,9 +26,12 @@ class HomeUiTest {
 
     @Test
     fun homeShowsSummaryAndPrimaryActions() {
+        rule.onAllNodesWithText("未使用优惠券").assertCountEquals(0)
         rule.onNodeWithText("待使用").assertIsDisplayed()
         rule.onNodeWithText("已使用/过期").assertIsDisplayed()
         rule.onNodeWithText("添加优惠券").assertIsDisplayed()
+        rule.onAllNodesWithText("优惠券收纳").assertCountEquals(0)
+        rule.onNodeWithContentDescription("设置").assertIsDisplayed()
         rule.onNodeWithText("首页").assertIsDisplayed()
         rule.onNodeWithText("省钱").assertIsDisplayed()
         rule.onNodeWithText("基金").assertIsDisplayed()
@@ -48,7 +54,7 @@ class HomeUiTest {
         rule.onNodeWithText("月").assertIsDisplayed()
         rule.onNodeWithText("年").assertIsDisplayed()
         rule.onNodeWithText("全部").assertIsDisplayed()
-        rule.onNodeWithText("本月每日变化").assertIsDisplayed()
+        rule.onNodeWithText("近7天每日变化").assertIsDisplayed()
     }
 
     @Test

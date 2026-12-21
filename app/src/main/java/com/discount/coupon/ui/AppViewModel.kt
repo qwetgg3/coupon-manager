@@ -12,6 +12,8 @@ import com.discount.coupon.data.Coupon
 import com.discount.coupon.data.CouponStatus
 import com.discount.coupon.data.FundActual
 import com.discount.coupon.data.FundInvestment
+import com.discount.coupon.data.FundDividend
+import com.discount.coupon.data.FundLedgerTransaction
 import com.discount.coupon.data.ManualSaving
 import com.discount.coupon.util.DateUtils
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,6 +33,56 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContainer = (application as DiscountApp).container
     private val repository = appContainer.repository
+    private val activeFundWriteKeys = mutableSetOf<String>()
+
+
+    val fundLedgerTransactions = appContainer.database.fundLedgerTransactionDao().observeAll().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
+
+    fun confirmFundSubscription(
+        sourceKey: String,
+        effectiveDate: String,
+        confirmationDate: String,
+        confirmationNav: Double,
+        confirmedShares: Double
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.confirmFundSubscription(
+                    sourceKey, effectiveDate, confirmationDate, confirmationNav, confirmedShares
+                )
+            }.onSuccess {
+                message = "基金公司确认数据已入账，真实持仓已更新"
+            }.onFailure {
+                message = it.message ?: "申购确认失败"
+            }
+        }
+    }
+
+    val fundDividends = appContainer.database.fundDividendDao().observeAll().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
+
+    fun registerFundDividend(code: String, recordDate: String, exDate: String, amountPerShare: Double) {
+        viewModelScope.launch {
+            runCatching { repository.registerFundDividend(code, recordDate, exDate, amountPerShare) }
+                .onSuccess { message = "已登记分红公告；登记日持仓权益已计算，等待再投资确认数据" }
+                .onFailure { message = it.message ?: "分红登记失败" }
+        }
+    }
+
+    fun confirmFundDividendReinvestment(id: Long, nav: Double, confirmedShares: Double, reinvestDate: String) {
+        viewModelScope.launch {
+            runCatching { repository.confirmFundDividendReinvestment(id, nav, confirmedShares, reinvestDate) }
+                .onSuccess { message = "红利再投资份额已确认并计入持仓" }
+                .onFailure { message = it.message ?: "再投资确认失败" }
+        }
+    }
 
     val fundNavRows = appContainer.database.fundNavDao().observeAll().stateIn(
         scope = viewModelScope,
@@ -182,19 +234,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setFundActual(code: String, amount: Double) {
+        if (amount < 0 || amount.isNaN() || amount.isInfinite()) return
+
+        viewModelScope.launch {
+            runCatching {
+                repository.setFundActual(code, amount)
+            }.onSuccess {
+                message = "已更新 $code 实际投资 ¥${DateUtils.money(amount)}"
+            }.onFailure {
+                message = it.message ?: "无法更新实际投资"
+            }
+        }
+    }
+
     /**
      * 正常新增基金投资。
      */
     fun addFundInvestment(code: String, amount: Double) {
         if (amount <= 0 || amount.isNaN() || amount.isInfinite()) return
-
+        val operationKey = "subscription:$code:$amount"
+        if (!activeFundWriteKeys.add(operationKey)) {
+            message = "该笔申购正在提交，请勿重复点击"
+            return
+        }
         viewModelScope.launch {
-            runCatching {
-                repository.addFundInvestment(code, amount)
-            }.onSuccess {
-                message = "已为 $code 投入 ¥${DateUtils.money(amount)}，实际投资额已累加"
-            }.onFailure {
-                message = it.message ?: "无法投资"
+            try {
+                runCatching {
+                    repository.addFundInvestment(code, amount)
+                }.onSuccess {
+                    message = "已为 $code 投入 ¥${DateUtils.money(amount)}，等待对应净值公布后自动计价"
+                }.onFailure {
+                    message = it.message ?: "无法投资"
+                }
+            } finally {
+                activeFundWriteKeys.remove(operationKey)
             }
         }
     }
@@ -203,7 +277,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * 补录历史基金投入。
      *
      * 时间格式：yyyy-MM-dd HH:mm
-     * 净值和份额由 Repository 自动查询和估算。
+     * 净值公布后由 Repository 自动计算份额并确定后续持仓生效日。
      */
     fun addHistoricalFundInvestment(
         code: String,
@@ -215,41 +289,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
+        val operationKey = "historical:$code:$amount:$tradeDateTime"
+        if (!activeFundWriteKeys.add(operationKey)) {
+            message = "这笔历史记录正在提交，请勿重复点击"
+            return
+        }
         viewModelScope.launch {
-            runCatching {
-                repository.addHistoricalFundInvestment(
-                    code = code,
-                    amount = amount,
-                    tradeDateTime = tradeDateTime
-                )
-            }.onSuccess {
-                message = "已补录 $code 历史投入 ¥${DateUtils.money(amount)}，份额已自动估算"
-            }.onFailure {
-                message = it.message ?: "历史投入补录失败"
+            try {
+                runCatching {
+                    repository.addHistoricalFundInvestment(
+                        code = code,
+                        amount = amount,
+                        tradeDateTime = tradeDateTime
+                    )
+                }.onSuccess {
+                    // 先在 Repository 内用本地已缓存净值即时回溯；再联网补齐完整历史净值。
+                    refreshFundNav()
+                    message = "已补录 $code 历史投入 ¥${DateUtils.money(amount)}，正在自动匹配已公布历史净值，无需人工复核"
+                }.onFailure {
+                    message = it.message ?: "历史投入补录失败"
+                }
+            } finally {
+                activeFundWriteKeys.remove(operationKey)
             }
         }
     }
 
-    fun addFundDividend(code: String, amount: Double, unitNav: Double, reinvest: Boolean) {
-        viewModelScope.launch {
-            runCatching {
-                repository.addFundDividend(code, amount, unitNav, reinvest)
-            }.onSuccess {
-                message = if (reinvest) "已记录红利再投资 ¥${DateUtils.money(amount)}，持有份额已增加"
-                    else "已记录现金分红 ¥${DateUtils.money(amount)}"
-            }.onFailure {
-                message = it.message ?: "分红记录失败"
-            }
-        }
-    }
-
-    fun updateFundDividend(item: FundInvestment, amount: Double, unitNav: Double) {
-        viewModelScope.launch {
-            runCatching { repository.updateFundDividend(item, amount, unitNav) }
-                .onSuccess { message = "分红记录已更新" }
-                .onFailure { message = it.message ?: "分红记录修改失败" }
-        }
-    }
     fun updateFundInvestment(item: FundInvestment, amount: Double) {
         if (amount <= 0 || amount.isNaN() || amount.isInfinite()) return
 
