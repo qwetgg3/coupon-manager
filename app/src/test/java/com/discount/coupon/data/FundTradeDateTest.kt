@@ -23,18 +23,18 @@ class FundTradeDateTest {
     }
 
     @Test
-    fun fridayAfterCutoffUsesMondayAsNextTradingDay() {
-        assertEquals("2026-12-28", FundTradeDate.effectiveNavDate("2026-12-25 15:01"))
+    fun fridayAfterCutoffUsesNextCalendarDateAsNavSearchStart() {
+        assertEquals("2026-12-26", FundTradeDate.effectiveNavDate("2026-12-25 15:01"))
     }
 
     @Test
-    fun weekendSubmissionBeforeCutoffUsesMondayAsNextTradingDay() {
-        assertEquals("2026-12-28", FundTradeDate.effectiveNavDate("2026-12-26 14:59"))
+    fun weekendSubmissionBeforeCutoffUsesCalendarDateAsNavSearchStart() {
+        assertEquals("2026-12-26", FundTradeDate.effectiveNavDate("2026-12-26 14:59"))
     }
 
     @Test
-    fun weekendSubmissionAfterCutoffUsesMondayAsNextTradingDay() {
-        assertEquals("2026-12-28", FundTradeDate.effectiveNavDate("2026-12-26 15:00"))
+    fun weekendSubmissionAfterCutoffUsesNextCalendarDateAsNavSearchStart() {
+        assertEquals("2026-12-27", FundTradeDate.effectiveNavDate("2026-12-26 15:00"))
     }
 
     @Test
@@ -55,14 +55,14 @@ class FundTradeDateTest {
     }
 
     @Test
-    fun missingPastNavDateDoesNotSilentlyUseNextPublishedDate() {
+    fun missingCalendarDateUsesNextPublishedNavDate() {
         val rows = listOf(
             FundNav("020602", "2026-10-08", 1.20, null, null),
             FundNav("020602", "2026-10-09", 1.21, null, null)
         )
         assertEquals(
-            null,
-            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-10-06", "2026-10-09")
+            "2026-10-08",
+            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-10-06", "2026-10-09")?.navDate
         )
     }
 
@@ -127,8 +127,8 @@ class FundTradeDateTest {
             FundNav("020602", "2026-12-23", 1.22, null, null)
         )
         assertEquals(
-            null,
-            FundTradeDate.firstPublishedNavAfter(rows, "2026-12-21", "2026-12-23")
+            "2026-12-23",
+            FundTradeDate.firstPublishedNavAfter(rows, "2026-12-21", "2026-12-23")?.navDate
         )
     }
 
