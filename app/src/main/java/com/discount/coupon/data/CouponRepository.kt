@@ -328,7 +328,7 @@ class CouponRepository(
             val effectiveDate = runCatching {
                 FundTradeDate.effectiveNavDate(tradeTime)
             }.getOrNull() ?: continue
-            val nav = FundTradeDate.firstPublishedNavOnOrAfter(rows, effectiveDate, todayChina)
+            val nav = FundTradeDate.exactPublishedNav(rows, effectiveDate, todayChina)
             if (nav == null) {
                 if (effectiveDate <= todayChina) waitingForPublishedNav++
                 if (effectiveDate < todayChina) {
