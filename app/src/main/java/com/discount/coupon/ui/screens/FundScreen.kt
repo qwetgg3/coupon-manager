@@ -108,7 +108,7 @@ fun FundScreen(
                         item.shares?.let { it.isFinite() && it > 0.0 } == true &&
                         item.unitNav?.let { it.isFinite() && it > 0.0 } == true
                 }
-                val cost = roundCents(pricedRecords.sumOf { it.amount })
+                val cost = roundCents(pricedRecords.filter { it.transactionType == "BUY" }.sumOf { it.amount })
                 if (cost <= 0.0) return@mapNotNull null
                 val shares = pricedRecords.sumOf { it.shares ?: 0.0 }
                 cost to roundCents(shares * latestNav + investments.filter { it.code == fund.code && it.transactionType == "CASH_DIVIDEND" }.sumOf { it.dividendAmount })
