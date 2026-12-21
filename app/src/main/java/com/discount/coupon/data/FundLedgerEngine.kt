@@ -59,13 +59,11 @@ object FundLedgerV2Engine {
         val relevant = transactions.filter { it.code == code }
         val asOf = LocalDate.parse(asOfDate)
         val effective = relevant.filter { row ->
-            // 投资收益从申购计价日开始；分红登记权益另由 holdingsAt 使用份额到账日期判断。
-            val valuationDate = when (row.type) {
-                "DIVIDEND_REINVESTMENT" -> row.confirmationDate ?: row.effectiveDate
-                else -> row.effectiveDate
-            }
+            // 申购净值日只决定计价份额；份额与成本从下一条已公布净值日（confirmationDate）起
+            // 一并进入持仓收益统计，避免在申购净值公布当日提前产生持仓收益。
+            val positionDate = positionStartDate(row)
             row.status in setOf("PRICED", "CONFIRMED") && !row.isEstimated &&
-                valuationDate?.let(::parseDate)?.let { !it.isAfter(asOf) } == true && validate(row) == null
+                positionDate?.let(::parseDate)?.let { !it.isAfter(asOf) } == true && validate(row) == null
         }
         val shares = effective.sumOf { it.sharesDelta }
         require(shares >= -EPSILON) { "持仓份额为负，必须人工核对流水" }
@@ -92,14 +90,20 @@ object FundLedgerV2Engine {
         return transactions.asSequence()
             .filter { it.code == code && it.status in setOf("PRICED", "CONFIRMED") && !it.isEstimated && validate(it) == null }
             .filter { row ->
-                val holdingDate = when (row.type) {
-                    "SUBSCRIPTION" -> row.confirmationDate
-                    "DIVIDEND_REINVESTMENT" -> row.confirmationDate ?: row.effectiveDate
-                    else -> row.effectiveDate
-                }
-                holdingDate?.let(::parseDate)?.let { d -> !d.isAfter(target) } == true
+                positionStartDate(row)?.let(::parseDate)?.let { d -> !d.isAfter(target) } == true
             }
             .sumOf { it.sharesDelta }.coerceAtLeast(0.0)
+    }
+
+    /**
+     * 统一份额进入持仓的日期：
+     * - 普通申购：下一条已公布净值日；
+     * - 红利再投资：再投资份额实际确认/到账日；
+     * - 现金分红等非份额流水：按其业务生效日。
+     */
+    private fun positionStartDate(row: FundLedgerTransaction): String? = when (row.type) {
+        "SUBSCRIPTION", "DIVIDEND_REINVESTMENT" -> row.confirmationDate
+        else -> row.effectiveDate
     }
 
     private fun parseDate(value: String): LocalDate? = runCatching { LocalDate.parse(value) }.getOrNull()
