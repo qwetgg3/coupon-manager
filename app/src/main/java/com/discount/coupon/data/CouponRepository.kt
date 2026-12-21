@@ -35,7 +35,7 @@ class CouponRepository(
     private val navDao: FundNavDao,
     private val ledgerDao: FundLedgerTransactionDao,
     private val context: Context,
-    private val database: AppDatabase? = null,
+    private val database: AppDatabase,
 ) {
     val coupons: Flow<List<Coupon>> = dao.observeAll()
 
@@ -520,8 +520,7 @@ class CouponRepository(
             check(changed == 1) { "分红状态已变化，请刷新后核对，未重复入账" }
         }
 
-        val db = database
-        if (db != null) db.withTransaction { persistConfirmation() } else persistConfirmation()
+        database.withTransaction { persistConfirmation() }
         recomputeDividendEntitlements(event.code)
     }
 
@@ -597,8 +596,7 @@ class CouponRepository(
             }
         }
 
-        val db = database
-        if (db != null) db.withTransaction { persistConfirmation() } else persistConfirmation()
+        database.withTransaction { persistConfirmation() }
         recomputeDividendEntitlements(row.code)
     }
 
