@@ -20,7 +20,7 @@ class FundLedgerV2EngineTest {
         effectiveDate = date,
         confirmationDate = if (status == "CONFIRMED") "2026-01-07" else null,
         amount = 100.0,
-        unitNav = if (status == "CONFIRMED") 1.0 else null,
+        unitNav = if (status in setOf("CONFIRMED", "PRICED")) 1.0 else null,
         sharesDelta = shares,
         cashFlow = -100.0,
         status = status,
@@ -34,6 +34,16 @@ class FundLedgerV2EngineTest {
         assertEquals(100.0, result.pendingSubscriptionCash, 0.000001)
         assertEquals(1, result.pendingCount)
         assertNull(result.profitLoss)
+    }
+
+    @Test fun publishedNavPricedSubscriptionParticipatesInHoldingsAndReturn() {
+        val row = subscription(status = "PRICED")
+        val result = FundLedgerV2Engine.snapshot("020602", "2026-01-08", listOf(row), 1.10)
+        assertEquals(100.0, result.confirmedShares, 0.000001)
+        assertEquals(100.0, result.grossSubscriptions, 0.000001)
+        assertEquals(110.0, result.marketValue!!, 0.000001)
+        assertEquals(10.0, result.profitLoss!!, 0.000001)
+        assertEquals(10.0, result.returnRatePercent!!, 0.000001)
     }
 
     @Test fun estimatedLegacySharesAreNotIncludedInConfirmedPosition() {
