@@ -450,7 +450,6 @@ fun FundDetailScreen(
             val pendingSubscriptions = ledgerForFund.filter {
                 it.type == "SUBSCRIPTION" && (
                     (it.status == "PENDING" && !it.isEstimated) ||
-                        (it.status == "PRICED" && it.confirmationDate == null && !it.isEstimated) ||
                         (it.status == "REVIEW_REQUIRED" && it.isEstimated &&
                             it.source in setOf("historical-backtrace", "historical-reset", "legacy-migration", "legacy-projection", "legacy-backup"))
                     )
@@ -464,7 +463,7 @@ fun FundDetailScreen(
                 ) {
                     Column(Modifier.then(rememberGlassLight(Color(0xFFB7791F))).padding(16.dp)) {
                         Text("申购净值计价", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("T 日净值公布后先完成份额计价；下一条已公布净值出现、份额生效后，才纳入持仓和收益统计。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
+                        Text("T 日净值公布后即完成申购计价并纳入收益；分红登记权益则按下一条已公布净值对应的份额到账日期核算。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
                         pendingSubscriptions.forEach { row ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -721,7 +720,7 @@ fun FundDetailScreen(
                                                 item.isEstimated -> " · 历史估算/待核验"
                                                 ledgerItem?.status == "PENDING" -> " · 等待净值公布"
                                                 isPriced -> when {
-                                                    ledgerItem?.status == "PRICED" && ledgerItem.confirmationDate == null -> " · 已计价，等待份额生效"
+                                                    ledgerItem?.status == "PRICED" && ledgerItem.confirmationDate == null -> " · 已计价并纳入收益，分红权益待份额到账"
                                                     ledgerItem?.status == "PRICED" -> " · 已按公布净值计价"
                                                     else -> " · 已校正确认"
                                                 }
