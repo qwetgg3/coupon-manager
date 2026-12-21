@@ -274,6 +274,45 @@ class CouponRepositoryTest {
     }
 
     @Test
+    fun subscriptionIsPricedOnTradeDayButOnlyEntersHoldingsAfterNextPublishedNav() = runBlocking {
+        repository.addManualSaving(100.0, "份额生效回测额度")
+        repository.addHistoricalFundInvestment("020602", 50.0, "2026-12-18 14:59")
+
+        val tradeDayRows = listOf(
+            FundNav("020602", "2026-12-18", 1.25, null, null)
+        )
+        repository.pricePendingFundInvestments("020602", tradeDayRows, "2026-12-18")
+        val priced = db.fundLedgerTransactionDao().getAllForCode("020602").single()
+        assertEquals("PRICED", priced.status)
+        assertEquals("2026-12-18", priced.effectiveDate)
+        assertEquals(null, priced.confirmationDate)
+        assertEquals(40.0, priced.sharesDelta, 0.0)
+
+        val tradeDaySnapshot = com.discount.coupon.data.FundLedgerV2Engine.snapshot(
+            "020602", "2026-12-18", listOf(priced), 1.25
+        )
+        assertEquals(0.0, tradeDaySnapshot.confirmedShares, 0.0)
+        assertEquals(1, tradeDaySnapshot.pendingCount)
+        assertEquals(null, tradeDaySnapshot.profitLoss)
+
+        val nextPublishedRows = listOf(
+            FundNav("020602", "2026-12-18", 1.25, null, null),
+            FundNav("020602", "2026-12-21", 1.30, null, null)
+        )
+        repository.pricePendingFundInvestments("020602", nextPublishedRows, "2026-12-21")
+        val settled = db.fundLedgerTransactionDao().getAllForCode("020602").single()
+        assertEquals("2026-12-21", settled.confirmationDate)
+
+        val nextDaySnapshot = com.discount.coupon.data.FundLedgerV2Engine.snapshot(
+            "020602", "2026-12-21", listOf(settled), 1.30
+        )
+        assertEquals(40.0, nextDaySnapshot.confirmedShares, 0.0)
+        assertEquals(52.0, nextDaySnapshot.marketValue!!, 0.0)
+        assertEquals(2.0, nextDaySnapshot.profitLoss!!, 0.0)
+        assertEquals(4.0, nextDaySnapshot.returnRatePercent!!, 0.0)
+    }
+
+    @Test
     fun historicalBackfillCanBeReconfirmedUsingOfficialShares() = runBlocking {
         repository.addManualSaving(200.0, "历史确认测试额度")
         repository.addHistoricalFundInvestment("020602", 50.0, "2026-12-18 14:59")
