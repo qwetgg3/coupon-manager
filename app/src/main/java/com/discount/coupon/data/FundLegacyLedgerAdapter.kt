@@ -24,7 +24,7 @@ object FundLegacyLedgerAdapter {
                     effectiveDate = null,
                     confirmationDate = null,
                     amount = item.amount,
-                    fee = item.fee,
+                    fee = 0.0,
                     unitNav = null,
                     sharesDelta = 0.0,
                     cashFlow = -item.amount,
