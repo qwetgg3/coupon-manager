@@ -317,7 +317,6 @@ class CouponRepository(
             pricePendingFundInvestments(code, cachedHistory, todayChina)
         }
         // 同时触发联网补齐该基金历史净值；同步任务会覆盖全部实际持有基金代码。
-        FundNavSyncWorker.refreshNow(context)
         recomputeDividendEntitlements(code)
     }
 
