@@ -357,22 +357,9 @@ class CouponRepository(
                     ).apply {
                         timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
                     }.format(java.util.Date(investment.createdAt))
-                    val recovered = FundLedgerTransaction(
-                        code = investment.code,
-                        sourceKey = "investment:${investment.id}",
-                        type = "SUBSCRIPTION",
-                        requestDate = requestDate,
-                        effectiveDate = null,
-                        confirmationDate = null,
-                        amount = investment.amount,
-                        fee = investment.fee,
-                        unitNav = null,
-                        sharesDelta = 0.0,
-                        cashFlow = -investment.amount,
-                        status = "PENDING",
-                        isEstimated = false,
-                        source = "legacy-auto-recovery",
-                        note = "旧投资金额缺少关联账本流水，已自动补建并按已公布净值计价"
+                    val recovered = FundLedgerV2Engine.recoverUnlinkedSubscription(
+                        investment,
+                        requestDate
                     )
                     ledgerDao.insertIgnore(recovered)
                     ledgerDao.findBySourceKey(recovered.sourceKey)
