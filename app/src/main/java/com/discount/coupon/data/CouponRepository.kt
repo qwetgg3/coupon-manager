@@ -849,23 +849,13 @@ class CouponRepository(
                     } else {
                         o.optString("tradeDate").takeIf { it.isNotBlank() }
                     },
-                    unitNav = if (o.isNull("unitNav")) {
-                        null
-                    } else {
-                        o.optDouble("unitNav").takeIf { it > 0.0 }
-                    },
-                    navDate = if (o.isNull("navDate")) {
-                        null
-                    } else {
-                        o.optString("navDate").takeIf { it.isNotBlank() }
-                    },
-                    shares = if (o.isNull("shares")) {
-                        null
-                    } else {
-                        o.optDouble("shares").takeIf { it > 0.0 }
-                    },
-                    fee = o.optDouble("fee", 0.0),
-                    isEstimated = o.optBoolean("isEstimated", false)
+                    // fund_investments is a legacy display/history table, not the source of truth.
+                    // Rebuild its derived basis from the ledger after import; keep only amount/time.
+                    unitNav = null,
+                    navDate = null,
+                    shares = null,
+                    fee = 0.0,
+                    isEstimated = true
                 )
             }
         }
@@ -922,24 +912,31 @@ class CouponRepository(
             val sourceKey = o.optString("sourceKey", "")
             val type = o.optString("type", "")
             if (code.isBlank() || sourceKey.isBlank() || type.isBlank()) continue
+            val source = o.optString("source", "backup")
+            val isLegacySubscription = type == "SUBSCRIPTION" && (
+                source in setOf("legacy-migration", "historical-backtrace", "legacy-projection", "legacy-backup", "historical-reset") ||
+                    sourceKey.startsWith("legacy-investment:") ||
+                    sourceKey.startsWith("legacy-projection:subscription:") ||
+                    sourceKey.startsWith("backup-investment:")
+                )
             ledgerTransactions += FundLedgerTransaction(
                 id = o.optLong("id", 0L),
                 code = code,
                 sourceKey = sourceKey,
                 type = type,
                 requestDate = if (o.isNull("requestDate")) null else o.optString("requestDate"),
-                effectiveDate = if (o.isNull("effectiveDate")) null else o.optString("effectiveDate"),
-                confirmationDate = if (o.isNull("confirmationDate")) null else o.optString("confirmationDate"),
+                effectiveDate = if (isLegacySubscription || o.isNull("effectiveDate")) null else o.optString("effectiveDate"),
+                confirmationDate = if (isLegacySubscription || o.isNull("confirmationDate")) null else o.optString("confirmationDate"),
                 amount = o.optDouble("amount", 0.0),
-                fee = o.optDouble("fee", 0.0),
-                unitNav = if (o.isNull("unitNav")) null else o.optDouble("unitNav"),
-                sharesDelta = o.optDouble("sharesDelta", 0.0),
+                fee = if (isLegacySubscription) 0.0 else o.optDouble("fee", 0.0),
+                unitNav = if (isLegacySubscription || o.isNull("unitNav")) null else o.optDouble("unitNav"),
+                sharesDelta = if (isLegacySubscription) 0.0 else o.optDouble("sharesDelta", 0.0),
                 cashFlow = o.optDouble("cashFlow", 0.0),
                 dividendAmount = o.optDouble("dividendAmount", 0.0),
-                status = o.optString("status", "REVIEW_REQUIRED"),
-                isEstimated = o.optBoolean("isEstimated", true),
-                source = o.optString("source", "backup"),
-                note = o.optString("note", ""),
+                status = if (isLegacySubscription) "REVIEW_REQUIRED" else o.optString("status", "REVIEW_REQUIRED"),
+                isEstimated = if (isLegacySubscription) true else o.optBoolean("isEstimated", true),
+                source = if (isLegacySubscription) "historical-reset" else source,
+                note = if (isLegacySubscription) "仅保留历史投入金额和原始时间；旧份额基数已作废，需按新规则重新核验" else o.optString("note", ""),
                 createdAt = o.optLong("createdAt", System.currentTimeMillis()),
                 updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
             )
@@ -956,9 +953,9 @@ class CouponRepository(
                     effectiveDate = null,
                     confirmationDate = null,
                     amount = item.amount,
-                    fee = item.fee,
-                    unitNav = item.unitNav,
-                    sharesDelta = item.shares ?: 0.0,
+                    fee = 0.0,
+                    unitNav = null,
+                    sharesDelta = 0.0,
                     cashFlow = -item.amount,
                     status = "REVIEW_REQUIRED",
                     isEstimated = true,
