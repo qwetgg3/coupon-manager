@@ -287,6 +287,9 @@ class CouponRepositoryTest {
         assertEquals("2026-12-18", priced.effectiveDate)
         assertEquals(null, priced.confirmationDate)
         assertEquals(40.0, priced.sharesDelta, 0.0)
+        assertEquals(0.0, com.discount.coupon.data.FundLedgerV2Engine.holdingsAt(
+            "020602", "2026-12-18", listOf(priced)
+        ), 0.0)
 
         val tradeDaySnapshot = com.discount.coupon.data.FundLedgerV2Engine.snapshot(
             "020602", "2026-12-18", listOf(priced), 1.25
@@ -305,6 +308,9 @@ class CouponRepositoryTest {
         repository.pricePendingFundInvestments("020602", nextPublishedRows, "2026-12-21")
         val settled = db.fundLedgerTransactionDao().getAllForCode("020602").single()
         assertEquals("2026-12-21", settled.confirmationDate)
+        assertEquals(40.0, com.discount.coupon.data.FundLedgerV2Engine.holdingsAt(
+            "020602", "2026-12-21", listOf(settled)
+        ), 0.0)
 
         val nextDaySnapshot = com.discount.coupon.data.FundLedgerV2Engine.snapshot(
             "020602", "2026-12-21", listOf(settled), 1.30
