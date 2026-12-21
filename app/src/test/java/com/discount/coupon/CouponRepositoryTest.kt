@@ -403,6 +403,36 @@ class CouponRepositoryTest {
     }
 
     @Test
+    fun revisedDividendAnnouncementUpdatesSameEventWithoutDuplicateEntitlement() = runBlocking {
+        db.fundLedgerTransactionDao().insertIgnore(
+            com.discount.coupon.data.FundLedgerTransaction(
+                code = "020602",
+                sourceKey = "stable-dividend-test-subscription",
+                type = "SUBSCRIPTION",
+                requestDate = "2026-12-17",
+                effectiveDate = "2026-12-17",
+                confirmationDate = "2026-12-18",
+                amount = 100.0,
+                unitNav = 1.0,
+                sharesDelta = 100.0,
+                cashFlow = -100.0,
+                status = "CONFIRMED",
+                source = "fund-company-confirmation"
+            )
+        )
+
+        repository.registerFundDividend("020602", "2026-12-18", "2026-12-21", 0.10)
+        repository.registerFundDividend("020602", "2026-12-18", "2026-12-22", 0.20)
+
+        val events = repository.fundDividends.first().filter { it.code == "020602" }
+        assertEquals(1, events.size)
+        assertEquals("020602|2026-12-18", events.single().eventKey)
+        assertEquals("2026-12-22", events.single().exDate)
+        assertEquals(0.20, events.single().amountPerShare, 0.0)
+        assertEquals(20.0, events.single().dividendAmount!!, 0.0)
+    }
+
+    @Test
     fun dividendRegistrationRejectsImpossibleCalendarDates() = runBlocking {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking {
