@@ -18,7 +18,7 @@ class FundLedgerV2EngineTest {
         type = "SUBSCRIPTION",
         requestDate = "2026-01-05",
         effectiveDate = date,
-        confirmationDate = when (status) { "CONFIRMED" -> if (date == "2026-01-10") "2026-01-11" else "2026-01-07"; "PRICED" -> "2026-01-08"; else -> null },
+        confirmationDate = when (status) { "CONFIRMED" -> date?.let { java.time.LocalDate.parse(it).plusDays(1).toString() }; "PRICED" -> "2026-01-08"; else -> null },
         amount = 100.0,
         unitNav = if (status in setOf("CONFIRMED", "PRICED")) 1.0 else null,
         sharesDelta = shares,
