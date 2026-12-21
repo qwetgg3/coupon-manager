@@ -127,7 +127,7 @@ fun FundDetailScreen(
             null
         }
 
-    val recordsWithoutShares = records.size - pricedRecords.size
+    val recordsWithoutShares = records.count { it.transactionType == "BUY" } - pricedRecords.count { it.transactionType == "BUY" }
 
     // 按历史净值日回算当时已投入的份额和估算盈亏。
     // 历史补录沿用 Repository 的 15:00 截止规则。
