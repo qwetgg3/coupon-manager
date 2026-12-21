@@ -1223,6 +1223,12 @@ class CouponRepository(
                 investmentDao.insertAll(investments)
                 dividendDao.insertAll(dividends)
                 ledgerDao.insertAll(ledgerTransactions)
+
+                // Imported legacy pricing can change shares eligible on historical record dates.
+                // Recalculate pending/review events before exposing the restored ledger.
+                (ledgerTransactions.map { it.code } + dividends.map { it.code })
+                    .distinct()
+                    .forEach { importedCode -> recomputeDividendEntitlements(importedCode) }
             }
         } catch (t: Throwable) {
             restoredPaths.values.forEach(ImageStore::delete)
