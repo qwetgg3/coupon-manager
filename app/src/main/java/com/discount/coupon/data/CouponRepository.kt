@@ -576,7 +576,11 @@ class CouponRepository(
                 "申购流水状态已变化，请刷新后重新核对"
             }
             ledgerDao.update(updated)
-            val investmentId = sourceKey.substringAfterLast(':').toLongOrNull()
+            val investmentId = if (sourceKey.startsWith("backup-investment:")) {
+                sourceKey.split(':').getOrNull(1)?.toLongOrNull()
+            } else {
+                sourceKey.substringAfterLast(':').toLongOrNull()
+            }
             if (investmentId != null) {
                 val investment = investmentDao.getAllForCode(row.code).firstOrNull { it.id == investmentId }
                 if (investment != null) {
