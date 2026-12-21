@@ -201,7 +201,7 @@ class CouponRepository(
             timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
         }.format(java.util.Date(now))
         // 申购时只登记金额和交易时间。净值刷新任务会反复寻找已公布的有效净值日；
-        // 即使找到候选净值，也不推算份额，真实份额必须等待基金公司确认。
+        // 即使找到候选净值，也不推算份额，份额将在对应净值公布后自动计算并计入持仓。
             val id = investmentDao.insert(
                 FundInvestment(
                     code = code,
@@ -323,7 +323,7 @@ class CouponRepository(
     /**
      * 用实际已公布净值完成申购计价。
      * 净值公布后即视为应用内申购计价完成，统一写入正式持仓账本；
-     * 不再等待基金公司确认单。每笔流水只允许从待处理状态转为 CONFIRMED 一次。
+     * 不再等待基金公司确认单。每笔流水只允许从待处理状态转为 PRICED 一次。
      */
     suspend fun pricePendingFundInvestments(
         code: String,
@@ -364,7 +364,7 @@ class CouponRepository(
                     unitNav = nav.unitNav,
                     sharesDelta = shares,
                     cashFlow = -investment.amount,
-                    status = "CONFIRMED",
+                    status = "PRICED",
                     isEstimated = false,
                     source = "published-nav-pricing",
                     note = "已按实际公布净值自动完成申购计价并纳入持仓",
@@ -455,7 +455,7 @@ class CouponRepository(
             "legacy-projection:subscription:${item.id}"
         )
         val ledgerRows = sourceKeys.mapNotNull { ledgerDao.findBySourceKey(it) }
-        require(ledgerRows.none { it.status == "CONFIRMED" && !it.isEstimated }) {
+        require(ledgerRows.none { it.status in setOf("CONFIRMED", "PRICED") && !it.isEstimated }) {
             "该笔记录已有基金公司确认流水，不能直接删除"
         }
         investmentDao.deleteById(item.id)
