@@ -467,7 +467,7 @@ fun FundDetailScreen(
                 ) {
                     Column(Modifier.then(rememberGlassLight(Color(0xFFB7791F))).padding(16.dp)) {
                         Text("申购净值计价", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("申购日净值公布后自动计算份额并纳入持仓；净值尚未公布的记录暂不计入收益。可选录入基金公司实际确认数据进行校正。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
+                        Text("申购日净值公布后自动计算份额并纳入持仓；净值尚未公布的记录暂不计入收益。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
                         pendingSubscriptions.forEach { row ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -482,8 +482,7 @@ fun FundDetailScreen(
                                         style = MaterialTheme.typography.labelSmall
                                     )
                                 }
-                                TextButton(onClick = { confirmingSubscription = row }) { Text("手动校正份额") }
-                            }
+                             }
                         }
                     }
                 }
