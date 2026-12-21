@@ -48,6 +48,7 @@ class AppContainer(context: Context) {
             database.fundNavDao(),
             database.fundLedgerTransactionDao(),
             appContext,
+            database,
         )
     }
     val settings: SettingsStore by lazy { SettingsStore(appContext) }
