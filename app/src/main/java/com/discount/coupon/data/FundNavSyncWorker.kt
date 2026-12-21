@@ -55,9 +55,6 @@ class FundNavSyncWorker(
                 ).toString()
                 waitingForNav += app.container.repository.pricePendingFundInvestments(code, rows, todayChina)
 
-                // 重新计算权益登记日持仓，避免后台同步覆盖核验结果。
-                app.container.repository.recomputeDividendEntitlements(code)
-
                 Log.i(
                     "FundNavSync",
                     "$code 同步成功，获取 ${rows.size} 条净值"
