@@ -19,12 +19,12 @@ val CouponRed = Color(0xFFFF6685)
 val CouponRedDark = Color(0xFFD94367)
 val CouponOrange = Color(0xFFFFA66B)
 val Amber = Color(0xFFFFD080)
-val Cream = Color(0xFFF3F6FF)
+val Cream = Color(0xFFF4F8F5)
 
 object StatusPalette {
-    val unused = Color(0xFF62E6B5)
-    val used = Color(0xFF9AA9C5)
-    val expired = Color(0xFFFF9B78)
+    val unused = Color(0xFF42A982)
+    val used = Color(0xFF91A39A)
+    val expired = Color(0xFFE58A65)
 
     fun of(status: CouponStatus): Color = when (status) {
         CouponStatus.UNUSED -> unused
@@ -34,47 +34,47 @@ object StatusPalette {
 }
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF246FE0),
+    primary = Color(0xFF23845F),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDCE8FF),
-    onPrimaryContainer = Color(0xFF102E68),
-    secondary = Color(0xFF7456D8),
+    primaryContainer = Color(0xFFD5F0E2),
+    onPrimaryContainer = Color(0xFF073D2A),
+    secondary = Color(0xFF477D68),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFECE4FF),
-    onSecondaryContainer = Color(0xFF38216D),
-    tertiary = StatusPalette.unused,
-    onTertiary = Color(0xFF062E22),
-    background = Color(0xFFEDF4FF),
-    onBackground = Color(0xFF17233B),
-    surface = Color(0xFFFEFFFF),
-    onSurface = Color(0xFF17233B),
-    surfaceVariant = Color(0xFFE6EEF9),
-    onSurfaceVariant = Color(0xFF405873),
-    outline = Color(0xFF9EAFCA),
-    outlineVariant = Color(0xFFC8D4E8),
-    error = Color(0xFFCF365A),
+    secondaryContainer = Color(0xFFDCEDE4),
+    onSecondaryContainer = Color(0xFF173D2E),
+    tertiary = Color(0xFFD18A42),
+    onTertiary = Color.White,
+    background = Color(0xFFF3F7F4),
+    onBackground = Color(0xFF172B22),
+    surface = Color(0xFFFFFEFC),
+    onSurface = Color(0xFF172B22),
+    surfaceVariant = Color(0xFFE7EFE9),
+    onSurfaceVariant = Color(0xFF52665B),
+    outline = Color(0xFF9BAFA2),
+    outlineVariant = Color(0xFFD0DDD4),
+    error = Color(0xFFBA394B),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF80D7B4),
-    onPrimary = Color(0xFF06283D),
-    primaryContainer = Color(0xFF174B70),
-    onPrimaryContainer = Color(0xFFD0F2FF),
-    secondary = Color(0xFFB0DCC8),
-    onSecondary = Color(0xFF28145C),
-    secondaryContainer = Color(0xFF285342),
-    onSecondaryContainer = Color(0xFFE9DEFF),
-    tertiary = StatusPalette.unused,
-    onTertiary = Color(0xFF062E22),
-    background = Color(0xFF101A16),
-    onBackground = Color(0xFFEAF4EE),
-    surface = Color(0xFF19251F),
-    onSurface = Color(0xFFEAF4EE),
-    surfaceVariant = Color(0xFF26372E),
-    onSurfaceVariant = Color(0xFFB3C6BA),
-    outline = Color(0xFF405477),
-    outlineVariant = Color(0xFF2B3C5C),
-    error = Color(0xFFFF8299),
+    primary = Color(0xFF83D6B0),
+    onPrimary = Color(0xFF073D2A),
+    primaryContainer = Color(0xFF15583F),
+    onPrimaryContainer = Color(0xFFC5F2D9),
+    secondary = Color(0xFFA6D3BD),
+    onSecondary = Color(0xFF173D2E),
+    secondaryContainer = Color(0xFF315B48),
+    onSecondaryContainer = Color(0xFFD7F0E2),
+    tertiary = Color(0xFFF0B66F),
+    onTertiary = Color(0xFF482900),
+    background = Color(0xFF101B16),
+    onBackground = Color(0xFFE6F1E9),
+    surface = Color(0xFF192720),
+    onSurface = Color(0xFFE6F1E9),
+    surfaceVariant = Color(0xFF293A30),
+    onSurfaceVariant = Color(0xFFB8CBBE),
+    outline = Color(0xFF657D6E),
+    outlineVariant = Color(0xFF3A5143),
+    error = Color(0xFFFF8290),
 )
 
 private val AppTypography = Typography(
@@ -100,11 +100,11 @@ private val AppShapes = Shapes(
 
 @Composable
 fun DiscountTheme(
-    darkTheme: Boolean = false,
+    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = LightColors,
+        colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = AppTypography,
         shapes = AppShapes,
         content = content,

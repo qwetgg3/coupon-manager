@@ -11,11 +11,18 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
@@ -28,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +61,7 @@ import com.discount.coupon.ui.screens.HomeScreen
 import com.discount.coupon.ui.screens.SavingsScreen
 import com.discount.coupon.ui.screens.SettingsScreen
 import com.discount.coupon.ui.screens.rememberGlassLight
+import com.discount.coupon.ui.screens.rememberRainGlassOverlay
 import com.discount.coupon.ui.components.GradientText
 
 private data class MainDestination(
@@ -62,10 +71,28 @@ private data class MainDestination(
 )
 
 @Composable
-fun DiscountNavHost(vm: AppViewModel) {
+fun DiscountNavHost(
+    vm: AppViewModel,
+    notificationCouponId: Long? = null,
+    onNotificationNavigationHandled: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+
+    LaunchedEffect(notificationCouponId, currentRoute) {
+        val couponId = notificationCouponId
+        if (couponId != null && currentRoute != null) {
+            if (currentRoute != "home") {
+                navController.popBackStack("home", inclusive = false)
+            }
+            navController.navigate("detail/$couponId") {
+                launchSingleTop = true
+            }
+            onNotificationNavigationHandled()
+        }
+    }
+
     val destinations = listOf(
         MainDestination("home", "首页", Icons.Rounded.Home),
         MainDestination("savings", "省钱", Icons.Rounded.Savings),
@@ -81,6 +108,7 @@ fun DiscountNavHost(vm: AppViewModel) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .navigationBarsPadding()
                         .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
                     shape = RoundedCornerShape(29.dp),
                     color = Color.White.copy(alpha = 0.74f),
@@ -200,7 +228,10 @@ fun DiscountNavHost(vm: AppViewModel) {
         NavHost(
             navController = navController,
             startDestination = "home",
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .windowInsetsPadding(WindowInsets.displayCutout),
             enterTransition = {
                 fadeIn(animationSpec = tween(260)) +
                     slideInHorizontally(
@@ -307,5 +338,11 @@ fun DiscountNavHost(vm: AppViewModel) {
                 SettingsScreen(onBack = { navController.popBackStack() })
             }
         }
+        // Shared foreground crystal rain across every destination, with identical animation timing.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(rememberRainGlassOverlay())
+        )
     }
 }

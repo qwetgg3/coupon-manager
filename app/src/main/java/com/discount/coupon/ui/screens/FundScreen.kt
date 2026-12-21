@@ -16,6 +16,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -59,6 +61,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import android.widget.LinearLayout
+import android.widget.NumberPicker
+import android.view.ViewGroup
+import java.util.Calendar
+import java.util.Locale
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.discount.coupon.data.expectedFundAmount
@@ -79,6 +87,8 @@ fun FundScreen(
     val actuals by vm.fundActuals.collectAsStateWithLifecycle()
     val investments by vm.fundInvestments.collectAsStateWithLifecycle()
     val navRows by vm.fundNavRows.collectAsStateWithLifecycle()
+    val ledgerRows by vm.fundLedgerTransactions.collectAsStateWithLifecycle()
+    val dividendRows by vm.fundDividends.collectAsStateWithLifecycle()
 
     // 基金专区只保留这两只基金
     val supportedFunds = builtInFunds.filter {
@@ -86,43 +96,43 @@ fun FundScreen(
     }
 
     var investingFund by remember { mutableStateOf<BuiltInFund?>(null) }
+    var dividendFund by remember { mutableStateOf<BuiltInFund?>(null) }
     var showHistoricalFundPicker by remember { mutableStateOf(false) }
     var historicalFund by remember { mutableStateOf<BuiltInFund?>(null) }
+    var showBacktrace by remember { mutableStateOf(false) }
+    var editingBacktraceRecord by remember { mutableStateOf<com.discount.coupon.data.FundInvestment?>(null) }
+    var deletingBacktraceRecord by remember { mutableStateOf<com.discount.coupon.data.FundInvestment?>(null) }
 
     Scaffold(
         containerColor = Color.Transparent,
         
     ) { innerPadding ->
 
-        val actualTotal = actuals.filter { row -> supportedFunds.any { it.code == row.code } }.sumOf { it.amount }
-        val pricedFundValues = remember(investments, navRows, supportedFunds) {
+        val actualTotal = actuals.sumOf { it.amount }
+        val portfolioSnapshots = remember(ledgerRows, navRows, supportedFunds) {
             supportedFunds.mapNotNull { fund ->
-                val latestNav = navRows
-                    .filter { it.code == fund.code }
-                    .maxByOrNull { it.navDate }
-                    ?.unitNav
-                    ?.takeIf { it.isFinite() && it > 0.0 }
+                val latestNav = navRows.filter { it.code == fund.code }.maxByOrNull { it.navDate }
                     ?: return@mapNotNull null
-                val pricedRecords = investments.filter { item ->
-                    item.code == fund.code &&
-                        item.shares?.let { it.isFinite() && it > 0.0 } == true &&
-                        item.unitNav?.let { it.isFinite() && it > 0.0 } == true
-                }
-                val cost = roundCents(pricedRecords.filter { it.transactionType == "BUY" }.sumOf { it.amount })
-                if (cost <= 0.0) return@mapNotNull null
-                val shares = pricedRecords.sumOf { it.shares ?: 0.0 }
-                cost to roundCents(shares * latestNav + investments.filter { it.code == fund.code && it.transactionType == "CASH_DIVIDEND" }.sumOf { it.dividendAmount })
+                runCatching {
+                    com.discount.coupon.data.FundLedgerV2Engine.snapshot(
+                        code = fund.code,
+                        asOfDate = latestNav.navDate,
+                        transactions = ledgerRows.filter { it.code == fund.code },
+                        unitNav = latestNav.unitNav
+                    )
+                }.getOrNull()
             }
         }
-        val pricedCostTotal = pricedFundValues.sumOf { it.first }
-        val portfolioProfitLoss = if (pricedFundValues.isEmpty()) {
-            null
-        } else {
-            roundCents(pricedFundValues.sumOf { it.second } - pricedCostTotal)
-        }
-        val portfolioReturnRate = portfolioProfitLoss?.let { profit ->
-            if (pricedCostTotal > 0.0) profit / pricedCostTotal * 100.0 else null
-        }
+        // 未完成计价的申购已由统一账本排除；没有已计价投入时不显示虚假的 0%。
+        val investedSnapshots = portfolioSnapshots.filter { it.grossSubscriptions > 0.0 }
+        val portfolioProfitLoss = if (investedSnapshots.isNotEmpty()) {
+            roundCents(investedSnapshots.sumOf { it.profitLoss ?: 0.0 })
+        } else null
+        val portfolioGrossSubscriptions = investedSnapshots.sumOf { it.grossSubscriptions }
+        val portfolioReturnRate = if (
+            portfolioProfitLoss != null && portfolioGrossSubscriptions > 0.0
+        ) portfolioProfitLoss / portfolioGrossSubscriptions * 100.0 else null
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -143,29 +153,60 @@ fun FundScreen(
                     investedAmount = actualTotal,
                     profitLoss = portfolioProfitLoss,
                     returnRate = portfolioReturnRate,
+                    recordCount = investments.size,
+                    onBacktrace = { showBacktrace = true },
                 )
             }
 
             item {
-                Text(
-                    text = "我的基金",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
+                Column(
                     modifier = Modifier.padding(top = 10.dp, start = 2.dp),
-                )
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "我的基金",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        text = "基金净值 · 自动同步",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             items(supportedFunds) { fund ->
-                FundCard(
-                    fund = fund,
-                    expectedAmount = expectedFundAmount(total),
-                    actualAmount = actuals
-                        .firstOrNull { it.code == fund.code }
-                        ?.amount ?: 0.0,
-                    onClick = { onOpenFund(fund.code) },
-                    onInvest = { investingFund = fund },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    FundCard(
+                        fund = fund,
+                        expectedAmount = expectedFundAmount(total),
+                        actualAmount = actuals
+                            .firstOrNull { it.code == fund.code }
+                            ?.amount ?: 0.0,
+                        onClick = { onOpenFund(fund.code) },
+                        onInvest = { investingFund = fund },
+                    )
+                    val eventCount = dividendRows.count { it.code == fund.code }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clickable { dividendFund = fund },
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White.copy(alpha = 0.66f),
+                        border = BorderStroke(1.dp, Color(0xFF8BCDB5).copy(alpha = 0.55f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("分红事件", color = Color(0xFF176B55), fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(8.dp))
+                            Text(eventCount.toString() + " 笔", color = Color(0xFF648477), style = MaterialTheme.typography.labelSmall)
+                            Spacer(Modifier.weight(1f))
+                            Text("查看独立分红记录  ›", color = Color(0xFF287D65), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
             }
 
             item {
@@ -232,13 +273,24 @@ fun FundScreen(
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text("补录历史投入", color = Color(0xFF183653), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text("按历史日期与净值估算份额", color = Color(0xFF5D718B), style = MaterialTheme.typography.labelSmall)
+                            Text("按历史日期匹配已公布净值并自动计价", color = Color(0xFF5D718B), style = MaterialTheme.typography.labelSmall)
                         }
                         Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color(0xFF236BC2))
                     }
                 }
             }
         }
+    }
+
+    dividendFund?.let { fund ->
+        val events = dividendRows.filter { it.code == fund.code }.sortedByDescending { it.recordDate }
+        val transactions = ledgerRows.filter { it.code == fund.code }
+        DividendEventsDialog(
+            fund = fund,
+            events = events,
+            transactions = transactions,
+            onDismiss = { dividendFund = null },
+        )
     }
 
     investingFund?.let { fund ->
@@ -281,8 +333,203 @@ fun FundScreen(
             }
         )
     }
+
+    if (showBacktrace) {
+        FundBacktraceDialog(
+            records = investments.sortedWith(
+                compareByDescending<com.discount.coupon.data.FundInvestment> { it.tradeDate ?: "" }
+                    .thenByDescending { it.createdAt }
+            ),
+            onDismiss = { showBacktrace = false },
+            onEdit = {
+                showBacktrace = false
+                editingBacktraceRecord = it
+            },
+            onDelete = {
+                showBacktrace = false
+                deletingBacktraceRecord = it
+            },
+        )
+    }
+
+    editingBacktraceRecord?.let { item ->
+        val expected = expectedFundAmount(total)
+        val otherAmount = investments.filter { it.code == item.code && it.id != item.id }.sumOf { it.amount }
+        val allowance = roundCents((expected - otherAmount).coerceAtLeast(0.0))
+        FundInvestmentDialog(
+            title = item.code,
+            remaining = allowance,
+            initialAmount = DateUtils.money(item.amount),
+            isEdit = true,
+            onDismiss = { editingBacktraceRecord = null },
+            onConfirm = { amount ->
+                vm.updateFundInvestment(item, amount)
+                editingBacktraceRecord = null
+            },
+        )
+    }
+
+    deletingBacktraceRecord?.let { item ->
+        AlertDialog(
+            onDismissRequest = { deletingBacktraceRecord = null },
+            title = { Text("删除投资记录") },
+            text = { Text("确定删除这笔 ¥${DateUtils.money(item.amount)} 的投资记录吗？删除后基金实际投入金额和份额估算会自动重算。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.deleteFundInvestment(item)
+                    deletingBacktraceRecord = null
+                }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingBacktraceRecord = null }) { Text("取消") }
+            },
+        )
+    }
 }
 
+
+
+@Composable
+private fun DividendEventsDialog(
+    fund: BuiltInFund,
+    events: List<com.discount.coupon.data.FundDividend>,
+    transactions: List<com.discount.coupon.data.FundLedgerTransaction>,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("分红事件", fontWeight = FontWeight.Bold)
+                Text(fund.name + " · " + fund.code + " · " + events.size + " 笔独立事件",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        text = {
+            if (events.isEmpty()) {
+                Text("暂未登记分红事件。分红公告登记后，会在这里独立展示，不混入申购记录。")
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(events, key = { it.id }) { event ->
+                        val eligibleCost =
+                            com.discount.coupon.data.FundLedgerV2Engine.confirmedSubscriptionCostAt(
+                                fund.code, event.recordDate, transactions
+                            )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(15.dp),
+                            color = Color(0xFFF1F8F5),
+                            border = BorderStroke(1.dp, Color(0xFFB8DCCE)),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("分红 · " + event.recordDate, fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF185B49), modifier = Modifier.weight(1f))
+                                    Text(
+                                        when (event.status) {
+                                            "CONFIRMED" -> "已确认"
+                                            "REVIEW_REQUIRED" -> "待核验"
+                                            else -> "待再投资确认"
+                                        },
+                                        color = if (event.status == "REVIEW_REQUIRED") Color(0xFFB26A16) else Color(0xFF287D65),
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                }
+                                Text("权益登记日：" + event.recordDate, style = MaterialTheme.typography.bodySmall)
+                                Text("除息日：" + event.exDate, style = MaterialTheme.typography.bodySmall)
+                                Text("红利再投资份额确认日：" + (event.reinvestDate ?: "待确认"), style = MaterialTheme.typography.bodySmall)
+                                Text("登记日已确认投资成本：¥" + DateUtils.money(eligibleCost),
+                                    color = Color(0xFF315D50), fontWeight = FontWeight.SemiBold)
+                                Text("登记日享有份额：" + (event.eligibleShares?.let { String.format(Locale.CHINA, "%.2f", it) } ?: "--") + " 份",
+                                    style = MaterialTheme.typography.bodySmall)
+                                Text("每份分红：¥" + String.format(Locale.CHINA, "%.4f", event.amountPerShare),
+                                    style = MaterialTheme.typography.bodySmall)
+                                Text("本次分红金额：" + (event.dividendAmount?.let { "¥" + DateUtils.money(it) } ?: "待核算"),
+                                    color = Color(0xFF176B55), fontWeight = FontWeight.Bold)
+                                if (event.reinvestNav != null || event.reinvestShares != null) {
+                                    Text("再投资确认净值：" + (event.reinvestNav?.let { String.format(Locale.CHINA, "%.4f", it) } ?: "--") +
+                                        " · 新增份额：" + (event.reinvestShares?.let { String.format(Locale.CHINA, "%.2f", it) } ?: "--"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFF647D73))
+                                }
+                                Text("来源：" + event.source, style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF82958D))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("完成") } },
+    )
+}
+
+@Composable
+private fun FundBacktraceDialog(
+    records: List<com.discount.coupon.data.FundInvestment>,
+    onDismiss: () -> Unit,
+    onEdit: (com.discount.coupon.data.FundInvestment) -> Unit,
+    onDelete: (com.discount.coupon.data.FundInvestment) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text("投资记录回溯", fontWeight = FontWeight.Bold)
+                Text("共 ${records.size} 笔 · 可修改金额或删除记录", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        text = {
+            if (records.isEmpty()) {
+                Text("暂时没有投资记录。")
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                ) {
+                    items(records, key = { it.id }) { item ->
+                        val fundName = builtInFunds.firstOrNull { it.code == item.code }?.name ?: item.code
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFF1F6FF),
+                            border = BorderStroke(1.dp, Color(0xFFBBD9F2).copy(alpha = 0.7f)),
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(fundName, color = Color(0xFF183653), fontWeight = FontWeight.SemiBold)
+                                        Text(item.tradeDate?.takeIf { it.isNotBlank() } ?: DateUtils.formatDateTime(item.createdAt), color = Color(0xFF60738D), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text(if (item.isEstimated) "历史估算" else "投资记录", color = Color(0xFF236BC2), style = MaterialTheme.typography.labelSmall)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("¥${DateUtils.money(item.amount)}", color = Color(0xFF236BC2), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    Text(item.shares?.takeIf { it.isFinite() && it > 0.0 }?.let { "买入份额 ${String.format(Locale.CHINA, "%.2f", it)} 份" } ?: "买入份额 --", color = Color(0xFF526A86), style = MaterialTheme.typography.labelMedium)
+                                }
+                                if (item.unitNav != null && item.unitNav > 0.0) {
+                                    Text("估算买入净值 ${String.format(Locale.CHINA, "%.4f", item.unitNav)}", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
+                                }
+                                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                    TextButton(onClick = { onEdit(item) }) { Text("修改") }
+                                    TextButton(onClick = { onDelete(item) }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("完成") } },
+    )
+}
 
 
 @Composable
@@ -291,11 +538,13 @@ private fun FundOverviewHero(
     investedAmount: Double,
     profitLoss: Double?,
     returnRate: Double?,
+    recordCount: Int,
+    onBacktrace: () -> Unit,
 ) {
     val profitColor = when {
         profitLoss == null -> Color(0xFF526A86)
-        profitLoss >= 0.0 -> Color(0xFF16845F)
-        else -> Color(0xFFD94367)
+        profitLoss >= 0.0 -> Color(0xFFE53935)
+        else -> Color(0xFF16A765)
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -335,18 +584,14 @@ private fun FundOverviewHero(
                         maxLines = 1,
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color(0xFF3985C8).copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, Color(0xFF3985C8).copy(alpha = 0.35f))
+                TextButton(
+                    onClick = onBacktrace,
+                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
                 ) {
-                    Text(
-                        "PORTFOLIO  ·  02",
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                        color = Color(0xFF315F9A),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("回溯", color = Color(0xFF236BC2), fontWeight = FontWeight.Bold)
+                        Text("$recordCount 笔记录", color = Color(0xFF60738D), style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
             Row(
@@ -482,6 +727,115 @@ private fun HistoricalFundPickerDialog(
     )
 }
 
+
+/**
+ * Three native NumberPicker wheels, matching the vertical wheel interaction
+ * used by the Android clock app. Month/day bounds are recalculated as the
+ * selected year and month change, and future dates are disabled.
+ */
+@Composable
+private fun AlarmStyleDateWheel(
+    year: Int,
+    month: Int,
+    day: Int,
+    onDateChanged: (Int, Int, Int) -> Unit,
+) {
+    val today = remember { Calendar.getInstance() }
+    AndroidView(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(164.dp),
+        factory = { context ->
+            val container = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER
+            }
+            fun wheel(): NumberPicker = NumberPicker(context).apply {
+                wrapSelectorWheel = false
+                descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
+                setOnLongPressUpdateInterval(80L)
+            }
+            val yearWheel = wheel()
+            val monthWheel = wheel()
+            val dayWheel = wheel()
+
+            yearWheel.minValue = 2000
+            yearWheel.maxValue = today.get(Calendar.YEAR)
+            yearWheel.value = year
+            yearWheel.setFormatter { value -> "${value}年" }
+
+            monthWheel.minValue = 1
+            monthWheel.maxValue = if (year == today.get(Calendar.YEAR)) {
+                today.get(Calendar.MONTH) + 1
+            } else 12
+            monthWheel.value = month.coerceIn(1, monthWheel.maxValue)
+            monthWheel.setFormatter { value -> "${value.toString().padStart(2, '0')}月" }
+
+            fun maxDay(y: Int, m: Int): Int {
+                val calendar = Calendar.getInstance().apply {
+                    set(Calendar.YEAR, y)
+                    set(Calendar.MONTH, m - 1)
+                    set(Calendar.DAY_OF_MONTH, 1)
+                }
+                val monthMax = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
+                return if (y == today.get(Calendar.YEAR) && m == today.get(Calendar.MONTH) + 1) {
+                    minOf(monthMax, today.get(Calendar.DAY_OF_MONTH))
+                } else monthMax
+            }
+            dayWheel.minValue = 1
+            dayWheel.maxValue = maxDay(year, month)
+            dayWheel.value = day.coerceIn(1, dayWheel.maxValue)
+            dayWheel.setFormatter { value -> "${value.toString().padStart(2, '0')}日" }
+
+            yearWheel.setOnValueChangedListener { _, _, newYear ->
+                val maxMonth = if (newYear == today.get(Calendar.YEAR)) today.get(Calendar.MONTH) + 1 else 12
+                monthWheel.maxValue = maxMonth
+                if (monthWheel.value > maxMonth) monthWheel.value = maxMonth
+                dayWheel.maxValue = maxDay(newYear, monthWheel.value)
+                if (dayWheel.value > dayWheel.maxValue) dayWheel.value = dayWheel.maxValue
+                onDateChanged(newYear, monthWheel.value, dayWheel.value)
+            }
+            monthWheel.setOnValueChangedListener { _, _, newMonth ->
+                dayWheel.maxValue = maxDay(yearWheel.value, newMonth)
+                if (dayWheel.value > dayWheel.maxValue) dayWheel.value = dayWheel.maxValue
+                onDateChanged(yearWheel.value, newMonth, dayWheel.value)
+            }
+            dayWheel.setOnValueChangedListener { _, _, newDay ->
+                onDateChanged(yearWheel.value, monthWheel.value, newDay)
+            }
+
+            listOf(yearWheel, monthWheel, dayWheel).forEach { picker ->
+                container.addView(
+                    picker,
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                )
+            }
+            container
+        },
+        update = { row ->
+            val yearWheel = row.getChildAt(0) as NumberPicker
+            val monthWheel = row.getChildAt(1) as NumberPicker
+            val dayWheel = row.getChildAt(2) as NumberPicker
+            val maxMonth = if (year == today.get(Calendar.YEAR)) today.get(Calendar.MONTH) + 1 else 12
+            yearWheel.maxValue = today.get(Calendar.YEAR)
+            if (yearWheel.value != year) yearWheel.value = year
+            monthWheel.maxValue = maxMonth
+            if (monthWheel.value != month.coerceIn(1, maxMonth)) monthWheel.value = month.coerceIn(1, maxMonth)
+            val calendar = Calendar.getInstance().apply {
+                set(Calendar.YEAR, year)
+                set(Calendar.MONTH, month - 1)
+                set(Calendar.DAY_OF_MONTH, 1)
+            }
+            val monthMax = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
+            val maxDay = if (year == today.get(Calendar.YEAR) && month == today.get(Calendar.MONTH) + 1) {
+                minOf(monthMax, today.get(Calendar.DAY_OF_MONTH))
+            } else monthMax
+            dayWheel.maxValue = maxDay
+            if (dayWheel.value != day.coerceIn(1, maxDay)) dayWheel.value = day.coerceIn(1, maxDay)
+        }
+    )
+}
+
 @Composable
 private fun HistoricalFundInvestmentDialog(
     fund: BuiltInFund,
@@ -489,7 +843,10 @@ private fun HistoricalFundInvestmentDialog(
     onConfirm: (Double, String) -> Unit
 ) {
     var amountInput by remember { mutableStateOf("") }
-    var dateTimeInput by remember { mutableStateOf("") }
+    var selectedYear by remember { mutableStateOf(Calendar.getInstance().get(Calendar.YEAR)) }
+    var selectedMonth by remember { mutableStateOf(Calendar.getInstance().get(Calendar.MONTH) + 1) }
+    var selectedDay by remember { mutableStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH)) }
+    var beforeCutoff by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -507,7 +864,7 @@ private fun HistoricalFundInvestmentDialog(
                 )
 
                 Text(
-                    "输入过去实际投入的金额和时间，系统会查询历史净值并估算份额。",
+                    "输入过去实际投入的金额，并滚动选择投入日期及 15:00 时间节点；系统匹配对应已公布净值后自动计算份额。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -528,31 +885,89 @@ private fun HistoricalFundInvestmentDialog(
                     )
                 )
 
-                OutlinedTextField(
-                    value = dateTimeInput,
-                    onValueChange = {
-                        dateTimeInput = it
+                Text(
+                    "投入日期 · 上下滚动选择",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                AlarmStyleDateWheel(
+                    year = selectedYear,
+                    month = selectedMonth,
+                    day = selectedDay,
+                    onDateChanged = { year, month, day ->
+                        selectedYear = year
+                        selectedMonth = month
+                        selectedDay = day
                         error = null
                     },
+                )
+
+                Text(
+                    "时间节点",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("投入日期和时间") },
-                    placeholder = { Text("2025-06-18 14:30") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Text
-                    )
-                )
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { beforeCutoff = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (beforeCutoff) Color(0xFFE3F0FF) else MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(
+                            1.dp,
+                            if (beforeCutoff) Color(0xFF3985C8) else Color.Transparent
+                        )
+                    ) {
+                        Text(
+                            "T 日 15:00 前",
+                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+                            color = if (beforeCutoff) Color(0xFF236BC2) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (beforeCutoff) FontWeight.Bold else FontWeight.Medium,
+                            style = MaterialTheme.typography.labelLarge,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { beforeCutoff = false },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (!beforeCutoff) Color(0xFFE3F0FF) else MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(
+                            1.dp,
+                            if (!beforeCutoff) Color(0xFF3985C8) else Color.Transparent
+                        )
+                    ) {
+                        Text(
+                            "T 日 15:00 后",
+                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+                            color = if (!beforeCutoff) Color(0xFF236BC2) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (!beforeCutoff) FontWeight.Bold else FontWeight.Medium,
+                            style = MaterialTheme.typography.labelLarge,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
 
                 Text(
-                    "时间格式：yyyy-MM-dd HH:mm，精确到分钟。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Text(
-                    "历史净值可能与实际成交净值不同，系统会将该笔记录标记为「历史估算」。",
+                    if (beforeCutoff) "按 T 日 15:00 前提交处理。" else "按 T 日 15:00 后提交处理，净值日期顺延至下一交易日。",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
+                )
+
+                Text(
+                    "历史补录按所选交易时间匹配已公布净值；若对应净值尚未公布，系统会继续等待，不会虚构份额。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 error?.let {
@@ -568,7 +983,14 @@ private fun HistoricalFundInvestmentDialog(
             TextButton(
                 onClick = {
                     val amount = amountInput.trim().toDoubleOrNull()
-                    val dateTime = dateTimeInput.trim()
+                    val dateTime = String.format(
+                        Locale.US,
+                        "%04d-%02d-%02d %s",
+                        selectedYear,
+                        selectedMonth,
+                        selectedDay,
+                        if (beforeCutoff) "14:59" else "15:00"
+                    )
 
                     when {
                         amount == null ||
@@ -584,12 +1006,6 @@ private fun HistoricalFundInvestmentDialog(
 
                         roundCents(amount) <= 0.0 -> {
                             error = "金额至少为 ¥0.01"
-                        }
-
-                        !dateTime.matches(
-                            Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}""")
-                        ) -> {
-                            error = "时间格式错误，请使用 yyyy-MM-dd HH:mm"
                         }
 
                         else -> {
@@ -990,14 +1406,30 @@ private fun FundCard(
 
             Spacer(Modifier.height(4.dp))
 
-            LinearProgressIndicator(
-                progress = { progress },
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(8.dp),
-                trackColor = Color(0xFFDCE7F4),
-                color = if (remaining > 0) Color(0xFF3985C8) else Color(0xFF65E6BC),
-            )
+                    .height(8.dp)
+                    .background(Color(0xFFDCE7F4), RoundedCornerShape(50)),
+            ) {
+                if (progress > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress)
+                            .height(8.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF39B8AE),
+                                        Color(0xFF557FE8),
+                                        Color(0xFF8B69D9),
+                                    )
+                                ),
+                                RoundedCornerShape(50),
+                            ),
+                    )
+                }
+            }
         }
     }
 }
@@ -1006,15 +1438,17 @@ private fun FundCard(
 private fun FundInvestmentDialog(
     title: String,
     remaining: Double,
+    initialAmount: String = "",
+    isEdit: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (Double) -> Unit,
 ) {
-    var input by remember { mutableStateOf("") }
+    var input by remember(initialAmount) { mutableStateOf(initialAmount) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("投资 · $title") },
+        title = { Text(if (isEdit) "编辑投资 · $title" else "投资 · $title") },
         confirmButton = {
             TextButton(
                 onClick = {
@@ -1044,7 +1478,7 @@ private fun FundInvestmentDialog(
                     }
                 },
             ) {
-                Text("确认投资")
+                Text(if (isEdit) "保存修改" else "确认投资")
             }
         },
         dismissButton = {
@@ -1055,7 +1489,7 @@ private fun FundInvestmentDialog(
         text = {
             Column {
                 Text(
-                    text = "输入本次投入金额，确认后会累加到该基金的实际投资额，并保留这次记录。",
+                    text = if (isEdit) "修改金额后会清除旧计价结果，并按原交易时间重新匹配已公布净值计算份额。" else "输入本次投入金额，确认后会累加到该基金的实际投资额，并保留这次记录。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1081,7 +1515,7 @@ private fun FundInvestmentDialog(
                         error = null
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("本次投资金额") },
+                    label = { Text(if (isEdit) "修改后的投资金额" else "本次投资金额") },
                     prefix = { Text("¥") },
                     placeholder = { Text("0.00") },
                     singleLine = true,
