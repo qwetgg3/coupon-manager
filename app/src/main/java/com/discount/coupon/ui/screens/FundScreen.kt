@@ -88,6 +88,7 @@ fun FundScreen(
     val investments by vm.fundInvestments.collectAsStateWithLifecycle()
     val navRows by vm.fundNavRows.collectAsStateWithLifecycle()
     val ledgerRows by vm.fundLedgerTransactions.collectAsStateWithLifecycle()
+    val dividendRows by vm.fundDividends.collectAsStateWithLifecycle()
 
     // 基金专区只保留这两只基金
     val supportedFunds = builtInFunds.filter {
@@ -95,6 +96,7 @@ fun FundScreen(
     }
 
     var investingFund by remember { mutableStateOf<BuiltInFund?>(null) }
+    var dividendFund by remember { mutableStateOf<BuiltInFund?>(null) }
     var showHistoricalFundPicker by remember { mutableStateOf(false) }
     var historicalFund by remember { mutableStateOf<BuiltInFund?>(null) }
     var showBacktrace by remember { mutableStateOf(false) }
@@ -167,15 +169,35 @@ fun FundScreen(
             }
 
             items(supportedFunds) { fund ->
-                FundCard(
-                    fund = fund,
-                    expectedAmount = expectedFundAmount(total),
-                    actualAmount = actuals
-                        .firstOrNull { it.code == fund.code }
-                        ?.amount ?: 0.0,
-                    onClick = { onOpenFund(fund.code) },
-                    onInvest = { investingFund = fund },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    FundCard(
+                        fund = fund,
+                        expectedAmount = expectedFundAmount(total),
+                        actualAmount = actuals
+                            .firstOrNull { it.code == fund.code }
+                            ?.amount ?: 0.0,
+                        onClick = { onOpenFund(fund.code) },
+                        onInvest = { investingFund = fund },
+                    )
+                    val eventCount = dividendRows.count { it.code == fund.code }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clickable { dividendFund = fund },
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White.copy(alpha = 0.66f),
+                        border = BorderStroke(1.dp, Color(0xFF8BCDB5).copy(alpha = 0.55f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("分红事件", color = Color(0xFF176B55), fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(8.dp))
+                            Text(eventCount.toString() + " 笔", color = Color(0xFF648477), style = MaterialTheme.typography.labelSmall)
+                            Spacer(Modifier.weight(1f))
+                            Text("查看独立分红记录  ›", color = Color(0xFF287D65), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
             }
 
             item {
@@ -249,6 +271,17 @@ fun FundScreen(
                 }
             }
         }
+    }
+
+    dividendFund?.let { fund ->
+        val events = dividendRows.filter { it.code == fund.code }.sortedByDescending { it.recordDate }
+        val transactions = ledgerRows.filter { it.code == fund.code }
+        DividendEventsDialog(
+            fund = fund,
+            events = events,
+            transactions = transactions,
+            onDismiss = { dividendFund = null },
+        )
     }
 
     investingFund?.let { fund ->
@@ -346,6 +379,93 @@ fun FundScreen(
 }
 
 
+
+@Composable
+private fun DividendEventsDialog(
+    fund: BuiltInFund,
+    events: List<com.discount.coupon.data.FundDividend>,
+    transactions: List<com.discount.coupon.data.FundLedgerTransaction>,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("分红事件", fontWeight = FontWeight.Bold)
+                Text(fund.name + " · " + fund.code + " · " + events.size + " 笔独立事件",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        text = {
+            if (events.isEmpty()) {
+                Text("暂未登记分红事件。分红公告登记后，会在这里独立展示，不混入申购记录。")
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(events, key = { it.id }) { event ->
+                        val eligibleCost = transactions.asSequence()
+                            .filter { row ->
+                                row.type == "SUBSCRIPTION" &&
+                                    row.status in setOf("PRICED", "CONFIRMED") &&
+                                    !row.isEstimated &&
+                                    (row.confirmationDate ?: "9999-12-31") <= event.recordDate &&
+                                    com.discount.coupon.data.FundLedgerV2Engine.validate(row) == null
+                            }
+                            .sumOf { -it.cashFlow }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(15.dp),
+                            color = Color(0xFFF1F8F5),
+                            border = BorderStroke(1.dp, Color(0xFFB8DCCE)),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("分红 · " + event.recordDate, fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF185B49), modifier = Modifier.weight(1f))
+                                    Text(
+                                        when (event.status) {
+                                            "CONFIRMED" -> "已确认"
+                                            "REVIEW_REQUIRED" -> "待核验"
+                                            else -> "待再投资确认"
+                                        },
+                                        color = if (event.status == "REVIEW_REQUIRED") Color(0xFFB26A16) else Color(0xFF287D65),
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                }
+                                Text("权益登记日：" + event.recordDate, style = MaterialTheme.typography.bodySmall)
+                                Text("除息日：" + event.exDate, style = MaterialTheme.typography.bodySmall)
+                                Text("红利再投资份额确认日：" + (event.reinvestDate ?: "待确认"), style = MaterialTheme.typography.bodySmall)
+                                Text("登记日已确认投资成本：¥" + DateUtils.money(eligibleCost),
+                                    color = Color(0xFF315D50), fontWeight = FontWeight.SemiBold)
+                                Text("登记日享有份额：" + (event.eligibleShares?.let { String.format(Locale.CHINA, "%.2f", it) } ?: "--") + " 份",
+                                    style = MaterialTheme.typography.bodySmall)
+                                Text("每份分红：¥" + String.format(Locale.CHINA, "%.4f", event.amountPerShare),
+                                    style = MaterialTheme.typography.bodySmall)
+                                Text("本次分红金额：" + (event.dividendAmount?.let { "¥" + DateUtils.money(it) } ?: "待核算"),
+                                    color = Color(0xFF176B55), fontWeight = FontWeight.Bold)
+                                if (event.reinvestNav != null || event.reinvestShares != null) {
+                                    Text("再投资确认净值：" + (event.reinvestNav?.let { String.format(Locale.CHINA, "%.4f", it) } ?: "--") +
+                                        " · 新增份额：" + (event.reinvestShares?.let { String.format(Locale.CHINA, "%.2f", it) } ?: "--"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFF647D73))
+                                }
+                                Text("来源：" + event.source, style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF82958D))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("完成") } },
+    )
+}
 
 @Composable
 private fun FundBacktraceDialog(
