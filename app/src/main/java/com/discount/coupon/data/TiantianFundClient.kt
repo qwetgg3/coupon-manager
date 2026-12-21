@@ -16,47 +16,6 @@ import java.util.TimeZone
 class TiantianFundClient {
 
     /**
-     * 通过天天基金公开基金代码表验证基金代码并读取官方名称。
-     * 只接受精确代码匹配，避免把搜索结果中的相似基金误加入基金库。
-     */
-    suspend fun findFund(code: String): FundCatalog? = withContext(Dispatchers.IO) {
-        require(code.matches(Regex("\\d{6}"))) { "基金代码必须为 6 位数字" }
-        val connection = (URL("https://fund.eastmoney.com/js/fundcode_search.js").openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 12000
-            readTimeout = 20000
-            setRequestProperty("User-Agent", "Mozilla/5.0")
-            setRequestProperty("Referer", "https://fund.eastmoney.com/")
-        }
-        try {
-            if (connection.responseCode !in 200..299) {
-                error("基金信息查询失败：HTTP ${connection.responseCode}")
-            }
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val start = body.indexOf('[')
-            val end = body.lastIndexOf(']')
-            require(start >= 0 && end > start) { "基金信息接口格式异常" }
-            val rows = JSONArray(body.substring(start, end + 1))
-            for (i in 0 until rows.length()) {
-                val row = rows.optJSONArray(i) ?: continue
-                if (row.optString(0) == code) {
-                    val name = row.optString(2).trim()
-                    require(name.isNotBlank()) { "基金名称为空，暂不能加入" }
-                    return@withContext FundCatalog(
-                        code = code,
-                        name = name,
-                        tag = row.optString(3).ifBlank { "自定义基金" },
-                        isBuiltIn = false
-                    )
-                }
-            }
-            throw IllegalArgumentException("未查询到基金代码 $code，请检查代码是否正确")
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    /**
      * 获取最近 pageSize 条历史净值。
      * 保留原有调用方式，兼容现有同步功能。
      */
