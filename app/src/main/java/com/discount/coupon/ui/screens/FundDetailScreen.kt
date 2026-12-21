@@ -103,9 +103,9 @@ fun FundDetailScreen(
         records.sumOf { it.amount }
     )
 
-    val pricedCost = roundCents(
-        pricedRecords.sumOf { it.amount }
-    )
+    val pricedCost = roundCents(pricedRecords.filter { it.transactionType == "BUY" }.sumOf { it.amount })
+    val cashDividendTotal = roundCents(records.filter { it.transactionType == "CASH_DIVIDEND" }.sumOf { it.dividendAmount })
+    val reinvestDividendTotal = roundCents(records.filter { it.transactionType == "REINVEST_DIVIDEND" }.sumOf { it.dividendAmount })
 
     val totalShares = pricedRecords.sumOf {
         it.shares ?: 0.0
@@ -117,7 +117,7 @@ fun FundDetailScreen(
         ?.let { totalShares * it }
 
     val estimatedProfitLoss = estimatedMarketValue?.let {
-        roundCents(it + records.filter { r -> r.transactionType == "CASH_DIVIDEND" }.sumOf { r -> r.dividendAmount } - pricedCost)
+        roundCents(it + cashDividendTotal - pricedCost)
     }
 
     val estimatedReturnRate =
@@ -500,6 +500,11 @@ fun FundDetailScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         FundDetailMetric("有效份额", String.format("%.2f", totalShares), Color(0xFF16845F), Modifier.weight(1f))
                         FundDetailMetric("已计入估算", "${pricedRecords.size} / ${records.size} 笔", Color(0xFFB7791F), Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FundDetailMetric("现金分红", "¥${DateUtils.money(cashDividendTotal)}", Color(0xFF16845F), Modifier.weight(1f))
+                        FundDetailMetric("红利再投资", "¥${DateUtils.money(reinvestDividendTotal)}", Color(0xFF7655C9), Modifier.weight(1f))
                     }
                     if (recordsWithoutShares > 0) {
                         Spacer(Modifier.height(12.dp))
