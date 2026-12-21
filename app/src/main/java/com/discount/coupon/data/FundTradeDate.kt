@@ -80,13 +80,20 @@ object FundTradeDate {
         val today = runCatching { LocalDate.parse(todayChina) }.getOrNull()
             ?: throw IllegalArgumentException("当前日期格式错误")
         if (!target.isBefore(today)) return null
-        return rows.asSequence()
-            .filter { row ->
-                val date = runCatching { LocalDate.parse(row.navDate) }.getOrNull()
-                date != null && date.isAfter(target) && !date.isAfter(today) &&
-                    row.unitNav > 0.0 && row.unitNav.isFinite()
-            }
-            .minByOrNull { it.navDate }
+
+        // 先按周末规则推导紧邻的下一个候选交易日，不能直接取“下一条有数据的净值”。
+        // 若候选日缺少净值，可能是数据源漏数，也可能是法定节假日；没有权威交易日历
+        // 证明其为休市日之前，一律保持待核验，避免把更晚交易日误记为份额确定日。
+        var expected = target.plusDays(1)
+        while (expected.dayOfWeek.value >= 6) {
+            expected = expected.plusDays(1)
+        }
+        if (expected.isAfter(today)) return null
+
+        return rows.firstOrNull { row ->
+            row.navDate == expected.toString() &&
+                row.unitNav > 0.0 && row.unitNav.isFinite()
+        }
     }
 
     fun isWeekend(date: String): Boolean {
