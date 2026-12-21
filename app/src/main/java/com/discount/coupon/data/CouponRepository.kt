@@ -193,15 +193,13 @@ class CouponRepository(
         val now = System.currentTimeMillis()
 
         // 限额校验、投资记录和唯一账本流水必须在同一事务内，避免快速连点或并发重复入账。
-        val investmentId = database.withTransaction {
-            checkFundLimit(code, rounded)
-
-            // 以中国时区的实际提交时间确定净值生效日，绝不使用“最新一条净值”替代。
+        // 以中国时区的实际提交时间确定净值生效日，绝不使用“最新一条净值”替代。
         val tradeDateTime = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
             timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
         }.format(java.util.Date(now))
-        // 申购时只登记金额和交易时间。净值刷新任务会反复寻找已公布的有效净值日；
-        // 即使找到候选净值，也不推算份额，份额将在对应净值公布后自动计算并计入持仓。
+
+        database.withTransaction {
+            checkFundLimit(code, rounded)
             val id = investmentDao.insert(
                 FundInvestment(
                     code = code,
@@ -235,7 +233,6 @@ class CouponRepository(
                 )
             )
             check(inserted != -1L) { "申购流水重复，已阻止重复入账" }
-            id
         }
 
         refreshFundActual(code, now)
@@ -247,13 +244,7 @@ class CouponRepository(
      *
      * 输入格式：yyyy-MM-dd HH:mm
      * 15:00 之前按当天净值日；15:00 及以后按下一个自然日。
-     * 只有目标日净值已公布才确认；周末可顺延，工作日缺少净值时不擅自使用后一天。
-     *
-     * 历史记录自动标记为估算记录。
-     */
-    /**
-     * 历史基金投入补录：只保存原始金额和用户选择的交易时间。
-     * 不查询或推断历史净值、份额、确认日；后续必须依据基金公司确认资料重新入账。
+     * 只有目标日及之后的首个有效净值已经公布才完成计价；未公布时保持待处理。
      */
     suspend fun addHistoricalFundInvestment(
         code: String,
