@@ -1064,12 +1064,27 @@ class CouponRepository(
 
         val ledgerTransactions = mutableListOf<FundLedgerTransaction>()
         val ledgerArray = root.optJSONArray("fundLedgerTransactions") ?: JSONArray()
+        val importedSourceKeys = mutableSetOf<String>()
+        val importedLedgerIds = mutableSetOf<Long>()
         for (i in 0 until ledgerArray.length()) {
-            val o = ledgerArray.optJSONObject(i) ?: continue
-            val code = o.optString("code", "")
-            val sourceKey = o.optString("sourceKey", "")
-            val type = o.optString("type", "")
-            if (code.isBlank() || sourceKey.isBlank() || type.isBlank()) continue
+            val o = ledgerArray.optJSONObject(i)
+                ?: throw IllegalArgumentException("第 ${i + 1} 笔基金流水不是有效对象")
+            val code = o.optString("code", "").trim()
+            val sourceKey = o.optString("sourceKey", "").trim()
+            val type = o.optString("type", "").trim()
+            if (code.isBlank() || sourceKey.isBlank() || type.isBlank()) {
+                throw IllegalArgumentException("第 ${i + 1} 笔基金流水缺少基金代码、唯一标识或流水类型")
+            }
+            val id = o.optLong("id", 0L)
+            if (id < 0L || (id > 0L && !importedLedgerIds.add(id))) {
+                throw IllegalArgumentException("基金流水存在重复或无效的记录编号：$id")
+            }
+            if (!importedSourceKeys.add(sourceKey)) {
+                throw IllegalArgumentException("基金流水唯一标识重复：$sourceKey")
+            }
+            fun nullableDate(name: String): String? =
+                if (o.isNull(name)) null else o.optString(name).takeIf { it.isNotBlank() }
+
             val source = o.optString("source", "backup")
             val isLegacySubscription = type == "SUBSCRIPTION" && (
                 source in setOf("legacy-migration", "historical-backtrace", "legacy-projection", "legacy-backup", "historical-reset") ||
@@ -1084,14 +1099,14 @@ class CouponRepository(
                 source == "published-nav-pricing" &&
                 o.optString("status") == "PRICED"
             val resetSubscription = isLegacySubscription || isUntrustedOldAutoPricing
-            ledgerTransactions += FundLedgerTransaction(
-                id = o.optLong("id", 0L),
+            val transaction = FundLedgerTransaction(
+                id = id,
                 code = code,
                 sourceKey = sourceKey,
                 type = type,
-                requestDate = if (o.isNull("requestDate")) null else o.optString("requestDate"),
-                effectiveDate = if (resetSubscription || o.isNull("effectiveDate")) null else o.optString("effectiveDate"),
-                confirmationDate = if (resetSubscription || o.isNull("confirmationDate")) null else o.optString("confirmationDate"),
+                requestDate = nullableDate("requestDate"),
+                effectiveDate = if (resetSubscription) null else nullableDate("effectiveDate"),
+                confirmationDate = if (resetSubscription) null else nullableDate("confirmationDate"),
                 amount = o.optDouble("amount", 0.0),
                 fee = if (resetSubscription) 0.0 else o.optDouble("fee", 0.0),
                 unitNav = if (resetSubscription || o.isNull("unitNav")) null else o.optDouble("unitNav"),
@@ -1105,6 +1120,11 @@ class CouponRepository(
                 createdAt = o.optLong("createdAt", System.currentTimeMillis()),
                 updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
             )
+            val validationError = FundLedgerV2Engine.validate(transaction)
+            if (validationError != null) {
+                throw IllegalArgumentException("基金流水 $sourceKey 校验失败：$validationError")
+            }
+            ledgerTransactions += transaction
         }
 
         // 旧备份没有统一账务流水时，保守重建为待核验估算，不伪造真实份额确认。
