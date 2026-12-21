@@ -8,6 +8,18 @@ import org.junit.Test
 class FundTradeDateTest {
 
     @Test
+    fun legacyDateOnlyInvestmentUsesItsCalendarDateForNavMatching() {
+        assertEquals("2026-12-14", FundTradeDate.effectiveNavDate("2026-12-14"))
+    }
+
+    @Test
+    fun invalidLegacyDateOnlyInvestmentIsRejected() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            FundTradeDate.effectiveNavDate("2026-02-31")
+        }
+    }
+
+    @Test
     fun before1500UsesSameCalendarDay() {
         assertEquals("2026-12-21", FundTradeDate.effectiveNavDate("2026-12-21 14:59"))
     }
