@@ -687,7 +687,7 @@ fun FundDetailScreen(
                     } else {
                         records.forEachIndexed { index, item ->
                             val ledgerItem = ledgerForFund.firstOrNull { it.sourceKey == "investment:${item.id}" || it.sourceKey == "legacy-investment:${item.id}" }
-                            val isPriced = ledgerItem?.status in setOf("PRICED", "CONFIRMED") && ledgerItem.isEstimated.not()
+                            val isPriced = ledgerItem != null && ledgerItem.status in setOf("PRICED", "CONFIRMED") && !ledgerItem.isEstimated
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
