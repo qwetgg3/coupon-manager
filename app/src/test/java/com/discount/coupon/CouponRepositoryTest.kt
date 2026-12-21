@@ -344,6 +344,29 @@ class CouponRepositoryTest {
     }
 
     @Test
+    fun historicalEntryImmediatelyUsesAlreadyCachedPublishedNav() = runBlocking {
+        repository.addManualSaving(200.0, "历史净值即时匹配额度")
+        db.fundNavDao().upsertAll(
+            listOf(FundNav("020602", "2026-12-18", 1.25, null, null))
+        )
+
+        repository.addHistoricalFundInvestment("020602", 50.0, "2026-12-18 14:59")
+
+        val investment = repository.fundInvestments.first().single()
+        assertEquals(1.25, investment.unitNav!!, 0.0)
+        assertEquals("2026-12-18", investment.navDate)
+        assertEquals(40.0, investment.shares!!, 0.0)
+        val ledger = db.fundLedgerTransactionDao().getAllForCode("020602").single()
+        assertEquals("PRICED", ledger.status)
+        assertEquals(40.0, ledger.sharesDelta, 0.0)
+        val snapshot = com.discount.coupon.data.FundLedgerV2Engine.snapshot(
+            "020602", "2026-12-18", listOf(ledger), 1.25
+        )
+        assertEquals(50.0, snapshot.marketValue!!, 0.0)
+        assertEquals(0.0, snapshot.profitLoss!!, 0.0)
+    }
+
+    @Test
     fun missingTargetNavUsesNextCapturedNavWithoutManualReview() = runBlocking {
         repository.addManualSaving(200.0, "净值序列计价测试额度")
         repository.addHistoricalFundInvestment("020602", 100.0, "2026-12-17 14:59")
