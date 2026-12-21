@@ -12,7 +12,7 @@ data class FundLedgerSnapshotV2(
     val profitLoss: Double?, val returnRatePercent: Double?
 )
 
-/** 真实确认、待确认、估算与复核流水严格分离。 */
+/** 已计价、待计价、估算与复核流水严格分离；PRICED 代表应用按已公布净值完成计价。 */
 object FundLedgerV2Engine {
     private const val EPSILON = 1e-8
 
