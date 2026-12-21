@@ -524,17 +524,37 @@ class CouponRepository(
         requireIsoDate(exDate, "除息日")
         require(recordDate <= exDate) { "权益登记日不能晚于除息日" }
         require(amountPerShare > 0.0 && amountPerShare.isFinite()) { "每份分红金额无效" }
-        val key = code + "|" + recordDate + "|" + amountPerShare.toString()
-        dividendDao.insert(
-            FundDividend(
-                code = code,
-                eventKey = key,
-                recordDate = recordDate,
-                exDate = exDate,
-                amountPerShare = amountPerShare,
-                source = source
-            )
-        )
+
+        // 唯一键不包含每份分红金额，避免公告修订后同一事件被重复记账。
+        val key = "$code|$recordDate"
+        database.withTransaction {
+            val existing = dividendDao.findByEventKey(key)
+            if (existing == null) {
+                val inserted = dividendDao.insert(
+                    FundDividend(
+                        code = code,
+                        eventKey = key,
+                        recordDate = recordDate,
+                        exDate = exDate,
+                        amountPerShare = amountPerShare,
+                        source = source
+                    )
+                )
+                check(inserted != -1L) { "该分红事件已登记，已阻止重复入账" }
+            } else {
+                require(existing.status != "CONFIRMED" ||
+                    kotlin.math.abs(existing.amountPerShare - amountPerShare) < 1e-10
+                ) { "已确认分红的公告金额发生变化，请先人工核对，不能自动覆盖" }
+                if (kotlin.math.abs(existing.amountPerShare - amountPerShare) >= 1e-10 ||
+                    existing.exDate != exDate
+                ) {
+                    val changed = dividendDao.updateAnnouncement(
+                        existing.id, exDate, amountPerShare, source
+                    )
+                    check(changed == 1) { "分红事件状态已变化，请刷新后重新核对" }
+                }
+            }
+        }
         recomputeDividendEntitlements(code)
     }
 
