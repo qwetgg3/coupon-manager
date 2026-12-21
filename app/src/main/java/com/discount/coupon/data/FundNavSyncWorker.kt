@@ -26,6 +26,7 @@ class FundNavSyncWorker(
         val codes = builtInFunds.map { it.code }.distinct()
 
         var updatedCount = 0
+        var waitingForNav = 0
         val failedCodes = mutableListOf<String>()
         val errorMessages = mutableListOf<String>()
 
@@ -53,7 +54,7 @@ class FundNavSyncWorker(
                 val todayChina = java.time.LocalDate.now(
                     java.time.ZoneId.of("Asia/Shanghai")
                 ).toString()
-                app.container.repository.pricePendingFundInvestments(code, rows, todayChina)
+                waitingForNav += app.container.repository.pricePendingFundInvestments(code, rows, todayChina)
 
                 // 重新计算权益登记日持仓，避免后台同步覆盖核验结果。
                 app.container.repository.recomputeDividendEntitlements(code)
@@ -82,15 +83,11 @@ class FundNavSyncWorker(
                 errorMessages.joinToString("\n").take(3000)
             )
             .putInt("total_codes", codes.size)
+            .putInt("waiting_for_nav", waitingForNav)
             .build()
 
         return when {
-            failedCodes.isEmpty() -> {
-                Log.i("FundNavSync", "全部同步成功，共 $updatedCount 条")
-                Result.success(output)
-            }
-
-            runAttemptCount < 2 -> {
+            failedCodes.isNotEmpty() && runAttemptCount < 2 -> {
                 Log.w(
                     "FundNavSync",
                     "部分基金同步失败，准备重试：${failedCodes.joinToString(",")}"
@@ -98,12 +95,22 @@ class FundNavSyncWorker(
                 Result.retry()
             }
 
-            else -> {
+            failedCodes.isNotEmpty() -> {
                 Log.e(
                     "FundNavSync",
                     "同步最终失败：${errorMessages.joinToString("; ")}"
                 )
                 Result.failure(output)
+            }
+
+            waitingForNav > 0 -> {
+                Log.i("FundNavSync", "仍有 $waitingForNav 笔申购等待目标净值公布，稍后自动重试")
+                Result.retry()
+            }
+
+            else -> {
+                Log.i("FundNavSync", "全部同步成功，共 $updatedCount 条")
+                Result.success(output)
             }
         }
     }
@@ -117,13 +124,19 @@ class FundNavSyncWorker(
                 .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
                 .build()
 
+            val zone = java.time.ZoneId.of("Asia/Shanghai")
+            val now = java.time.ZonedDateTime.now(zone)
+            var nextCheck = now.toLocalDate().atTime(21, 10).atZone(zone)
+            if (!nextCheck.isAfter(now)) nextCheck = nextCheck.plusDays(1)
+            val initialDelayMillis = java.time.Duration.between(now, nextCheck).toMillis()
+
             val request =
                 androidx.work.PeriodicWorkRequestBuilder<FundNavSyncWorker>(
                     24,
                     TimeUnit.HOURS
                 )
                     .setConstraints(constraints)
-                    .setInitialDelay(2, TimeUnit.HOURS)
+                    .setInitialDelay(initialDelayMillis, TimeUnit.MILLISECONDS)
                     .setBackoffCriteria(
                         androidx.work.BackoffPolicy.EXPONENTIAL,
                         30,
