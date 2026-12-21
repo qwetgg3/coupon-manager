@@ -27,7 +27,7 @@ interface FundLedgerTransactionDao {
     @Update
     suspend fun update(item: FundLedgerTransaction)
 
-    @Query("UPDATE fund_ledger_transactions SET status = 'CANCELLED', updatedAt = :updatedAt WHERE id = :id AND status != 'CONFIRMED'")
+    @Query("UPDATE fund_ledger_transactions SET status = 'CANCELLED', updatedAt = :updatedAt WHERE id = :id AND status NOT IN ('CONFIRMED', 'PRICED')")
     suspend fun cancelPending(id: Long, updatedAt: Long = System.currentTimeMillis()): Int
 
     @Query("DELETE FROM fund_ledger_transactions WHERE sourceKey IN (:sourceKeys) AND status != 'CONFIRMED'")
