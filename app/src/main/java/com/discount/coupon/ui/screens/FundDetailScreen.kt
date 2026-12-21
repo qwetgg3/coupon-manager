@@ -695,26 +695,14 @@ fun FundDetailScreen(
     }
 
     editingRecord?.let { item ->
-        val others = roundCents(
-            records.filter { it.id != item.id }.sumOf { it.amount }
-        )
-        val maxAmount = roundCents(
-            (expected - others).coerceAtLeast(0.0)
-        )
-
-        FundInvestmentDialog(
-            title = fund.code,
-            remaining = maxAmount,
-            initialAmount = DateUtils.money(item.amount),
-            isEdit = true,
-            onDismiss = { editingRecord = null },
-            onConfirm = { value ->
-                vm.updateFundInvestment(item, value)
-                editingRecord = null
-            },
-        )
+        if (item.transactionType == "BUY") {
+            val others = roundCents(records.filter { it.id != item.id && it.transactionType == "BUY" }.sumOf { it.amount })
+            val maxAmount = roundCents((expected - others).coerceAtLeast(0.0))
+            FundInvestmentDialog(title = fund.code, remaining = maxAmount, initialAmount = DateUtils.money(item.amount), isEdit = true, onDismiss = { editingRecord = null }, onConfirm = { value -> vm.updateFundInvestment(item, value); editingRecord = null })
+        } else {
+            FundDividendDialog(initialAmount = DateUtils.money(item.dividendAmount), initialNav = item.unitNav?.toString() ?: "", initialReinvest = item.transactionType == "REINVEST_DIVIDEND", onDismiss = { editingRecord = null }, onConfirm = { amount, nav, reinvest -> vm.updateFundDividend(item.copy(transactionType = if (reinvest) "REINVEST_DIVIDEND" else "CASH_DIVIDEND"), amount, nav); editingRecord = null })
+        }
     }
-
     deletingRecord?.let { item ->
         ConfirmDialog(
             title = "删除投资记录",
@@ -730,12 +718,15 @@ fun FundDetailScreen(
 
 @Composable
 private fun FundDividendDialog(
+    initialAmount: String = "",
+    initialNav: String = "",
+    initialReinvest: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (Double, Double, Boolean) -> Unit,
 ) {
-    var amount by remember { mutableStateOf("") }
-    var nav by remember { mutableStateOf("") }
-    var reinvest by remember { mutableStateOf(false) }
+    var amount by remember(initialAmount) { mutableStateOf(initialAmount) }
+    var nav by remember(initialNav) { mutableStateOf(initialNav) }
+    var reinvest by remember(initialReinvest) { mutableStateOf(initialReinvest) }
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
