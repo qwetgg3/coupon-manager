@@ -101,26 +101,16 @@ class FundLedgerV2EngineTest {
         assertEquals(10.0, result.returnRatePercent!!, 0.000001)
     }
 
-    @Test fun pricedSubscriptionWaitsForNextPublishedNavBeforeEnteringReturnAndHoldings() {
+    @Test fun publishedNavImmediatelyEntersSubscriptionSharesAndProfitCalculation() {
         val row = subscription(status = "PRICED").copy(confirmationDate = null)
-        val pricingDay = FundLedgerV2Engine.snapshot("020602", "2026-01-07", listOf(row), 1.10)
+        val sameDay = FundLedgerV2Engine.snapshot("020602", "2026-01-06", listOf(row), 1.10)
 
-        // T 日净值公布只完成申购计价；下一条净值尚未公布时，不提前计入持仓市值或收益。
-        assertEquals(0.0, pricingDay.confirmedShares, 0.000001)
-        assertEquals(0.0, pricingDay.grossSubscriptions, 0.000001)
-        assertEquals(0.0, pricingDay.marketValue!!, 0.000001)
-        assertNull(pricingDay.profitLoss)
-        assertEquals(0.0, FundLedgerV2Engine.holdingsAt("020602", "2026-01-07", listOf(row)), 0.000001)
-
-        // 下一条实际公布净值日到达后，份额、成本和收益同时进入统一账本计算。
-        val arrived = row.copy(confirmationDate = "2026-01-08")
-        val nextDay = FundLedgerV2Engine.snapshot("020602", "2026-01-08", listOf(arrived), 1.10)
-        assertEquals(100.0, nextDay.confirmedShares, 0.000001)
-        assertEquals(110.0, nextDay.marketValue!!, 0.000001)
-        assertEquals(100.0, nextDay.grossSubscriptions, 0.000001)
-        assertEquals(10.0, nextDay.profitLoss!!, 0.000001)
-        assertEquals(10.0, nextDay.returnRatePercent!!, 0.000001)
-        assertEquals(100.0, FundLedgerV2Engine.holdingsAt("020602", "2026-01-08", listOf(arrived)), 0.000001)
+        // 用户要求：对应申购日净值一经公布，立即计算份额、市值和盈亏，不等待下一条净值。
+        assertEquals(100.0, sameDay.confirmedShares, 0.000001)
+        assertEquals(110.0, sameDay.marketValue!!, 0.000001)
+        assertEquals(100.0, sameDay.grossSubscriptions, 0.000001)
+        assertEquals(10.0, sameDay.profitLoss!!, 0.000001)
+        assertEquals(100.0, FundLedgerV2Engine.holdingsAt("020602", "2026-01-06", listOf(row)), 0.000001)
     }
 
     @Test fun estimatedLegacySharesAreNotIncludedInConfirmedPosition() {
@@ -131,12 +121,12 @@ class FundLedgerV2EngineTest {
         assertEquals(1, result.estimatedCount)
     }
 
-    @Test fun nextPublishedDateDeterminesWhenConfirmedSubscriptionEntersPosition() {
+    @Test fun subscriptionEntersPositionOnPublishedPricingDate() {
         val row = subscription(date = "2026-01-09")
-        val beforeArrival = FundLedgerV2Engine.snapshot("020602", "2026-01-09", listOf(row), 1.1)
-        assertEquals(0.0, beforeArrival.confirmedShares, 0.000001)
-        val arrivalDay = FundLedgerV2Engine.snapshot("020602", "2026-01-10", listOf(row), 1.1)
-        assertEquals(100.0, arrivalDay.confirmedShares, 0.000001)
+        val pricingDay = FundLedgerV2Engine.snapshot("020602", "2026-01-09", listOf(row), 1.1)
+        assertEquals(100.0, pricingDay.confirmedShares, 0.000001)
+        assertEquals(110.0, pricingDay.marketValue!!, 0.000001)
+        assertEquals(10.0, pricingDay.profitLoss!!, 0.000001)
     }
 
     @Test fun reinvestmentAddsSharesWithoutAddingExternalCashFlow() {
