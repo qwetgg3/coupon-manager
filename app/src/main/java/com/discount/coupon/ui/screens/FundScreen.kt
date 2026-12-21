@@ -389,7 +389,7 @@ private fun FundBacktraceDialog(
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("¥${DateUtils.money(item.amount)}", color = Color(0xFF236BC2), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                    Text(item.shares?.takeIf { it.isFinite() && it > 0.0 }?.let { "买入份额 ${String.format(Locale.CHINA, "%.4f", it)} 份" } ?: "买入份额 --", color = Color(0xFF526A86), style = MaterialTheme.typography.labelMedium)
+                                    Text(item.shares?.takeIf { it.isFinite() && it > 0.0 }?.let { "买入份额 ${String.format(Locale.CHINA, "%.2f", it)} 份" } ?: "买入份额 --", color = Color(0xFF526A86), style = MaterialTheme.typography.labelMedium)
                                 }
                                 if (item.unitNav != null && item.unitNav > 0.0) {
                                     Text("估算买入净值 ${String.format(Locale.CHINA, "%.4f", item.unitNav)}", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
