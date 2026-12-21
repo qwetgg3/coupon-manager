@@ -28,6 +28,52 @@ class FundTradeDateTest {
     }
 
     @Test
+    fun findsExactPublishedNavDate() {
+        val rows = listOf(
+            FundNav("020602", "2026-12-22", 1.20, null, null),
+            FundNav("020602", "2026-12-21", 1.10, null, null)
+        )
+        assertEquals(
+            "2026-12-21",
+            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-12-21", "2026-12-22")?.navDate
+        )
+    }
+
+    @Test
+    fun pastHolidayWaitsUntilFirstLaterPublishedNavAppears() {
+        val rows = listOf(
+            FundNav("020602", "2026-10-08", 1.20, null, null),
+            FundNav("020602", "2026-10-09", 1.21, null, null)
+        )
+        assertEquals(
+            "2026-10-08",
+            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-10-06", "2026-10-09")?.navDate
+        )
+    }
+
+    @Test
+    fun sameDayWithoutPublishedNavDoesNotUseFutureDate() {
+        val rows = listOf(
+            FundNav("020602", "2026-12-22", 1.20, null, null)
+        )
+        assertEquals(
+            null,
+            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-12-21", "2026-12-21")
+        )
+    }
+
+    @Test
+    fun futureEffectiveDateRemainsPending() {
+        val rows = listOf(
+            FundNav("020602", "2026-12-22", 1.20, null, null)
+        )
+        assertEquals(
+            null,
+            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-12-22", "2026-12-21")
+        )
+    }
+
+    @Test
     fun identifiesWeekendForNextTradingDayResolution() {
         assertTrue(FundTradeDate.isWeekend("2026-12-26"))
         assertTrue(FundTradeDate.isWeekend("2026-12-27"))
