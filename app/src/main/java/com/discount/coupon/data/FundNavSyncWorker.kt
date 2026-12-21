@@ -27,6 +27,7 @@ class FundNavSyncWorker(
             .distinct()
 
         var updatedCount = 0
+        var dividendCount = 0
         var waitingForNav = 0
         val failedCodes = mutableListOf<String>()
         val errorMessages = mutableListOf<String>()
@@ -49,6 +50,19 @@ class FundNavSyncWorker(
 
                 dao.upsertAll(rows)
                 updatedCount += rows.size
+
+                // Full-history backfill: importing an old position also discovers all past dividend events.
+                val dividendEvents = client.dividendHistory(code)
+                for (event in dividendEvents) {
+                    app.container.repository.registerFundDividend(
+                        code = code,
+                        recordDate = event.recordDate,
+                        exDate = event.exDate,
+                        amountPerShare = event.amountPerShare,
+                        source = "Eastmoney/F10-auto"
+                    )
+                    dividendCount++
+                }
 
                 // 每次刷新都重新识别已公布净值；净值出现后立即完成申购计价并生成份额。
                 // 对于当天尚未公布的净值保持等待，不使用未来净值或静态节假日表。
@@ -75,6 +89,7 @@ class FundNavSyncWorker(
 
         val output = Data.Builder()
             .putInt("updated_count", updatedCount)
+            .putInt("dividend_events_synced", dividendCount)
             .putString("failed_codes", failedCodes.joinToString(","))
             .putString(
                 "error_message",
