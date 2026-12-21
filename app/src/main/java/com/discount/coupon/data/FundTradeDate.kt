@@ -39,10 +39,11 @@ object FundTradeDate {
     }
 
     /**
-     * 查找目标日期及之后第一个已经公布的有效净值日。
-     * 仅接受不晚于中国当前日期的记录：目标日就是今天但净值尚未公布时，
-     * 保持等待，不提前使用未来净值；目标日已经过去但没有净值记录时，
-     * 按非交易日（周末/节假日）处理，顺延到第一条实际公布的有效净值。
+     * 申购计价必须使用目标交易日自身的正式单位净值。
+     *
+     * 绝不因目标日期缺少净值记录而自动顺延到下一条记录：净值缺失可能是接口漏数，
+     * 不能据此推断为周末/节假日。历史日期缺失时保持待处理，避免把 T+1 净值
+     * 错用于 T 日申购。只有经过独立交易日历确认的非交易日，才允许显式顺延。
      */
     fun firstPublishedNavOnOrAfter(
         rows: List<FundNav>,
@@ -57,10 +58,7 @@ object FundTradeDate {
 
         return rows.asSequence()
             .filter { row ->
-                val date = runCatching { LocalDate.parse(row.navDate) }.getOrNull()
-                date != null &&
-                    !date.isBefore(target) &&
-                    !date.isAfter(today) &&
+                row.navDate == effectiveDate &&
                     row.unitNav > 0.0 &&
                     row.unitNav.isFinite()
             }
