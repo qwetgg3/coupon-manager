@@ -43,26 +43,26 @@ class FundTradeDateTest {
     }
 
     @Test
-    fun findsExactPublishedNavDate() {
+    fun selectsFirstCapturedNavOnOrAfterStartDate() {
         val rows = listOf(
             FundNav("020602", "2026-12-22", 1.20, null, null),
             FundNav("020602", "2026-12-21", 1.10, null, null)
         )
         assertEquals(
             "2026-12-21",
-            FundTradeDate.exactPublishedNav(rows, "2026-12-21", "2026-12-22")?.navDate
+            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-12-21", "2026-12-22")?.navDate
         )
     }
 
     @Test
-    fun missingCalendarDateDoesNotAutoSkipWithoutVerification() {
+    fun missingCalendarDateUsesNextCapturedNav() {
         val rows = listOf(
             FundNav("020602", "2026-10-08", 1.20, null, null),
             FundNav("020602", "2026-10-09", 1.21, null, null)
         )
         assertEquals(
-            null,
-            FundTradeDate.exactPublishedNav(rows, "2026-10-06", "2026-10-09")
+            "2026-10-08",
+            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-10-06", "2026-10-09")?.navDate
         )
     }
 
@@ -72,7 +72,7 @@ class FundTradeDateTest {
             FundNav("008136", "2026-12-10", 1.1276, null, null),
             FundNav("008136", "2026-12-09", 1.1265, null, null)
         )
-        val pricingNav = FundTradeDate.exactPublishedNav(
+        val pricingNav = FundTradeDate.firstPublishedNavOnOrAfter(
             rows, "2026-12-09", "2026-12-10"
         )
         assertEquals("2026-12-09", pricingNav?.navDate)
@@ -81,13 +81,13 @@ class FundTradeDateTest {
     }
 
     @Test
-    fun sameDayWithoutPublishedNavDoesNotUseFutureDate() {
+    fun noCapturedNavOnOrAfterStartDateRemainsPending() {
         val rows = listOf(
             FundNav("020602", "2026-12-22", 1.20, null, null)
         )
         assertEquals(
             null,
-            FundTradeDate.exactPublishedNav(rows, "2026-12-21", "2026-12-21")
+            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-12-21", "2026-12-21")
         )
     }
 
@@ -98,7 +98,7 @@ class FundTradeDateTest {
         )
         assertEquals(
             null,
-            FundTradeDate.exactPublishedNav(rows, "2026-12-22", "2026-12-21")
+            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-12-22", "2026-12-21")
         )
     }
 
@@ -120,10 +120,10 @@ class FundTradeDateTest {
     }
 
     @Test
-    fun missingImmediateWeekdayNavDoesNotSilentlyUseLaterNav() {
+    fun missingIntermediateNavUsesNextCapturedNavForConfirmation() {
         val rows = listOf(
             FundNav("020602", "2026-12-21", 1.20, null, null),
-            // 12 月 22 日是工作日，但缺失；不能错误地把 23 日当作份额确定日。
+            // 12 月 22 日没有抓到净值；按当前约定，下一条抓到的净值作为确认日。
             FundNav("020602", "2026-12-23", 1.22, null, null)
         )
         assertEquals(
