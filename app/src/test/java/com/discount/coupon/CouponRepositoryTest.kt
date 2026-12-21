@@ -519,11 +519,12 @@ class CouponRepositoryTest {
         val tradeDaySnapshot = com.discount.coupon.data.FundLedgerV2Engine.snapshot(
             "020602", "2026-12-18", listOf(priced), 1.25
         )
-        assertEquals(0.0, tradeDaySnapshot.confirmedShares, 0.0)
-        assertEquals(0.0, tradeDaySnapshot.marketValue!!, 0.0)
-        assertEquals(0.0, tradeDaySnapshot.grossSubscriptions, 0.0)
-        assertEquals(null, tradeDaySnapshot.profitLoss)
-        assertEquals(null, tradeDaySnapshot.returnRatePercent)
+        // 净值公布后立即显示份额、市值和盈亏；分红权益仍等待下一已公布净值日。
+        assertEquals(40.0, tradeDaySnapshot.confirmedShares, 0.0)
+        assertEquals(50.0, tradeDaySnapshot.marketValue!!, 0.0)
+        assertEquals(50.0, tradeDaySnapshot.grossSubscriptions, 0.0)
+        assertEquals(0.0, tradeDaySnapshot.profitLoss!!, 0.0)
+        assertEquals(0.0, tradeDaySnapshot.returnRatePercent!!, 0.0)
         assertEquals(0.0, com.discount.coupon.data.FundLedgerV2Engine.holdingsAt(
             "020602", "2026-12-18", listOf(priced)
         ), 0.0)
