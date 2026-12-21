@@ -74,6 +74,22 @@ class FundTradeDateTest {
     }
 
     @Test
+    fun findsNextPublishedDateForShareEffectiveness() {
+        val rows = listOf(
+            FundNav("020602", "2026-12-21", 1.20, null, null),
+            FundNav("020602", "2026-12-23", 1.22, null, null)
+        )
+        assertEquals(
+            "2026-12-23",
+            FundTradeDate.firstPublishedNavAfter(rows, "2026-12-21", "2026-12-23")?.navDate
+        )
+        assertEquals(
+            null,
+            FundTradeDate.firstPublishedNavAfter(rows, "2026-12-21", "2026-12-21")
+        )
+    }
+
+    @Test
     fun identifiesWeekendForNextTradingDayResolution() {
         assertTrue(FundTradeDate.isWeekend("2026-12-26"))
         assertTrue(FundTradeDate.isWeekend("2026-12-27"))
