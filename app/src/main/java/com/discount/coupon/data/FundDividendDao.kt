@@ -17,8 +17,14 @@ interface FundDividendDao {
     @Query("SELECT * FROM fund_dividends WHERE code = :code ORDER BY exDate ASC, id ASC")
     suspend fun getAllForCode(code: String): List<FundDividend>
 
+    @Query("SELECT * FROM fund_dividends WHERE eventKey = :eventKey LIMIT 1")
+    suspend fun findByEventKey(eventKey: String): FundDividend?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(item: FundDividend): Long
+
+    @Query("UPDATE fund_dividends SET exDate = :exDate, amountPerShare = :amountPerShare, source = :source, eligibleShares = NULL, dividendAmount = NULL, status = 'PENDING' WHERE id = :id AND status IN ('PENDING', 'REVIEW_REQUIRED')")
+    suspend fun updateAnnouncement(id: Long, exDate: String, amountPerShare: Double, source: String): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<FundDividend>)
