@@ -41,6 +41,14 @@ object FundLedgerV2Engine {
         return null
     }
 
+    /** 已公布申购净值对应的份额计算。费用从申购金额中扣除，实际现金成本仍按总扣款金额记账。 */
+    fun calculateSubscriptionShares(amount: Double, fee: Double, unitNav: Double): Double {
+        require(amount.isFinite() && amount > 0.0) { "申购金额无效" }
+        require(fee.isFinite() && fee >= 0.0 && fee < amount) { "申购费用无效" }
+        require(unitNav.isFinite() && unitNav > 0.0) { "申购净值无效" }
+        return roundFundShares((amount - fee) / unitNav)
+    }
+
     fun snapshot(code: String, asOfDate: String, transactions: List<FundLedgerTransaction>, unitNav: Double): FundLedgerSnapshotV2 {
         require(parseDate(asOfDate) != null) { "估值日期无效" }
         require(unitNav.isFinite() && unitNav > 0.0) { "估值净值无效" }
