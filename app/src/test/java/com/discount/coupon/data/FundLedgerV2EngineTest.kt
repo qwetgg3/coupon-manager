@@ -82,8 +82,6 @@ class FundLedgerV2EngineTest {
 
     @Test fun nextPublishedDateDeterminesWhenConfirmedSubscriptionEntersPosition() {
         val row = subscription(date = "2026-01-09")
-        val pricingDay = FundLedgerV2Engine.snapshot("020602", "2026-01-09", listOf(row), 1.1)
-        assertEquals(0.0, pricingDay.confirmedShares, 0.000001)
         val beforeArrival = FundLedgerV2Engine.snapshot("020602", "2026-01-09", listOf(row), 1.1)
         assertEquals(0.0, beforeArrival.confirmedShares, 0.000001)
         val arrivalDay = FundLedgerV2Engine.snapshot("020602", "2026-01-10", listOf(row), 1.1)
