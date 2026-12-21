@@ -57,8 +57,8 @@ class FundLedgerV2EngineTest {
         // T 日净值公布只完成申购计价；下一条净值尚未公布时，不提前计入持仓市值或收益。
         assertEquals(0.0, pricingDay.confirmedShares, 0.000001)
         assertEquals(0.0, pricingDay.grossSubscriptions, 0.000001)
-        assertEquals(null, pricingDay.marketValue)
-        assertEquals(null, pricingDay.profitLoss)
+        assertEquals(0.0, pricingDay.marketValue!!, 0.000001)
+        assertNull(pricingDay.profitLoss)
         assertEquals(0.0, FundLedgerV2Engine.holdingsAt("020602", "2026-01-07", listOf(row)), 0.000001)
 
         // 下一条实际公布净值日到达后，份额、成本和收益同时进入统一账本计算。
