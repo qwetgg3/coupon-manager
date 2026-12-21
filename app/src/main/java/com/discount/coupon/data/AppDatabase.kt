@@ -214,8 +214,8 @@ abstract class AppDatabase : RoomDatabase() {
                         "`source` = 'historical-reset', " +
                         "`note` = '旧版本历史份额基数已作废；仅保留金额和原始时间，需按新规则重新核验', " +
                         "`updatedAt` = strftime('%s','now') * 1000 " +
-                        "WHERE `type` = 'SUBSCRIPTION' AND `source` IN " +
-                        "('legacy-migration', 'historical-backtrace', 'legacy-projection', 'legacy-backup', 'historical-reset') OR `isEstimated` = 1"
+                        "WHERE `type` = 'SUBSCRIPTION' AND (`source` IN " +
+                        "('legacy-migration', 'historical-backtrace', 'legacy-projection', 'legacy-backup', 'historical-reset') OR `isEstimated` = 1)"
                 )
             }
         }
