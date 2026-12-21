@@ -119,7 +119,7 @@ fun FundDetailScreen(
     }
     val cumulativeDividend = confirmedDividends.sumOf { it.dividendAmount }
     val totalInvestedCost = roundCents(
-        ledgerForFund.filter { it.type == "SUBSCRIPTION" && it.status != "CANCELLED" }
+        ledgerForFund.filter { it.type == "SUBSCRIPTION" && it.status in setOf("PRICED", "CONFIRMED") && !it.isEstimated }
             .sumOf { it.amount }
     )
     val pricedRecords = remember(records) {
@@ -467,8 +467,8 @@ fun FundDetailScreen(
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7791F).copy(alpha = 0.28f)),
                 ) {
                     Column(Modifier.then(rememberGlassLight(Color(0xFFB7791F))).padding(16.dp)) {
-                        Text("申购确认与历史核验", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("新申购等待基金公司确认；历史补录可重新录入官方确认数据。未确认份额不会计入真实持仓。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
+                        Text("申购净值计价", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("申购日净值公布后自动计算份额并纳入持仓；净值尚未公布的记录暂不计入收益。可选录入基金公司实际确认数据进行校正。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
                         pendingSubscriptions.forEach { row ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -478,12 +478,12 @@ fun FundDetailScreen(
                                     Text("¥${DateUtils.money(row.amount)}", color = Color(0xFF236BC2), fontWeight = FontWeight.Bold)
                                     Text(
                                         (row.requestDate ?: "申请日期待核验") +
-                                            if (row.status == "REVIEW_REQUIRED") " · 历史补录待核验" else " · 新申购待确认",
+                                            if (row.source == "historical-backtrace") " · 历史投入等待净值" else " · 等待申购净值公布",
                                         color = Color(0xFF71829A),
                                         style = MaterialTheme.typography.labelSmall
                                     )
                                 }
-                                TextButton(onClick = { confirmingSubscription = row }) { Text("录入实际确认") }
+                                TextButton(onClick = { confirmingSubscription = row }) { Text("手动校正份额") }
                             }
                         }
                     }
@@ -516,7 +516,7 @@ fun FundDetailScreen(
                     if (recordsWithoutShares > 0) {
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "历史补录与旧记录暂按估算或待核验处理，不会计入真实确认份额；只有基金公司确认的流水才参与真实持仓计算。",
+                            "待净值公布的申购暂不计入持仓；净值公布后按对应净值自动计价。历史旧记录需先核对原始交易时间与金额。",
                             color = Color(0xFF9A6516),
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -687,7 +687,7 @@ fun FundDetailScreen(
                     } else {
                         records.forEachIndexed { index, item ->
                             val ledgerItem = ledgerForFund.firstOrNull { it.sourceKey == "investment:${item.id}" || it.sourceKey == "legacy-investment:${item.id}" }
-                            val isActuallyConfirmed = ledgerItem?.status == "CONFIRMED" && ledgerItem.isEstimated.not()
+                            val isPriced = ledgerItem?.status in setOf("PRICED", "CONFIRMED") && ledgerItem.isEstimated.not()
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -715,8 +715,8 @@ fun FundDetailScreen(
                                         (if (index == 0) "最近一笔" else "第 ${records.size - index} 笔") +
                                             when {
                                                 item.isEstimated -> " · 历史估算/待核验"
-                                                ledgerItem?.status == "PENDING" -> " · 等待基金公司确认"
-                                                isActuallyConfirmed -> " · 已确认入账"
+                                                ledgerItem?.status == "PENDING" -> " · 等待净值公布"
+                                                isPriced -> if (ledgerItem?.status == "PRICED") " · 已按公布净值计价" else " · 已校正确认"
                                                 else -> " · 待人工核验"
                                             },
                                         color = Color(0xFF5D718B),
@@ -727,9 +727,9 @@ fun FundDetailScreen(
                                     Text("+¥${DateUtils.money(item.amount)}", color = Color(0xFF16845F), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Text(
                                         when {
-                                            isActuallyConfirmed -> ledgerItem?.sharesDelta?.let { "${String.format(Locale.CHINA, "%.2f", it)} 份" } ?: "份额待核验"
+                                            isPriced -> ledgerItem?.sharesDelta?.let { "${String.format(Locale.CHINA, "%.2f", it)} 份" } ?: "份额待核验"
                                             item.isEstimated -> item.shares?.takeIf { it.isFinite() && it > 0.0 }?.let { "估算 ${String.format(Locale.CHINA, "%.2f", it)} 份" } ?: "估算份额 --"
-                                            else -> "等待确认份额"
+                                            else -> "等待净值公布"
                                         },
                                         color = Color(0xFF60738D),
                                         style = MaterialTheme.typography.labelSmall,
@@ -924,10 +924,10 @@ private fun FundSubscriptionConfirmationDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("录入基金公司确认数据") },
+        title = { Text("手动校正申购份额") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("申购金额 ¥${DateUtils.money(item.amount)}。请以基金公司交易确认单为准，不能用估算净值代替。", style = MaterialTheme.typography.bodySmall)
+                Text("申购金额 ¥${DateUtils.money(item.amount)}。通常由系统根据对应交易日已公布净值自动计价；如需校正，可在此录入基金公司实际确认数据。", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = effectiveDate, onValueChange = { effectiveDate = it },
                     label = { Text("份额生效日期 yyyy-MM-dd") },
@@ -946,7 +946,7 @@ private fun FundSubscriptionConfirmationDialog(
                 )
                 OutlinedTextField(
                     value = sharesText, onValueChange = { sharesText = it },
-                    label = { Text("基金公司确认份额") },
+                    label = { Text("基金公司实际确认份额（可选校正）") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
