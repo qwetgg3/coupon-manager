@@ -80,12 +80,14 @@ class FundLedgerV2EngineTest {
         assertEquals(1, result.estimatedCount)
     }
 
-    @Test fun onlyEffectiveConfirmedDateDeterminesPosition() {
+    @Test fun nextPublishedDateDeterminesWhenConfirmedSubscriptionEntersPosition() {
         val row = subscription(date = "2026-01-09")
-        val result = FundLedgerV2Engine.snapshot("020602", "2026-01-08", listOf(row), 1.1)
-        assertEquals(0.0, result.confirmedShares, 0.000001)
-        val later = FundLedgerV2Engine.snapshot("020602", "2026-01-09", listOf(row), 1.1)
-        assertEquals(100.0, later.confirmedShares, 0.000001)
+        val pricingDay = FundLedgerV2Engine.snapshot("020602", "2026-01-09", listOf(row), 1.1)
+        assertEquals(0.0, pricingDay.confirmedShares, 0.000001)
+        val beforeArrival = FundLedgerV2Engine.snapshot("020602", "2026-01-09", listOf(row), 1.1)
+        assertEquals(0.0, beforeArrival.confirmedShares, 0.000001)
+        val arrivalDay = FundLedgerV2Engine.snapshot("020602", "2026-01-10", listOf(row), 1.1)
+        assertEquals(100.0, arrivalDay.confirmedShares, 0.000001)
     }
 
     @Test fun reinvestmentAddsSharesWithoutAddingExternalCashFlow() {
