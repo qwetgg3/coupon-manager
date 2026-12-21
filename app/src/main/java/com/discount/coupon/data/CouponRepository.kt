@@ -328,31 +328,10 @@ class CouponRepository(
             val effectiveDate = runCatching {
                 FundTradeDate.effectiveNavDate(tradeTime)
             }.getOrNull() ?: continue
-            val nav = FundTradeDate.exactPublishedNav(rows, effectiveDate, todayChina)
+            val nav = FundTradeDate.firstPublishedNavOnOrAfter(rows, effectiveDate, todayChina)
             if (nav == null) {
+                // 尚无起始日期及之后的已抓取净值：继续等待下一轮同步，不提前估算或错误入账。
                 if (effectiveDate <= todayChina) waitingForPublishedNav++
-                if (effectiveDate < todayChina) {
-                    val reviewKeys = listOf(
-                        "investment:${investment.id}",
-                        "legacy-investment:${investment.id}",
-                        "legacy-projection:subscription:${investment.id}",
-                        "backup-investment:${investment.id}",
-                        "backup-investment:${investment.id}:${investment.createdAt}"
-                    )
-                    database.withTransaction {
-                        val unresolved = reviewKeys.mapNotNull { ledgerDao.findBySourceKey(it) }
-                            .firstOrNull { it.type == "SUBSCRIPTION" && it.status == "PENDING" }
-                        if (unresolved != null) {
-                            ledgerDao.update(unresolved.copy(
-                                status = "REVIEW_REQUIRED",
-                                isEstimated = true,
-                                source = "historical-reset",
-                                note = "目标工作日缺少精确净值记录；可能为节假日或数据缺失，禁止顺延，等待权威净值或基金公司确认",
-                                updatedAt = System.currentTimeMillis()
-                            ))
-                        }
-                    }
-                }
                 continue
             }
             database.withTransaction {
