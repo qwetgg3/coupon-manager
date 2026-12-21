@@ -215,6 +215,71 @@ class CouponRepositoryTest {
     }
 
     @Test
+    fun importingInvalidFundLedgerRejectsWholeBackupWithoutReplacingExistingData() = runBlocking {
+        repository.add(Coupon(platform = "原数据", title = "必须保留", amount = 10.0))
+        val invalidBackup = """
+            {
+              "app": "coupon-manager",
+              "formatVersion": 5,
+              "fundLedgerTransactions": [{
+                "id": 1,
+                "code": "020602",
+                "sourceKey": "invalid-date-order",
+                "type": "SUBSCRIPTION",
+                "requestDate": "2026-12-20",
+                "effectiveDate": "2026-12-19",
+                "confirmationDate": "2026-12-21",
+                "amount": 100.0,
+                "fee": 0.0,
+                "unitNav": 1.0,
+                "sharesDelta": 100.0,
+                "cashFlow": -100.0,
+                "dividendAmount": 0.0,
+                "status": "PRICED",
+                "isEstimated": false,
+                "source": "published-nav-pricing"
+              }]
+            }
+        """.trimIndent()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.importJson(invalidBackup) }
+        }
+        assertEquals("必须保留", repository.coupons.first().single().title)
+        assertTrue(db.fundLedgerTransactionDao().observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun importingDuplicateFundLedgerKeysIsRejectedBeforeDatabaseReplacement() = runBlocking {
+        repository.add(Coupon(platform = "原数据", title = "仍然存在", amount = 5.0))
+        val duplicateBackup = """
+            {
+              "app": "coupon-manager",
+              "formatVersion": 5,
+              "fundLedgerTransactions": [
+                {
+                  "code": "020602", "sourceKey": "same-key", "type": "SUBSCRIPTION",
+                  "requestDate": "2026-12-20", "amount": 100.0, "fee": 0.0,
+                  "sharesDelta": 0.0, "cashFlow": -100.0, "status": "PENDING",
+                  "isEstimated": false
+                },
+                {
+                  "code": "020602", "sourceKey": "same-key", "type": "SUBSCRIPTION",
+                  "requestDate": "2026-12-20", "amount": 100.0, "fee": 0.0,
+                  "sharesDelta": 0.0, "cashFlow": -100.0, "status": "PENDING",
+                  "isEstimated": false
+                }
+              ]
+            }
+        """.trimIndent()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.importJson(duplicateBackup) }
+        }
+        assertEquals("仍然存在", repository.coupons.first().single().title)
+    }
+
+    @Test
     fun failedBackupImageRestoreKeepsExistingDatabaseAndImages() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val oldImageFile = java.io.File(context.cacheDir, "existing-coupon-image.jpg").apply {
