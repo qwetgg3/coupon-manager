@@ -338,7 +338,8 @@ class CouponRepository(
                     "investment:${investment.id}",
                     "legacy-investment:${investment.id}",
                     "legacy-projection:subscription:${investment.id}",
-                    "backup-investment:${investment.id}"
+                    "backup-investment:${investment.id}",
+                    "backup-investment:${investment.id}:${investment.createdAt}"
                 )
                 val current = sourceKeys.mapNotNull { ledgerDao.findBySourceKey(it) }
                     .firstOrNull {
@@ -675,13 +676,15 @@ class CouponRepository(
     }
 
     suspend fun clearAll() {
-        dao.deleteAll()
-        manualDao.deleteAll()
-        fundDao.deleteAll()
-        actualDao.deleteAll()
-        investmentDao.deleteAll()
-        dividendDao.deleteAll()
-        ledgerDao.deleteAll()
+        database.withTransaction {
+            dao.deleteAll()
+            manualDao.deleteAll()
+            fundDao.deleteAll()
+            actualDao.deleteAll()
+            investmentDao.deleteAll()
+            dividendDao.deleteAll()
+            ledgerDao.deleteAll()
+        }
         ImageStore.clearAll(context)
     }
 
@@ -1115,13 +1118,6 @@ class CouponRepository(
             }
         }
 
-        dao.deleteAll()
-        manualDao.deleteAll()
-        fundDao.deleteAll()
-        actualDao.deleteAll()
-        investmentDao.deleteAll()
-        dividendDao.deleteAll()
-        ledgerDao.deleteAll()
         ImageStore.clearAll(context)
 
         val restoredPaths = mutableMapOf<String, String>()
@@ -1133,29 +1129,31 @@ class CouponRepository(
             }
         }
 
-        dao.insertAll(
-            coupons.map { coupon ->
-                coupon.copy(
-                    imagePath = coupon.imagePath?.let {
-                        restoredPaths[it]
-                    }
-                )
-            }
-        )
+        database.withTransaction {
+            dao.deleteAll()
+            manualDao.deleteAll()
+            fundDao.deleteAll()
+            actualDao.deleteAll()
+            investmentDao.deleteAll()
+            dividendDao.deleteAll()
+            ledgerDao.deleteAll()
 
-        manualDao.insertAll(manualSavings)
-
-        fundDao.upsert(
-            FundSettings(
-                id = 1,
-                baseline = baseline
+            dao.insertAll(
+                coupons.map { coupon ->
+                    coupon.copy(
+                        imagePath = coupon.imagePath?.let {
+                            restoredPaths[it]
+                        }
+                    )
+                }
             )
-        )
-
-        actualDao.insertAll(actuals)
-        investmentDao.insertAll(investments)
-        dividendDao.insertAll(dividends)
-        ledgerDao.insertAll(ledgerTransactions)
+            manualDao.insertAll(manualSavings)
+            fundDao.upsert(FundSettings(id = 1, baseline = baseline))
+            actualDao.insertAll(actuals)
+            investmentDao.insertAll(investments)
+            dividendDao.insertAll(dividends)
+            ledgerDao.insertAll(ledgerTransactions)
+        }
 
         return ImportResult(
             coupons = coupons.size,
