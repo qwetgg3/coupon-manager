@@ -53,7 +53,7 @@ class CouponRepository(
             .map { (code, items) ->
                 FundActual(
                     code = code,
-                    amount = roundCents(items.sumOf { it.amount }),
+                    amount = roundCents(items.filter { it.transactionType == "BUY" }.sumOf { it.amount }),
                     updatedAt = items.maxOfOrNull { it.createdAt } ?: 0L
                 )
             }
@@ -121,6 +121,7 @@ class CouponRepository(
         val otherTotal = roundCents(
             investmentDao.getAllForCode(code)
                 .filter { it.id != excludingId }
+                .filter { it.transactionType == "BUY" }
                 .sumOf { it.amount }
         )
 
@@ -302,6 +303,35 @@ class CouponRepository(
 
     }
 
+    /** 记录现金分红或红利再投资；分红不是新增外部投入。 */
+    suspend fun addFundDividend(
+        code: String,
+        dividendAmount: Double,
+        unitNav: Double,
+        reinvest: Boolean
+    ) {
+        if (code.isBlank()) throw IllegalArgumentException("基金代码不能为空")
+        requirePositiveAmount(dividendAmount)
+        if (unitNav <= 0.0 || !unitNav.isFinite()) {
+            throw IllegalArgumentException("请输入有效的分红确认净值")
+        }
+        val amount = roundCents(dividendAmount)
+        val shares = if (reinvest) amount / unitNav else null
+        investmentDao.insert(
+            FundInvestment(
+                code = code,
+                amount = 0.0,
+                createdAt = System.currentTimeMillis(),
+                unitNav = unitNav,
+                shares = shares,
+                fee = 0.0,
+                isEstimated = true,
+                transactionType = if (reinvest) "REINVEST_DIVIDEND" else "CASH_DIVIDEND",
+                dividendAmount = amount
+            )
+        )
+    }
+
     /**
      * 修改基金投资金额。
      *
@@ -384,7 +414,7 @@ class CouponRepository(
         val root = JSONObject()
 
         root.put("app", "coupon-manager")
-        root.put("formatVersion", 2)
+        root.put("formatVersion", 3)
         root.put("exportedAt", System.currentTimeMillis())
 
         val images = JSONObject()
@@ -481,7 +511,9 @@ class CouponRepository(
                     .put("unitNav", item.unitNav ?: JSONObject.NULL)
                     .put("shares", item.shares ?: JSONObject.NULL)
                     .put("fee", item.fee)
-                    .put("isEstimated", item.isEstimated)
+                     .put("isEstimated", item.isEstimated)
+                    .put("transactionType", item.transactionType)
+                    .put("dividendAmount", item.dividendAmount)
             )
         }
 
@@ -507,7 +539,7 @@ class CouponRepository(
 
         val format = root.optInt("formatVersion", 1)
 
-        if (format > 2) {
+        if (format > 3) {
             throw IllegalArgumentException(
                 "备份文件版本过新，请升级 App 后再导入"
             )
@@ -609,7 +641,9 @@ class CouponRepository(
                         o.optDouble("shares").takeIf { it > 0.0 }
                     },
                     fee = o.optDouble("fee", 0.0),
-                    isEstimated = o.optBoolean("isEstimated", false)
+                    isEstimated = o.optBoolean("isEstimated", false),
+                    transactionType = o.optString("transactionType", "BUY").takeIf { it in setOf("BUY", "CASH_DIVIDEND", "REINVEST_DIVIDEND") } ?: "BUY",
+                    dividendAmount = o.optDouble("dividendAmount", 0.0).coerceAtLeast(0.0)
                 )
             }
         }
