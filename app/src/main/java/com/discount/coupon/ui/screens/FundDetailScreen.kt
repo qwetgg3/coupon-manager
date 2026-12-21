@@ -723,7 +723,7 @@ fun FundDetailScreen(
                                                 item.isEstimated -> " · 历史估算/待核验"
                                                 ledgerItem?.status == "PENDING" -> " · 等待净值公布"
                                                 isPriced -> when {
-                                                    ledgerItem?.status == "PRICED" && ledgerItem.confirmationDate == null -> " · 已完成申购计价，等待下一交易日确认份额"
+                                                    ledgerItem?.status == "PRICED" && ledgerItem.confirmationDate == null -> " · 已按净值计价，等待下一条已抓取净值确认份额"
                                                     ledgerItem?.status == "PRICED" -> " · 已确认份额并纳入持仓收益"
                                                     else -> " · 已校正确认"
                                                 }
