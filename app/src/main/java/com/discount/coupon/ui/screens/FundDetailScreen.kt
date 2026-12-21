@@ -220,6 +220,7 @@ fun FundDetailScreen(
     }
 
     var showInvest by remember { mutableStateOf(false) }
+    var showDividend by remember { mutableStateOf(false) }
     var editingRecord by remember {
         mutableStateOf<FundInvestment?>(null)
     }
@@ -607,6 +608,8 @@ fun FundDetailScreen(
                 }
             }
 
+            TextButton(onClick = { showDividend = true }, modifier = Modifier.fillMaxWidth()) { Text("＋  记录分红（现金 / 红利再投资）") }
+
             // 投资流水
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -672,6 +675,8 @@ fun FundDetailScreen(
             Spacer(Modifier.height(12.dp))
         }
     }
+
+    if (showDividend) { FundDividendDialog(onDismiss = { showDividend = false }, onConfirm = { amount, nav, reinvest -> vm.addFundDividend(fund.code, amount, nav, reinvest) }) }
 
     if (showInvest) {
         FundInvestmentDialog(
