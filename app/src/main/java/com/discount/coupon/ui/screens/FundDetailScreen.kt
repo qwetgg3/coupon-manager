@@ -515,7 +515,7 @@ fun FundDetailScreen(
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         FundDetailMetric("累计分红", "¥${DateUtils.money(cumulativeDividend)}", Color(0xFF16845F), Modifier.weight(1f))
-                        FundDetailMetric("再投资新增份额", String.format(Locale.US, "%.4f", reinvestedShares), Color(0xFF7655C9), Modifier.weight(1f))
+                        FundDetailMetric("再投资新增份额", String.format(Locale.US, "%.2f", reinvestedShares), Color(0xFF7655C9), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
@@ -718,8 +718,8 @@ fun FundDetailScreen(
                                     Text("+¥${DateUtils.money(item.amount)}", color = Color(0xFF16845F), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Text(
                                         when {
-                                            isActuallyConfirmed -> ledgerItem?.sharesDelta?.let { "${String.format(Locale.CHINA, "%.4f", it)} 份" } ?: "份额待核验"
-                                            item.isEstimated -> item.shares?.takeIf { it.isFinite() && it > 0.0 }?.let { "估算 ${String.format(Locale.CHINA, "%.4f", it)} 份" } ?: "估算份额 --"
+                                            isActuallyConfirmed -> ledgerItem?.sharesDelta?.let { "${String.format(Locale.CHINA, "%.2f", it)} 份" } ?: "份额待核验"
+                                            item.isEstimated -> item.shares?.takeIf { it.isFinite() && it > 0.0 }?.let { "估算 ${String.format(Locale.CHINA, "%.2f", it)} 份" } ?: "估算份额 --"
                                             else -> "等待确认份额"
                                         },
                                         color = Color(0xFF60738D),
