@@ -452,7 +452,6 @@ fun FundDetailScreen(
             val pendingSubscriptions = ledgerForFund.filter {
                 it.type == "SUBSCRIPTION" && (
                     (it.status == "PENDING" && !it.isEstimated) ||
-                        (it.status == "PRICED" && !it.isEstimated && it.confirmationDate == null) ||
                         (it.status == "REVIEW_REQUIRED" && it.isEstimated &&
                             it.source in setOf("historical-backtrace", "historical-reset", "legacy-migration", "legacy-projection", "legacy-backup"))
                     )
@@ -466,7 +465,7 @@ fun FundDetailScreen(
                 ) {
                     Column(Modifier.then(rememberGlassLight(Color(0xFFB7791F))).padding(16.dp)) {
                         Text("申购净值计价", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("T 日净值公布后完成申购计价；下一交易日确认份额并开始计入持仓收益。分红权益按权益登记日已确认份额核算。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
+                        Text("对应交易日净值一经公布，立即计算申购份额、市值和盈亏；无需等待下一条净值或人工确认。分红权益仍按权益登记日持仓核算。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
                         pendingSubscriptions.forEach { row ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -477,7 +476,7 @@ fun FundDetailScreen(
                                     Text(
                                         (row.requestDate ?: "申请日期待核验") +
                                             when {
-                                                row.status == "PRICED" -> " · 已完成申购计价，等待下一条净值进入持仓"
+                                                row.status == "PRICED" -> " · 已按公布净值完成计价并计入持仓"
                                                 row.source == "historical-backtrace" -> " · 历史投入等待净值"
                                                 else -> " · 等待申购净值公布"
                                             },
@@ -517,7 +516,7 @@ fun FundDetailScreen(
                     if (recordsWithoutShares > 0) {
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "待净值公布的申购暂不计入持仓；净值公布后按对应净值自动计价。历史旧记录需先核对原始交易时间与金额。",
+                            "仅尚未公布对应交易日净值的申购暂不计入持仓；净值公布后自动计算份额和盈亏。",
                             color = Color(0xFF9A6516),
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -720,14 +719,14 @@ fun FundDetailScreen(
                                     Text(
                                         (if (index == 0) "最近一笔" else "第 ${records.size - index} 笔") +
                                             when {
-                                                item.isEstimated -> " · 历史估算/待核验"
+                                                item.isEstimated -> " · 历史记录自动匹配净值中"
                                                 ledgerItem?.status == "PENDING" -> " · 等待净值公布"
                                                 isPriced -> when {
-                                                    ledgerItem?.status == "PRICED" && ledgerItem.confirmationDate == null -> " · 已按净值计价，等待下一条已抓取净值确认份额"
+                                                    ledgerItem?.status == "PRICED" -> " · 已按公布净值计价并计入持仓收益"
                                                     ledgerItem?.status == "PRICED" -> " · 已确认份额并纳入持仓收益"
                                                     else -> " · 已校正确认"
                                                 }
-                                                else -> " · 待人工核验"
+                                                else -> " · 正在自动匹配历史净值"
                                             },
                                         color = Color(0xFF5D718B),
                                         style = MaterialTheme.typography.labelSmall,
