@@ -274,7 +274,7 @@ class CouponRepositoryTest {
     }
 
     @Test
-    fun subscriptionIsPricedOnTradeDayButOnlyEntersHoldingsAfterNextPublishedNav() = runBlocking {
+    fun subscriptionIsPricedAndEarnsReturnFromTradeDayWhileDividendDateWaitsForNextNav() = runBlocking {
         repository.addManualSaving(100.0, "份额生效回测额度")
         repository.addHistoricalFundInvestment("020602", 50.0, "2026-12-18 14:59")
 
@@ -291,9 +291,12 @@ class CouponRepositoryTest {
         val tradeDaySnapshot = com.discount.coupon.data.FundLedgerV2Engine.snapshot(
             "020602", "2026-12-18", listOf(priced), 1.25
         )
-        assertEquals(0.0, tradeDaySnapshot.confirmedShares, 0.0)
-        assertEquals(1, tradeDaySnapshot.pendingCount)
-        assertEquals(null, tradeDaySnapshot.profitLoss)
+        assertEquals(40.0, tradeDaySnapshot.confirmedShares, 0.0)
+        assertEquals(50.0, tradeDaySnapshot.marketValue!!, 0.0)
+        assertEquals(50.0, tradeDaySnapshot.grossSubscriptions, 0.0)
+        assertEquals(0.0, tradeDaySnapshot.profitLoss!!, 0.0)
+        assertEquals(0.0, tradeDaySnapshot.returnRatePercent!!, 0.0)
+        assertEquals(0, tradeDaySnapshot.pendingCount)
 
         val nextPublishedRows = listOf(
             FundNav("020602", "2026-12-18", 1.25, null, null),
