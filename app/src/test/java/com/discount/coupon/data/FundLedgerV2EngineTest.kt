@@ -50,15 +50,18 @@ class FundLedgerV2EngineTest {
         assertEquals(10.0, result.returnRatePercent!!, 0.000001)
     }
 
-    @Test fun pricedSubscriptionWithoutNextPublishedNavIsNotYetAUnitHolding() {
+    @Test fun pricedSubscriptionCountsInReturnBeforeDividendShareEntitlementStarts() {
         val row = subscription(status = "PRICED").copy(confirmationDate = null)
         val result = FundLedgerV2Engine.snapshot("020602", "2026-01-07", listOf(row), 1.10)
+        // T 日净值已公布，份额和收益从申购计价日开始计算。
         assertEquals(100.0, result.confirmedShares, 0.000001)
         assertEquals(110.0, result.marketValue!!, 0.000001)
         assertEquals(100.0, result.grossSubscriptions, 0.000001)
         assertEquals(10.0, result.profitLoss!!, 0.000001)
         assertEquals(10.0, result.returnRatePercent!!, 0.000001)
         assertEquals(0, result.pendingCount)
+        // 但在下一条净值公布、份额到账前，不享有登记日分红权益。
+        assertEquals(0.0, FundLedgerV2Engine.holdingsAt("020602", "2026-01-07", listOf(row)), 0.000001)
     }
 
     @Test fun estimatedLegacySharesAreNotIncludedInConfirmedPosition() {
