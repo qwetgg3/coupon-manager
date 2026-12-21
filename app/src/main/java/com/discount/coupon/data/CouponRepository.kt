@@ -44,7 +44,21 @@ class CouponRepository(
         coupon + manual
     }
 
-    val fundActuals: Flow<List<FundActual>> = actualDao.observeAll()
+    /**
+     * 实际投入金额只从投资流水汇总，不再读取 fund_actuals 手动快照。
+     * 每次流水新增、修改或删除都会通过 Room Flow 自动刷新。
+     */
+    val fundActuals: Flow<List<FundActual>> = investmentDao.observeAll().map { records ->
+        records.groupBy { it.code }
+            .map { (code, items) ->
+                FundActual(
+                    code = code,
+                    amount = roundCents(items.sumOf { it.amount }),
+                    updatedAt = items.maxOfOrNull { it.createdAt } ?: 0L
+                )
+            }
+            .sortedBy { it.code }
+    }
 
     val fundInvestments: Flow<List<FundInvestment>> = investmentDao.observeAll()
 
@@ -95,39 +109,6 @@ class CouponRepository(
 
     suspend fun deleteManualSaving(item: ManualSaving) {
         manualDao.deleteById(item.id)
-    }
-
-    suspend fun setFundActual(code: String, amount: Double) {
-        if (code.isBlank()) return
-        if (amount < 0.0 || amount.isNaN() || amount.isInfinite()) return
-
-        val rounded = roundCents(amount)
-        val expected = expectedFundAmount(reinvestTotal.first())
-
-        if (rounded > expected + 0.000001) {
-            throw IllegalArgumentException(
-                "不能超投，当前应投资金额为 ¥${DateUtils.money(expected)}"
-            )
-        }
-
-        actualDao.upsert(
-            FundActual(
-                code = code,
-                amount = rounded,
-                updatedAt = System.currentTimeMillis()
-            )
-        )
-    }
-
-    private suspend fun refreshFundActual(code: String, now: Long) {
-        val total = roundCents(investmentDao.sumByCode(code))
-        actualDao.upsert(
-            FundActual(
-                code = code,
-                amount = total,
-                updatedAt = now
-            )
-        )
     }
 
     private suspend fun checkFundLimit(
@@ -222,7 +203,6 @@ class CouponRepository(
             )
         )
 
-        refreshFundActual(code, now)
     }
 
     /**
@@ -373,15 +353,10 @@ class CouponRepository(
             )
         )
 
-        refreshFundActual(item.code, now)
     }
 
     suspend fun deleteFundInvestment(item: FundInvestment) {
         investmentDao.deleteById(item.id)
-        refreshFundActual(
-            item.code,
-            System.currentTimeMillis()
-        )
     }
 
     suspend fun sweepExpired(now: Long = System.currentTimeMillis()) {
@@ -483,14 +458,16 @@ class CouponRepository(
 
         val actualArray = JSONArray()
 
-        actualDao.getAll().forEach { item ->
-            actualArray.put(
-                JSONObject()
-                    .put("code", item.code)
-                    .put("amount", item.amount)
-                    .put("updatedAt", item.updatedAt)
-            )
-        }
+        investmentDao.getAll()
+            .groupBy { it.code }
+            .forEach { (code, items) ->
+                actualArray.put(
+                    JSONObject()
+                        .put("code", code)
+                        .put("amount", roundCents(items.sumOf { it.amount }))
+                        .put("updatedAt", items.maxOfOrNull { it.createdAt } ?: 0L)
+                )
+            }
 
         root.put("fundActuals", actualArray)
 
@@ -708,7 +685,6 @@ class CouponRepository(
             )
         )
 
-        actualDao.insertAll(actuals)
         investmentDao.insertAll(investments)
 
         return ImportResult(
