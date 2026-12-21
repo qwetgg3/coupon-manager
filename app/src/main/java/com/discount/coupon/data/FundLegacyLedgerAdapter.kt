@@ -3,9 +3,7 @@ package com.discount.coupon.data
 /**
  * 兼容旧版投资/分红表的账务投影。
  *
- * 旧记录没有基金公司份额确认回单，因此只能把申购净值日后的下一条已公布净值日
- * 作为 T+1 确认日的估算代理；此类流水一律标记 estimated，不伪称为实际回单。
- * 找不到后续净值、缺少交易日期或净值的旧记录进入待核验，不进入已确认持仓。
+ * 旧记录缺少基金公司正式确认回单，只保留为待核验估算流水，不纳入真实持仓。
  */
 object FundLegacyLedgerAdapter {
 
@@ -14,7 +12,7 @@ object FundLegacyLedgerAdapter {
         investments: List<FundInvestment>,
         dividends: List<FundDividend>,
         navHistory: List<FundNav>,
-    ): List<FundLedgerEntry> {
+    ): List<FundLedgerTransaction> {
         val navDates = navHistory.asSequence()
             .filter { it.code == code && it.unitNav.isFinite() && it.unitNav > 0.0 }
             .map { it.navDate }
@@ -26,24 +24,26 @@ object FundLegacyLedgerAdapter {
         val investmentEntries = investments.asSequence()
             .filter { it.code == code }
             .map { item ->
-                val validShares = item.shares?.takeIf { it.isFinite() && it > 0.0 }
                 val validNavDate = item.navDate?.takeIf { isDate(it) }
                 val confirmationProxy = validNavDate?.let { date ->
                     navDates.firstOrNull { it > date }
                 }
-                val canProject = validShares != null &&
-                    item.unitNav?.let { it.isFinite() && it > 0.0 } == true &&
-                    confirmationProxy != null
-
-                FundLedgerEntry(
-                    id = "subscription:" + item.id,
+                FundLedgerTransaction(
                     code = code,
-                    type = FundLedgerEntryType.SUBSCRIPTION,
-                    effectiveDate = confirmationProxy,
-                    sharesDelta = if (canProject) validShares!! else 0.0,
-                    investorCashFlow = -item.amount,
-                    confirmed = canProject,
-                    estimated = true,
+                    sourceKey = "legacy-projection:subscription:${item.id}",
+                    type = "SUBSCRIPTION",
+                    requestDate = item.tradeDate?.take(10),
+                    effectiveDate = null,
+                    confirmationDate = null,
+                    amount = item.amount,
+                    fee = item.fee,
+                    unitNav = item.unitNav,
+                    sharesDelta = item.shares?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+                    cashFlow = -item.amount,
+                    status = "REVIEW_REQUIRED",
+                    isEstimated = true,
+                    source = "legacy-projection",
+                    note = if (confirmationProxy == null) "旧记录缺少可靠确认日期，待核验" else "旧记录日期仅供参考：$confirmationProxy；待核验"
                 )
             }
 
@@ -54,16 +54,23 @@ object FundLegacyLedgerAdapter {
                     ?: return@mapNotNull null
                 val date = item.reinvestDate?.takeIf { isDate(it) }
                     ?: return@mapNotNull null
-                FundLedgerEntry(
-                    id = "dividend-reinvestment:" + item.id,
+                FundLedgerTransaction(
                     code = code,
-                    type = FundLedgerEntryType.DIVIDEND_REINVESTMENT,
-                    effectiveDate = date,
+                    sourceKey = "legacy-projection:dividend:${item.id}",
+                    type = "DIVIDEND_REINVESTMENT",
+                    requestDate = item.exDate,
+                    effectiveDate = null,
+                    confirmationDate = null,
+                    amount = item.dividendAmount ?: 0.0,
+                    fee = 0.0,
+                    unitNav = item.reinvestNav,
                     sharesDelta = shares,
-                    investorCashFlow = 0.0,
-                    dividendAmount = item.dividendAmount?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
-                    confirmed = true,
-                    estimated = false,
+                    cashFlow = 0.0,
+                    dividendAmount = item.dividendAmount ?: 0.0,
+                    status = "REVIEW_REQUIRED",
+                    isEstimated = true,
+                    source = "legacy-projection",
+                    note = "旧分红再投资记录待核验；原日期参考：$date"
                 )
             }
 
@@ -71,14 +78,5 @@ object FundLegacyLedgerAdapter {
     }
 
     private fun isDate(value: String): Boolean =
-        runCatching {
-            val formatter = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-                .apply {
-                    isLenient = false
-                    timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
-                }
-            val position = java.text.ParsePosition(0)
-            val parsed = formatter.parse(value, position)
-            parsed != null && position.index == value.length && formatter.format(parsed) == value
-        }.getOrDefault(false)
+        runCatching { java.time.LocalDate.parse(value).toString() == value }.getOrDefault(false)
 }
