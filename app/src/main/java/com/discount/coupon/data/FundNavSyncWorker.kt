@@ -20,9 +20,11 @@ class FundNavSyncWorker(
         val dao = app.container.database.fundNavDao()
         val client = TiantianFundClient()
 
-        // 同步当前支持基金的完整历史净值，供成立以来及多年区间回溯使用。
-        // 不再从历史投资记录中自动添加已停用的基金
-        val codes = builtInFunds.map { it.code }.distinct()
+        // 同步内置基金，以及用户实际有投资流水的全部基金。
+        // 历史补录基金不能因为不在内置展示列表中而漏掉净值回溯。
+        val codes = (builtInFunds.map { it.code } + dao.investedCodes())
+            .filter { it.matches(Regex("\\d{6}")) }
+            .distinct()
 
         var updatedCount = 0
         var waitingForNav = 0
