@@ -177,7 +177,7 @@ class CouponRepository(
      *
      * 保留原来的简便录入方式，只需输入金额。
      * 根据中国时区的实际提交时间和 15:00 截止规则确定净值生效日。
-     * 当目标净值尚未公布时先保存金额，待后续同步到正确净值后再确认份额。
+     * 当目标净值尚未公布时先保存金额；公布后自动计算份额，下一已公布净值日进入持仓。
      */
     suspend fun addFundInvestment(code: String, amount: Double) {
         if (code.isBlank()) return
