@@ -88,18 +88,32 @@ class FundTradeDateTest {
     }
 
     @Test
-    fun findsNextPublishedDateForShareEffectiveness() {
+    fun findsImmediateNextWeekdayForShareEffectiveness() {
         val rows = listOf(
             FundNav("020602", "2026-12-21", 1.20, null, null),
+            FundNav("020602", "2026-12-22", 1.21, null, null),
             FundNav("020602", "2026-12-23", 1.22, null, null)
         )
         assertEquals(
-            "2026-12-23",
+            "2026-12-22",
             FundTradeDate.firstPublishedNavAfter(rows, "2026-12-21", "2026-12-23")?.navDate
         )
         assertEquals(
             null,
             FundTradeDate.firstPublishedNavAfter(rows, "2026-12-21", "2026-12-21")
+        )
+    }
+
+    @Test
+    fun missingImmediateWeekdayNavDoesNotSilentlyUseLaterNav() {
+        val rows = listOf(
+            FundNav("020602", "2026-12-21", 1.20, null, null),
+            // 12 月 22 日是工作日，但缺失；不能错误地把 23 日当作份额确定日。
+            FundNav("020602", "2026-12-23", 1.22, null, null)
+        )
+        assertEquals(
+            null,
+            FundTradeDate.firstPublishedNavAfter(rows, "2026-12-21", "2026-12-23")
         )
     }
 
