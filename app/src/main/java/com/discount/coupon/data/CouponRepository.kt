@@ -330,8 +330,6 @@ class CouponRepository(
             excludingId = item.id
         )
 
-        val now = System.currentTimeMillis()
-
         val validNav = item.unitNav?.takeIf {
             it > 0.0 && it.isFinite()
         }
