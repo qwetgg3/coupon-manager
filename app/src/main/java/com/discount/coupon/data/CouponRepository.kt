@@ -609,8 +609,8 @@ class CouponRepository(
     }
 
     /**
-     * 只有基金公司实际确认数据才进入真实份额。
-     * 历史补录的 REVIEW_REQUIRED 流水允许从这里重新核验，不使用旧估算份额。
+     * 这是可选的人工校正入口：若用户持有基金公司确认单，可用官方数据覆盖自动计价结果。
+     * 普通申购不需要调用此方法，公开净值公布后会由同步任务自动计价。
      */
     suspend fun confirmFundSubscription(
         sourceKey: String,
