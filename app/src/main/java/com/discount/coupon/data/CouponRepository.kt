@@ -373,7 +373,7 @@ class CouponRepository(
                 val now = System.currentTimeMillis()
                 val priced = current.copy(
                     effectiveDate = nav.navDate,
-                    confirmationDate = FundTradeDate.firstPublishedNavAfter(rows, nav.navDate, todayChina)?.navDate,
+                    confirmationDate = nav.navDate,
                     amount = investment.amount,
                     fee = investment.fee,
                     unitNav = nav.unitNav,
