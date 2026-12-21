@@ -406,9 +406,7 @@ class CouponRepository(
     /**
      * 修改基金投资金额.
      *
-     * 如果原记录有有效单位净值，则按新金额重新估算份额。
-     * 如果旧记录没有有效单位净值，则保留原有份额数据，
-     * 不凭空生成份额。
+     * 修改金额会清除旧净值和份额；后续由净值同步任务按原交易时间重新匹配公开净值并计价。
      */
     suspend fun updateFundInvestment(
         item: FundInvestment,
@@ -494,8 +492,8 @@ class CouponRepository(
      * substituted for a transaction date.
      */
     /**
-     * 分红权益只按权益登记日之前已经实际确认生效的份额计算。
-     * 不再使用“下一条净值日期”推测份额确认日；存在未确认/历史估算流水时转人工复核。
+     * 分红权益按权益登记日之前已经完成计价的份额计算。
+     * 待计价或旧数据无法可靠匹配时转人工复核，不使用创建时间推测份额生效日。
      */
     suspend fun recomputeDividendEntitlements(code: String) {
         val transactions = ledgerDao.getAllForCode(code)
