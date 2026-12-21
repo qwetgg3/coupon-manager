@@ -346,6 +346,65 @@ class CouponRepositoryTest {
     }
 
     @Test
+    fun dividendEligibilityUsesNextTradingDayShareConfirmationDate() = runBlocking {
+        // T 日 15:00 前申购：12 月 2 日净值计价，下一交易日 12 月 3 日确认份额。
+        db.fundLedgerTransactionDao().insertIgnore(
+            com.discount.coupon.data.FundLedgerTransaction(
+                code = "020602",
+                sourceKey = "pre-record-date-subscription",
+                type = "SUBSCRIPTION",
+                requestDate = "2026-12-02",
+                effectiveDate = "2026-12-02",
+                confirmationDate = "2026-12-03",
+                amount = 100.0,
+                unitNav = 1.0,
+                sharesDelta = 100.0,
+                cashFlow = -100.0,
+                status = "CONFIRMED",
+                source = "fund-company-confirmation"
+            )
+        )
+        // 登记日之后才确认的份额不得参与 12 月 4 日分红。
+        db.fundLedgerTransactionDao().insertIgnore(
+            com.discount.coupon.data.FundLedgerTransaction(
+                code = "020602",
+                sourceKey = "after-record-date-subscription",
+                type = "SUBSCRIPTION",
+                requestDate = "2026-12-04",
+                effectiveDate = "2026-12-04",
+                confirmationDate = "2026-12-07",
+                amount = 50.0,
+                unitNav = 1.0,
+                sharesDelta = 50.0,
+                cashFlow = -50.0,
+                status = "CONFIRMED",
+                source = "fund-company-confirmation"
+            )
+        )
+
+        repository.registerFundDividend(
+            code = "020602",
+            recordDate = "2026-12-04",
+            exDate = "2026-12-04",
+            amountPerShare = 0.10
+        )
+
+        val event = repository.fundDividends.first().single()
+        assertEquals("PENDING", event.status)
+        assertEquals(100.0, event.eligibleShares!!, 0.0)
+        assertEquals(10.0, event.dividendAmount!!, 0.0)
+        assertEquals(
+            100.0,
+            com.discount.coupon.data.FundLedgerV2Engine.holdingsAt(
+                "020602",
+                "2026-12-04",
+                db.fundLedgerTransactionDao().getAllForCode("020602")
+            ),
+            0.0
+        )
+    }
+
+    @Test
     fun dividendReinvestmentAddsSharesWithoutExternalCashFlow() = runBlocking {
         db.fundLedgerTransactionDao().insertIgnore(
             com.discount.coupon.data.FundLedgerTransaction(
