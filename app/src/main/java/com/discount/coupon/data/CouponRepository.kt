@@ -357,7 +357,7 @@ class CouponRepository(
 
                 val netAmount = investment.amount - investment.fee
                 require(netAmount > 0.0 && netAmount.isFinite()) { "扣除申购费用后的金额无效" }
-                val shares = roundFundShares(netAmount / nav.unitNav)
+                val shares = FundLedgerV2Engine.calculateSubscriptionShares(investment.amount, investment.fee, nav.unitNav)
                 require(shares > 0.0 && shares.isFinite()) { "按公布净值计算的申购份额无效" }
                 val now = System.currentTimeMillis()
                 val priced = current.copy(
