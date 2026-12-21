@@ -277,7 +277,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * 补录历史基金投入。
      *
      * 时间格式：yyyy-MM-dd HH:mm
-     * 净值和份额由 Repository 自动查询和估算。
+     * 净值公布后由 Repository 自动计算份额并确定后续持仓生效日。
      */
     fun addHistoricalFundInvestment(
         code: String,
