@@ -27,6 +27,10 @@ class FundLedgerV2EngineTest {
         isEstimated = estimated
     )
 
+    @Test fun subscriptionFeeIsDeductedFromSharesButIncludedInCashCost() {
+        assertEquals(80.0, FundLedgerV2Engine.calculateSubscriptionShares(100.0, 5.0, 1.1875), 0.0)
+    }
+
     @Test fun pendingSubscriptionDoesNotBecomePositionButCashIsVisible() {
         val row = subscription(status = "PENDING", date = null, shares = 0.0)
         val result = FundLedgerV2Engine.snapshot("020602", "2026-01-08", listOf(row), 1.1)
