@@ -453,7 +453,11 @@ fun FundDetailScreen(
             }
 
             val pendingSubscriptions = ledgerForFund.filter {
-                it.type == "SUBSCRIPTION" && it.status == "PENDING" && !it.isEstimated
+                it.type == "SUBSCRIPTION" && (
+                    (it.status == "PENDING" && !it.isEstimated) ||
+                        (it.status == "REVIEW_REQUIRED" && it.isEstimated &&
+                            it.source in setOf("historical-backtrace", "historical-reset", "legacy-migration", "legacy-projection", "legacy-backup"))
+                    )
             }
             if (pendingSubscriptions.isNotEmpty()) {
                 Surface(
@@ -463,8 +467,8 @@ fun FundDetailScreen(
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7791F).copy(alpha = 0.28f)),
                 ) {
                     Column(Modifier.then(rememberGlassLight(Color(0xFFB7791F))).padding(16.dp)) {
-                        Text("待确认申购", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("待基金公司公布实际确认数据；暂不计入真实持仓。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
+                        Text("申购确认与历史核验", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("新申购等待基金公司确认；历史补录可重新录入官方确认数据。未确认份额不会计入真实持仓。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
                         pendingSubscriptions.forEach { row ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -472,9 +476,14 @@ fun FundDetailScreen(
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text("¥${DateUtils.money(row.amount)}", color = Color(0xFF236BC2), fontWeight = FontWeight.Bold)
-                                    Text(row.requestDate ?: "申请日期待核验", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
+                                    Text(
+                                        (row.requestDate ?: "申请日期待核验") +
+                                            if (row.status == "REVIEW_REQUIRED") " · 历史补录待核验" else " · 新申购待确认",
+                                        color = Color(0xFF71829A),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
                                 }
-                                TextButton(onClick = { confirmingSubscription = row }) { Text("录入确认") }
+                                TextButton(onClick = { confirmingSubscription = row }) { Text("录入实际确认") }
                             }
                         }
                     }
