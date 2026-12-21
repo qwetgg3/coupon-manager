@@ -23,9 +23,9 @@ class HomeUiTest {
 
     @Test
     fun homeShowsSummaryAndPrimaryActions() {
-        rule.onNodeWithText("未使用优惠券", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("未使用").assertIsDisplayed()
-        rule.onNodeWithText("已使用").assertIsDisplayed()
+        rule.onNodeWithText("待使用", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("待使用").assertIsDisplayed()
+        rule.onNodeWithText("已使用/过期").assertIsDisplayed()
         rule.onNodeWithText("添加优惠券").assertIsDisplayed()
         rule.onNodeWithText("首页").assertIsDisplayed()
         rule.onNodeWithText("省钱").assertIsDisplayed()
