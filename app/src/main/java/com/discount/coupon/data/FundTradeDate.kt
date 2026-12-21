@@ -5,6 +5,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
+import java.time.LocalDate
 
 /**
  * Mutual-fund subscription cutoff uses China Standard Time, regardless of the phone's timezone.
@@ -35,6 +36,34 @@ object FundTradeDate {
         return SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
             timeZone = chinaTimeZone
         }.format(calendar.time)
+    }
+
+    /**
+     * 查找目标日期及之后第一个已经公布的有效净值日。
+     * 仅接受不晚于中国当前日期的记录：目标日就是今天但净值尚未公布时，
+     * 不会拿未来交易日的净值顶替；目标日已过去且属于休市日时，可顺延到首个已公布净值日。
+     */
+    fun firstPublishedNavOnOrAfter(
+        rows: List<FundNav>,
+        effectiveDate: String,
+        todayChina: String
+    ): FundNav? {
+        val target = runCatching { LocalDate.parse(effectiveDate) }.getOrNull()
+            ?: throw IllegalArgumentException("目标净值日期格式错误")
+        val today = runCatching { LocalDate.parse(todayChina) }.getOrNull()
+            ?: throw IllegalArgumentException("当前日期格式错误")
+        if (target.isAfter(today)) return null
+
+        return rows.asSequence()
+            .filter { row ->
+                val date = runCatching { LocalDate.parse(row.navDate) }.getOrNull()
+                date != null &&
+                    !date.isBefore(target) &&
+                    !date.isAfter(today) &&
+                    row.unitNav > 0.0 &&
+                    row.unitNav.isFinite()
+            }
+            .minByOrNull { it.navDate }
     }
 
     fun isWeekend(date: String): Boolean {
