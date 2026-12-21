@@ -40,15 +40,29 @@ class FundTradeDateTest {
     }
 
     @Test
-    fun missingPastNavDateIsTreatedAsNonTradingDayAndUsesFirstLaterPublishedNav() {
+    fun missingPastNavDateDoesNotSilentlyUseNextPublishedDate() {
         val rows = listOf(
             FundNav("020602", "2026-10-08", 1.20, null, null),
             FundNav("020602", "2026-10-09", 1.21, null, null)
         )
         assertEquals(
-            "2026-10-08",
-            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-10-06", "2026-10-09")?.navDate
+            null,
+            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-10-06", "2026-10-09")
         )
+    }
+
+    @Test
+    fun subscriptionPricingUsesTradeDateNavNotFollowingDayNav() {
+        val rows = listOf(
+            FundNav("008136", "2026-12-10", 1.1276, null, null),
+            FundNav("008136", "2026-12-09", 1.1265, null, null)
+        )
+        val pricingNav = FundTradeDate.firstPublishedNavOnOrAfter(
+            rows, "2026-12-09", "2026-12-10"
+        )
+        assertEquals("2026-12-09", pricingNav?.navDate)
+        assertEquals(1.1265, pricingNav?.unitNav ?: 0.0, 0.0)
+        assertEquals(17.75, FundLedgerV2Engine.calculateSubscriptionShares(20.0, 0.0, pricingNav!!.unitNav), 0.0)
     }
 
     @Test
