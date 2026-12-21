@@ -74,7 +74,7 @@ object FundLegacyLedgerAdapter {
                 )
             }
 
-        return investmentEntries + dividendEntries
+        return (investmentEntries + dividendEntries).toList()
     }
 
     private fun isDate(value: String): Boolean =
