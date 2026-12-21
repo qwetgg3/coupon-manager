@@ -41,6 +41,7 @@ class CouponRepositoryTest {
             db.fundInvestmentDao(),
             db.fundDividendDao(),
             db.fundNavDao(),
+            db.fundLedgerTransactionDao(),
             context,
         )
     }
