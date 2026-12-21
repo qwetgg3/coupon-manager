@@ -18,8 +18,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FundNav::class,
         FundDividend::class,
         FundLedgerTransaction::class,
+        FundCatalog::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -39,6 +40,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun fundDividendDao(): FundDividendDao
 
     abstract fun fundLedgerTransactionDao(): FundLedgerTransactionDao
+
+    abstract fun fundCatalogDao(): FundCatalogDao
 
     companion object {
 
@@ -306,6 +309,25 @@ abstract class AppDatabase : RoomDatabase() {
                 )
             }
         }
+        internal val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `fund_catalog` (" +
+                        "`code` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`tag` TEXT NOT NULL, " +
+                        "`isBuiltIn` INTEGER NOT NULL, " +
+                        "`addedAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`code`))"
+                )
+                db.execSQL(
+                    "INSERT OR IGNORE INTO `fund_catalog` (`code`, `name`, `tag`, `isBuiltIn`, `addedAt`) VALUES " +
+                        "('020602', '易方达中证红利低波动ETF联接发起式A', '红利低波', 1, 0), " +
+                        "('008163', '南方标普中国A股大盘红利低波50ETF联接A', 'ETF联接', 1, 0)"
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
@@ -327,6 +349,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_12_13,
                     MIGRATION_13_14,
                     MIGRATION_14_15,
+                    MIGRATION_15_16,
                 )
                 .build()
     }
