@@ -50,19 +50,19 @@ class FundTradeDateTest {
         )
         assertEquals(
             "2026-12-21",
-            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-12-21", "2026-12-22")?.navDate
+            FundTradeDate.exactPublishedNav(rows, "2026-12-21", "2026-12-22")?.navDate
         )
     }
 
     @Test
-    fun missingCalendarDateUsesNextPublishedNavDate() {
+    fun missingCalendarDateDoesNotAutoSkipWithoutVerification() {
         val rows = listOf(
             FundNav("020602", "2026-10-08", 1.20, null, null),
             FundNav("020602", "2026-10-09", 1.21, null, null)
         )
         assertEquals(
-            "2026-10-08",
-            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-10-06", "2026-10-09")?.navDate
+            null,
+            FundTradeDate.exactPublishedNav(rows, "2026-10-06", "2026-10-09")
         )
     }
 
@@ -72,7 +72,7 @@ class FundTradeDateTest {
             FundNav("008136", "2026-12-10", 1.1276, null, null),
             FundNav("008136", "2026-12-09", 1.1265, null, null)
         )
-        val pricingNav = FundTradeDate.firstPublishedNavOnOrAfter(
+        val pricingNav = FundTradeDate.exactPublishedNav(
             rows, "2026-12-09", "2026-12-10"
         )
         assertEquals("2026-12-09", pricingNav?.navDate)
@@ -87,7 +87,7 @@ class FundTradeDateTest {
         )
         assertEquals(
             null,
-            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-12-21", "2026-12-21")
+            FundTradeDate.exactPublishedNav(rows, "2026-12-21", "2026-12-21")
         )
     }
 
@@ -98,7 +98,7 @@ class FundTradeDateTest {
         )
         assertEquals(
             null,
-            FundTradeDate.firstPublishedNavOnOrAfter(rows, "2026-12-22", "2026-12-21")
+            FundTradeDate.exactPublishedNav(rows, "2026-12-22", "2026-12-21")
         )
     }
 
