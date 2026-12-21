@@ -232,7 +232,7 @@ abstract class AppDatabase : RoomDatabase() {
                         "`confirmationDate` = NULL, `unitNav` = NULL, `sharesDelta` = 0.0, " +
                         "`fee` = 0.0, `status` = 'REVIEW_REQUIRED', `isEstimated` = 1, " +
                         "`source` = 'historical-reset', " +
-                        "`note` = '旧版本自动计价日期需复核；仅保留金额和原始申请日期，按严格净值日期重新计价', " +
+                        "`note` = '旧版本自动计价日期需复核；仅保留金额和原始申请日期，按净值序列重新计价', " +
                         "`updatedAt` = strftime('%s','now') * 1000 " +
                         "WHERE `type` = 'SUBSCRIPTION' AND `status` = 'PRICED' " +
                         "AND `source` = 'published-nav-pricing'"
@@ -248,6 +248,20 @@ abstract class AppDatabase : RoomDatabase() {
                         "AND l.`type` = 'SUBSCRIPTION' " +
                         "AND l.`source` = 'historical-reset' " +
                         "AND l.`status` = 'REVIEW_REQUIRED')"
+                )
+                // Previously calculated pending dividend entitlements may have used the
+                // invalidated subscription shares. Clear them until the ledger is repriced.
+                db.execSQL(
+                    "UPDATE `fund_dividends` SET `eligibleShares` = NULL, " +
+                        "`dividendAmount` = NULL, `status` = 'REVIEW_REQUIRED' " +
+                        "WHERE `status` IN ('PENDING', 'REVIEW_REQUIRED') " +
+                        "AND EXISTS (" +
+                        "SELECT 1 FROM `fund_ledger_transactions` l " +
+                        "WHERE l.`code` = `fund_dividends`.`code` " +
+                        "AND l.`type` = 'SUBSCRIPTION' " +
+                        "AND l.`source` = 'historical-reset' " +
+                        "AND l.`status` = 'REVIEW_REQUIRED' " +
+                        "AND (l.`requestDate` IS NULL OR l.`requestDate` <= `fund_dividends`.`recordDate`))"
                 )
             }
         }
