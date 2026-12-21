@@ -19,7 +19,6 @@ class FundNavSyncWorker(
         val app = applicationContext as DiscountApp
         val dao = app.container.database.fundNavDao()
         val client = TiantianFundClient()
-        val investmentDao = app.container.database.fundInvestmentDao()
         val dividendDao = app.container.database.fundDividendDao()
 
         // 同步当前支持基金的完整历史净值，供成立以来及多年区间回溯使用。
@@ -49,34 +48,14 @@ class FundNavSyncWorker(
                 dao.upsertAll(rows)
                 updatedCount += rows.size
 
-                // 每次净值刷新都重新检查待确认记录。目标日尚未公布时继续等待；
-                // 已过去的休市日则识别之后首个实际公布净值的日期，不推算份额。
-                investmentDao.getPendingPricing()
-                    .filter { it.code == code }
-                    .forEach { item ->
-                        val effectiveDate = runCatching {
-                            FundTradeDate.effectiveNavDate(item.tradeDate ?: return@forEach)
-                        }.getOrNull() ?: return@forEach
-                        val todayChina = java.time.LocalDate.now(
-                            java.time.ZoneId.of("Asia/Shanghai")
-                        ).toString()
-                        val matchedNav = FundTradeDate.firstPublishedNavOnOrAfter(
-                            rows,
-                            effectiveDate,
-                            todayChina
-                        )
-                        if (matchedNav != null) {
-                            // 只记录已公布的候选净值日期；不按金额/净值推算并确认份额。
-                            // 实际份额仍须以基金公司确认结果为准。
-                            investmentDao.updateNavCandidate(
-                                item.id,
-                                matchedNav.unitNav,
-                                matchedNav.navDate
-                            )
-                        }
-                    }
+                // 每次刷新都重新识别已公布净值；净值出现后立即完成申购计价并生成份额。
+                // 对于当天尚未公布的净值保持等待，不使用未来净值或静态节假日表。
+                val todayChina = java.time.LocalDate.now(
+                    java.time.ZoneId.of("Asia/Shanghai")
+                ).toString()
+                app.container.repository.pricePendingFundInvestments(code, rows, todayChina)
 
-                // 与前台录入、修改、删除共用同一套权益计算规则，避免后台同步覆盖核验结果。
+                // 重新计算权益登记日持仓，避免后台同步覆盖核验结果。
                 app.container.repository.recomputeDividendEntitlements(code)
 
                 Log.i(
