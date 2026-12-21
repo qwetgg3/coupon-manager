@@ -207,7 +207,7 @@ class CouponRepository(
                 (candidate.navDate == effectiveDate || FundTradeDate.isWeekend(effectiveDate))
         }
 
-        val shares = nav?.let { rounded / it.unitNav }?.takeIf {
+        val shares = nav?.let { roundFundShares(rounded / it.unitNav) }?.takeIf {
             it > 0.0 && it.isFinite()
         }
 
@@ -311,7 +311,7 @@ class CouponRepository(
 
         // 默认无申购费；以后可以根据实际费用扩展。
         val fee = 0.0
-        val shares = (rounded - fee) / nav.unitNav
+        val shares = roundFundShares((rounded - fee) / nav.unitNav)
 
         if (shares <= 0.0 || shares.isNaN() || shares.isInfinite()) {
             throw IllegalArgumentException("历史份额计算失败")
@@ -391,7 +391,7 @@ class CouponRepository(
         }
 
         val updatedShares = validNav?.let {
-            (rounded - item.fee.coerceAtLeast(0.0)) / it
+            roundFundShares((rounded - item.fee.coerceAtLeast(0.0)) / it)
         }?.takeIf {
             it > 0.0 && it.isFinite()
         }
