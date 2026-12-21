@@ -308,6 +308,16 @@ class CouponRepository(
             refreshFundActual(code, now)
         }
 
+        // 先用本地已缓存的完整历史净值立即回溯计价；不能等下一次定时任务。
+        val cachedHistory = navDao.history(code)
+        if (cachedHistory.isNotEmpty()) {
+            val todayChina = java.time.LocalDate.now(
+                java.time.ZoneId.of("Asia/Shanghai")
+            ).toString()
+            pricePendingFundInvestments(code, cachedHistory, todayChina)
+        }
+        // 同时触发联网补齐该基金历史净值；同步任务会覆盖全部实际持有基金代码。
+        FundNavSyncWorker.refreshNow(context)
         recomputeDividendEntitlements(code)
     }
 
