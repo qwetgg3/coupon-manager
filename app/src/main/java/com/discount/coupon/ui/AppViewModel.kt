@@ -33,6 +33,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContainer = (application as DiscountApp).container
     private val repository = appContainer.repository
+    private val activeFundWriteKeys = mutableSetOf<String>()
 
 
     val fundLedgerTransactions = appContainer.database.fundLedgerTransactionDao().observeAll().stateIn(
@@ -252,14 +253,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun addFundInvestment(code: String, amount: Double) {
         if (amount <= 0 || amount.isNaN() || amount.isInfinite()) return
-
+        val operationKey = "subscription:$code:$amount"
+        if (!activeFundWriteKeys.add(operationKey)) {
+            message = "该笔申购正在提交，请勿重复点击"
+            return
+        }
         viewModelScope.launch {
-            runCatching {
-                repository.addFundInvestment(code, amount)
-            }.onSuccess {
-                message = "已为 $code 投入 ¥${DateUtils.money(amount)}，实际投资额已累加"
-            }.onFailure {
-                message = it.message ?: "无法投资"
+            try {
+                runCatching {
+                    repository.addFundInvestment(code, amount)
+                }.onSuccess {
+                    message = "已为 $code 投入 ¥${DateUtils.money(amount)}，等待对应净值公布后自动计价"
+                }.onFailure {
+                    message = it.message ?: "无法投资"
+                }
+            } finally {
+                activeFundWriteKeys.remove(operationKey)
             }
         }
     }
@@ -280,17 +289,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
+        val operationKey = "historical:$code:$amount:$tradeDateTime"
+        if (!activeFundWriteKeys.add(operationKey)) {
+            message = "这笔历史记录正在提交，请勿重复点击"
+            return
+        }
         viewModelScope.launch {
-            runCatching {
-                repository.addHistoricalFundInvestment(
-                    code = code,
-                    amount = amount,
-                    tradeDateTime = tradeDateTime
-                )
-            }.onSuccess {
-                message = "已补录 $code 历史投入 ¥${DateUtils.money(amount)}，份额已自动估算"
-            }.onFailure {
-                message = it.message ?: "历史投入补录失败"
+            try {
+                runCatching {
+                    repository.addHistoricalFundInvestment(
+                        code = code,
+                        amount = amount,
+                        tradeDateTime = tradeDateTime
+                    )
+                }.onSuccess {
+                    message = "已补录 $code 历史投入 ¥${DateUtils.money(amount)}，等待对应历史净值自动计价"
+                }.onFailure {
+                    message = it.message ?: "历史投入补录失败"
+                }
+            } finally {
+                activeFundWriteKeys.remove(operationKey)
             }
         }
     }
