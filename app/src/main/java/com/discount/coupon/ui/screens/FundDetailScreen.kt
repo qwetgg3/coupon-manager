@@ -142,7 +142,7 @@ fun FundDetailScreen(
             isLenient = false
         }
 
-        val datedRecords = pricedRecords.mapNotNull { item ->
+        val datedRecords = records.mapNotNull { item ->
             val tradeDateText = item.tradeDate?.takeIf {
                 it.isNotBlank()
             }
@@ -205,16 +205,15 @@ fun FundDetailScreen(
                 it.shares ?: 0.0
             }
 
-            val cost = eligible.sumOf {
-                it.amount
-            }
+            val cost = eligible.sumOf { item -> when (item.transactionType) { "BUY" -> item.amount; "REINVEST_DIVIDEND" -> item.dividendAmount; else -> 0.0 } }
+            val cashDividends = eligible.filter { it.transactionType == "CASH_DIVIDEND" }.sumOf { it.dividendAmount }
 
             if (shares <= 0.0 || !shares.isFinite()) {
                 return@mapNotNull null
             }
 
             nav.navDate to roundCents(
-                shares * nav.unitNav - cost
+                shares * nav.unitNav + cashDividends - cost
             )
         }
     }
