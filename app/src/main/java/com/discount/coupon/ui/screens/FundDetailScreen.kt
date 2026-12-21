@@ -118,10 +118,6 @@ fun FundDetailScreen(
         ledgerForFund.filter { it.type == "DIVIDEND_REINVESTMENT" && it.status == "CONFIRMED" }
     }
     val cumulativeDividend = confirmedDividends.sumOf { it.dividendAmount }
-    val totalInvestedCost = roundCents(
-        ledgerForFund.filter { it.type == "SUBSCRIPTION" && it.status in setOf("PRICED", "CONFIRMED") && !it.isEstimated }
-            .sumOf { it.amount }
-    )
     val pricedRecords = remember(records) {
         records.filter {
             val shares = it.shares
@@ -142,9 +138,10 @@ fun FundDetailScreen(
             )
         }.getOrNull()
     }
+    val totalInvestedCost = roundCents(currentLedgerSnapshot?.grossSubscriptions ?: 0.0)
     val totalShares = currentLedgerSnapshot?.confirmedShares ?: 0.0
     val reinvestedShares = confirmedDividends
-        .filter { !it.effectiveDate.isNullOrBlank() && latestNav != null && it.effectiveDate <= latestNav.navDate }
+        .filter { !it.effectiveDate.isNullOrBlank() && latestNav != null && (it.confirmationDate ?: it.effectiveDate) <= latestNav.navDate }
         .sumOf { it.sharesDelta }
 
     val estimatedMarketValue = currentLedgerSnapshot?.marketValue
@@ -453,6 +450,7 @@ fun FundDetailScreen(
             val pendingSubscriptions = ledgerForFund.filter {
                 it.type == "SUBSCRIPTION" && (
                     (it.status == "PENDING" && !it.isEstimated) ||
+                        (it.status == "PRICED" && it.confirmationDate == null && !it.isEstimated) ||
                         (it.status == "REVIEW_REQUIRED" && it.isEstimated &&
                             it.source in setOf("historical-backtrace", "historical-reset", "legacy-migration", "legacy-projection", "legacy-backup"))
                     )
@@ -476,7 +474,11 @@ fun FundDetailScreen(
                                     Text("¥${DateUtils.money(row.amount)}", color = Color(0xFF236BC2), fontWeight = FontWeight.Bold)
                                     Text(
                                         (row.requestDate ?: "申请日期待核验") +
-                                            if (row.source == "historical-backtrace") " · 历史投入等待净值" else " · 等待申购净值公布",
+                                            when {
+                                                row.status == "PRICED" -> " · 已按申购日净值计价，等待份额生效"
+                                                row.source == "historical-backtrace" -> " · 历史投入等待净值"
+                                                else -> " · 等待申购净值公布"
+                                            },
                                         color = Color(0xFF71829A),
                                         style = MaterialTheme.typography.labelSmall
                                     )
@@ -683,7 +685,12 @@ fun FundDetailScreen(
                         Text("还没有投资记录，点击上方「记录本次投资」录入金额。", color = Color(0xFF5D718B), style = MaterialTheme.typography.bodySmall)
                     } else {
                         records.forEachIndexed { index, item ->
-                            val ledgerItem = ledgerForFund.firstOrNull { it.sourceKey == "investment:${item.id}" || it.sourceKey == "legacy-investment:${item.id}" }
+                            val ledgerItem = ledgerForFund.firstOrNull {
+                                it.sourceKey == "investment:${item.id}" ||
+                                    it.sourceKey == "legacy-investment:${item.id}" ||
+                                    it.sourceKey == "legacy-projection:subscription:${item.id}" ||
+                                    it.sourceKey == "backup-investment:${item.id}:${item.createdAt}"
+                            }
                             val isPriced = ledgerItem != null && ledgerItem.status in setOf("PRICED", "CONFIRMED") && !ledgerItem.isEstimated
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
