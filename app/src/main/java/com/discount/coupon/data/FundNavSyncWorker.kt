@@ -19,7 +19,6 @@ class FundNavSyncWorker(
         val app = applicationContext as DiscountApp
         val dao = app.container.database.fundNavDao()
         val client = TiantianFundClient()
-        val dividendDao = app.container.database.fundDividendDao()
 
         // 同步当前支持基金的完整历史净值，供成立以来及多年区间回溯使用。
         // 不再从历史投资记录中自动添加已停用的基金
