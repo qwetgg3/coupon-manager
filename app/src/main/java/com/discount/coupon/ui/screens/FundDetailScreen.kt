@@ -121,7 +121,7 @@ fun FundDetailScreen(
     }
 
     val estimatedReturnRate =
-        if (totalInvestedCost > 0.0 && estimatedProfitLoss != null) {
+        if (pricedCost > 0.0 && estimatedProfitLoss != null) {
             estimatedProfitLoss / pricedCost * 100.0
         } else {
             null
@@ -131,7 +131,7 @@ fun FundDetailScreen(
 
     // 按历史净值日回算当时已投入的份额和估算盈亏。
     // 历史补录沿用 Repository 的 15:00 截止规则。
-    val profitHistory = remember(navHistory, pricedRecords) {
+    val profitHistory = remember(navHistory, records) {
         val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             .apply { isLenient = false }
 
@@ -205,7 +205,7 @@ fun FundDetailScreen(
                 it.shares ?: 0.0
             }
 
-            val cost = eligible.sumOf { item -> when (item.transactionType) { "BUY" -> item.amount; "REINVEST_DIVIDEND" -> item.dividendAmount; else -> 0.0 } }
+            val cost = eligible.filter { it.transactionType == "BUY" && it.shares?.let { shares -> shares.isFinite() && shares > 0.0 } == true }.sumOf { it.amount }
             val cashDividends = eligible.filter { it.transactionType == "CASH_DIVIDEND" }.sumOf { it.dividendAmount }
 
             if (shares <= 0.0 || !shares.isFinite()) {
@@ -327,7 +327,7 @@ fun FundDetailScreen(
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "累计投入 ¥${DateUtils.money(totalInvestedCost)}",
+                            "实际买入支出 ¥${DateUtils.money(totalInvestedCost)}",
                             color = Color(0xFF405A78),
                             style = MaterialTheme.typography.labelMedium,
                         )
@@ -492,7 +492,7 @@ fun FundDetailScreen(
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FundDetailMetric("累计投入成本", "¥${DateUtils.money(totalInvestedCost)}", Color(0xFF3985C8), Modifier.weight(1f))
+                        FundDetailMetric("实际买入支出", "¥${DateUtils.money(totalInvestedCost)}", Color(0xFF3985C8), Modifier.weight(1f))
                         FundDetailMetric("可估算市值", estimatedMarketValue?.let { "¥${DateUtils.money(it)}" } ?: "--", Color(0xFF7655C9), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(10.dp))
