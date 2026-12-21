@@ -321,6 +321,19 @@ class CouponRepositoryTest {
                 "fee": 0.0,
                 "isEstimated": false
               }],
+              "fundDividends": [{
+                "id": 3,
+                "code": "020602",
+                "eventKey": "020602|2026-12-18",
+                "recordDate": "2026-12-18",
+                "exDate": "2026-12-18",
+                "amountPerShare": 0.10,
+                "eligibleShares": 80.0,
+                "dividendAmount": 8.0,
+                "status": "PENDING",
+                "source": "backup",
+                "createdAt": 1797605940000
+              }],
               "fundLedgerTransactions": [{
                 "id": 9,
                 "code": "020602",
@@ -357,6 +370,10 @@ class CouponRepositoryTest {
         assertEquals(null, importedInvestment.navDate)
         assertEquals(null, importedInvestment.shares)
         assertEquals(true, importedInvestment.isEstimated)
+        val importedDividend = repository.fundDividends.first().single()
+        assertEquals("REVIEW_REQUIRED", importedDividend.status)
+        assertEquals(null, importedDividend.eligibleShares)
+        assertEquals(null, importedDividend.dividendAmount)
 
         repository.pricePendingFundInvestments(
             "020602",
@@ -367,6 +384,19 @@ class CouponRepositoryTest {
         assertEquals("PRICED", repriced.status)
         assertEquals("2026-12-18", repriced.effectiveDate)
         assertEquals(76.92, repriced.sharesDelta, 0.01)
+
+        repository.pricePendingFundInvestments(
+            "020602",
+            listOf(
+                FundNav("020602", "2026-12-18", 1.30, null, null),
+                FundNav("020602", "2026-12-21", 1.31, null, null)
+            ),
+            "2026-12-21"
+        )
+        val recalculatedDividend = repository.fundDividends.first().single()
+        assertEquals("PENDING", recalculatedDividend.status)
+        assertEquals(0.0, recalculatedDividend.eligibleShares!!, 0.0)
+        assertEquals(0.0, recalculatedDividend.dividendAmount!!, 0.0)
     }
 
     @Test
