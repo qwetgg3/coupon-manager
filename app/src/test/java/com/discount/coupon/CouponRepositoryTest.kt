@@ -217,7 +217,10 @@ class CouponRepositoryTest {
     @Test
     fun failedBackupImageRestoreKeepsExistingDatabaseAndImages() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val oldImagePath = ImageStore.restoreBackupBytes(context, byteArrayOf(1, 2, 3))
+        val oldImageFile = java.io.File(context.cacheDir, "existing-coupon-image.jpg").apply {
+            writeBytes(byteArrayOf(1, 2, 3))
+        }
+        val oldImagePath = oldImageFile.absolutePath
         repository.add(
             Coupon(
                 platform = "美团",
