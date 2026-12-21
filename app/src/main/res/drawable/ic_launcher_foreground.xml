@@ -5,6 +5,8 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
+    <group android:scaleX="0.72" android:scaleY="0.72" android:pivotX="54" android:pivotY="54">
+
     <!-- Floating coupon tickets behind the mascot -->
     <path android:fillColor="#FFB52E" android:pathData="M17,25 L42,17 L47,34 L20,43 Z" />
     <path android:fillColor="#FFC84A" android:pathData="M61,16 L87,24 L82,44 L57,35 Z" />
@@ -79,4 +81,5 @@
     <path android:fillColor="#FFFFFF" android:pathData="M88,53 L90,58 L95,60 L90,62 L88,67 L86,62 L81,60 L86,58 Z" />
     <path android:fillColor="#FFE78A" android:pathData="M25,83 L27,87 L31,89 L27,91 L25,95 L23,91 L19,89 L23,87 Z" />
     <path android:fillColor="#FFFFFF" android:pathData="M80,17 L82,21 L86,23 L82,25 L80,29 L78,25 L74,23 L78,21 Z" />
+    </group>
 </vector>
