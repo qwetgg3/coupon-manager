@@ -117,12 +117,12 @@ fun FundDetailScreen(
         ?.let { totalShares * it }
 
     val estimatedProfitLoss = estimatedMarketValue?.let {
-        roundCents(it - pricedCost)
+        roundCents(it + records.filter { r -> r.transactionType == "CASH_DIVIDEND" }.sumOf { r -> r.dividendAmount } - totalInvestedCost)
     }
 
     val estimatedReturnRate =
         if (pricedCost > 0.0 && estimatedProfitLoss != null) {
-            estimatedProfitLoss / pricedCost * 100.0
+            estimatedProfitLoss / totalInvestedCost * 100.0
         } else {
             null
         }
