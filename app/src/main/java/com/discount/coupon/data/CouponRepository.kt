@@ -397,48 +397,52 @@ class CouponRepository(
         requirePositiveAmount(amount)
         val rounded = roundCents(amount)
         require(rounded > 0.0) { "金额至少为 ¥0.01" }
-        checkFundLimit(item.code, rounded, excludingId = item.id)
-
+        val now = System.currentTimeMillis()
         val sourceKeys = listOf(
             "investment:${item.id}",
             "legacy-investment:${item.id}",
-            "legacy-projection:subscription:${item.id}"
+            "legacy-projection:subscription:${item.id}",
+            "backup-investment:${item.id}:${item.createdAt}"
         )
-        val ledgerRows = sourceKeys.mapNotNull { ledgerDao.findBySourceKey(it) }
-        require(ledgerRows.none { it.status in setOf("PRICED", "CONFIRMED") && !it.isEstimated }) {
-            "该笔记录已有基金公司确认流水，不能直接修改；请通过账务调整处理"
-        }
-
-        val now = System.currentTimeMillis()
-        investmentDao.update(
-            item.copy(
-                amount = rounded,
-                unitNav = null,
-                navDate = null,
-                shares = null,
-                fee = 0.0,
-                isEstimated = true
-            )
-        )
-        ledgerRows.forEach { row ->
-            val isPendingNewPurchase = row.source == "new-investment" && row.status == "PENDING"
-            ledgerDao.update(
-                row.copy(
-                    requestDate = item.tradeDate?.take(10) ?: row.requestDate,
-                    effectiveDate = null,
-                    confirmationDate = null,
+        database.withTransaction {
+            checkFundLimit(item.code, rounded, excludingId = item.id)
+            val ledgerRows = sourceKeys.mapNotNull { ledgerDao.findBySourceKey(it) }
+            require(ledgerRows.none { it.status in setOf("PRICED", "CONFIRMED") && !it.isEstimated }) {
+                "该笔记录已完成净值计价，不能直接修改；请通过账务调整处理"
+            }
+            val isPendingNewPurchase = ledgerRows.any {
+                it.source == "new-investment" && it.status == "PENDING"
+            }
+            investmentDao.update(
+                item.copy(
                     amount = rounded,
-                    fee = 0.0,
                     unitNav = null,
-                    sharesDelta = 0.0,
-                    cashFlow = -rounded,
-                    status = if (isPendingNewPurchase) "PENDING" else "REVIEW_REQUIRED",
-                    isEstimated = !isPendingNewPurchase,
-                    source = if (isPendingNewPurchase) row.source else "historical-reset",
-                    note = "金额已修改；旧净值和份额基数已清除，需按新规则重新核验",
-                    updatedAt = now
+                    navDate = null,
+                    shares = null,
+                    fee = 0.0,
+                    isEstimated = !isPendingNewPurchase
                 )
             )
+            ledgerRows.forEach { row ->
+                val keepPending = row.source == "new-investment" && row.status == "PENDING"
+                ledgerDao.update(
+                    row.copy(
+                        requestDate = item.tradeDate?.take(10) ?: row.requestDate,
+                        effectiveDate = null,
+                        confirmationDate = null,
+                        amount = rounded,
+                        fee = 0.0,
+                        unitNav = null,
+                        sharesDelta = 0.0,
+                        cashFlow = -rounded,
+                        status = if (keepPending) "PENDING" else "REVIEW_REQUIRED",
+                        isEstimated = !keepPending,
+                        source = if (keepPending) row.source else "historical-reset",
+                        note = "金额已修改；原净值和份额已清除，等待按对应已公布净值重新计价",
+                        updatedAt = now
+                    )
+                )
+            }
         }
         refreshFundActual(item.code, now)
         recomputeDividendEntitlements(item.code)
@@ -448,14 +452,17 @@ class CouponRepository(
         val sourceKeys = listOf(
             "investment:${item.id}",
             "legacy-investment:${item.id}",
-            "legacy-projection:subscription:${item.id}"
+            "legacy-projection:subscription:${item.id}",
+            "backup-investment:${item.id}:${item.createdAt}"
         )
-        val ledgerRows = sourceKeys.mapNotNull { ledgerDao.findBySourceKey(it) }
-        require(ledgerRows.none { it.status in setOf("CONFIRMED", "PRICED") && !it.isEstimated }) {
-            "该笔记录已有基金公司确认流水，不能直接删除"
+        database.withTransaction {
+            val ledgerRows = sourceKeys.mapNotNull { ledgerDao.findBySourceKey(it) }
+            require(ledgerRows.none { it.status in setOf("CONFIRMED", "PRICED") && !it.isEstimated }) {
+                "该笔记录已完成净值计价，不能直接删除"
+            }
+            investmentDao.deleteById(item.id)
+            ledgerDao.deleteUnconfirmedBySourceKeys(sourceKeys)
         }
-        investmentDao.deleteById(item.id)
-        ledgerDao.deleteUnconfirmedBySourceKeys(sourceKeys)
         refreshFundActual(item.code, System.currentTimeMillis())
         recomputeDividendEntitlements(item.code)
     }
