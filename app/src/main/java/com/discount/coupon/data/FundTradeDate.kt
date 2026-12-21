@@ -15,6 +15,13 @@ object FundTradeDate {
     private val chinaTimeZone = TimeZone.getTimeZone("Asia/Shanghai")
 
     fun effectiveNavDate(tradeDateTime: String): String {
+        // 兼容旧版投资记录：历史数据可能只保存 yyyy-MM-dd，没有时分。
+        // 日期-only 记录按该日作为净值匹配起点；不能因缺少时分而永久跳过。
+        if (tradeDateTime.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
+            return runCatching { LocalDate.parse(tradeDateTime).toString() }
+                .getOrElse { throw IllegalArgumentException("投入日期格式错误，请使用 yyyy-MM-dd 或 yyyy-MM-dd HH:mm") }
+        }
+
         val input = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
             isLenient = false
             timeZone = chinaTimeZone
