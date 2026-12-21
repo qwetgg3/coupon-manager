@@ -466,7 +466,7 @@ fun FundDetailScreen(
                 ) {
                     Column(Modifier.then(rememberGlassLight(Color(0xFFB7791F))).padding(16.dp)) {
                         Text("申购净值计价", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("T 日净值公布后完成申购计价；下一条实际公布净值日开始计入持仓和收益。分红权益按登记日已生效份额核算。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
+                        Text("T 日净值公布后完成申购计价；下一交易日确认份额并开始计入持仓收益。分红权益按权益登记日已确认份额核算。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
                         pendingSubscriptions.forEach { row ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -723,8 +723,8 @@ fun FundDetailScreen(
                                                 item.isEstimated -> " · 历史估算/待核验"
                                                 ledgerItem?.status == "PENDING" -> " · 等待净值公布"
                                                 isPriced -> when {
-                                                    ledgerItem?.status == "PRICED" && ledgerItem.confirmationDate == null -> " · 已计价并纳入收益，分红权益待份额到账"
-                                                    ledgerItem?.status == "PRICED" -> " · 已按公布净值计价"
+                                                    ledgerItem?.status == "PRICED" && ledgerItem.confirmationDate == null -> " · 已完成申购计价，等待下一交易日确认份额"
+                                                    ledgerItem?.status == "PRICED" -> " · 已确认份额并纳入持仓收益"
                                                     else -> " · 已校正确认"
                                                 }
                                                 else -> " · 待人工核验"
