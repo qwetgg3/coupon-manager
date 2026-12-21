@@ -8,9 +8,8 @@ import java.util.TimeZone
 import java.time.LocalDate
 
 /**
- * Mutual-fund subscription cutoff uses China Standard Time.
- * Weekends are skipped. Weekday holidays are deliberately not guessed: if the exact
- * expected NAV date is absent, pricing remains pending for manual/calendar verification.
+ * Published NAV dates determine dealing days. Calendar gaps are skipped by selecting
+ * the next available NAV row; no weekend or statutory-holiday table is hard-coded.
  */
 object FundTradeDate {
     private val chinaTimeZone = TimeZone.getTimeZone("Asia/Shanghai")
@@ -30,10 +29,7 @@ object FundTradeDate {
 
         val local = LocalDate.parse(tradeDateTime.substring(0, 10))
         val time = tradeDateTime.substring(11, 16)
-        var target = if (time >= "15:00") local.plusDays(1) else local
-        while (target.dayOfWeek.value >= 6) {
-            target = target.plusDays(1)
-        }
+        val target = if (time >= "15:00") local.plusDays(1) else local
         return target.toString()
     }
 
@@ -57,7 +53,8 @@ object FundTradeDate {
 
         return rows.asSequence()
             .filter { row ->
-                row.navDate == effectiveDate &&
+                row.navDate >= effectiveDate &&
+                    row.navDate <= todayChina &&
                     row.unitNav > 0.0 &&
                     row.unitNav.isFinite()
             }
@@ -80,19 +77,14 @@ object FundTradeDate {
             ?: throw IllegalArgumentException("当前日期格式错误")
         if (!target.isBefore(today)) return null
 
-        // 先按周末规则推导紧邻的下一个候选交易日，不能直接取“下一条有数据的净值”。
-        // 若候选日缺少净值，可能是数据源漏数，也可能是法定节假日；没有权威交易日历
-        // 证明其为休市日之前，一律保持待核验，避免把更晚交易日误记为份额确定日。
-        var expected = target.plusDays(1)
-        while (expected.dayOfWeek.value >= 6) {
-            expected = expected.plusDays(1)
-        }
-        if (expected.isAfter(today)) return null
-
-        return rows.firstOrNull { row ->
-            row.navDate == expected.toString() &&
-                row.unitNav > 0.0 && row.unitNav.isFinite()
-        }
+        return rows.asSequence()
+            .filter { row ->
+                row.navDate > pricingDate &&
+                    row.navDate <= todayChina &&
+                    row.unitNav > 0.0 &&
+                    row.unitNav.isFinite()
+            }
+            .minByOrNull { it.navDate }
     }
 
     fun isWeekend(date: String): Boolean {
