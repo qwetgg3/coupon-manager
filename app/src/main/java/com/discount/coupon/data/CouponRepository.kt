@@ -343,11 +343,41 @@ class CouponRepository(
                     "backup-investment:${investment.id}",
                     "backup-investment:${investment.id}:${investment.createdAt}"
                 )
-                val current = sourceKeys.mapNotNull { ledgerDao.findBySourceKey(it) }
-                    .firstOrNull {
-                        it.type == "SUBSCRIPTION" &&
-                            it.status in setOf("PENDING", "REVIEW_REQUIRED")
-                    } ?: return@withTransaction
+                val linkedRows = sourceKeys.mapNotNull { ledgerDao.findBySourceKey(it) }
+                val current = linkedRows.firstOrNull {
+                    it.type == "SUBSCRIPTION" &&
+                        it.status in setOf("PENDING", "REVIEW_REQUIRED")
+                } ?: if (linkedRows.isNotEmpty()) {
+                    // 已存在已计价/已确认/已取消流水时绝不覆盖；但旧投资金额没有任何账本关联时，
+                    // 不能静默跳过，否则页面会一直显示待核验，即使净值已经存在。
+                    return@withTransaction
+                } else {
+                    val requestDate = investment.tradeDate?.take(10) ?: SimpleDateFormat(
+                        "yyyy-MM-dd", Locale.US
+                    ).apply {
+                        timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
+                    }.format(java.util.Date(investment.createdAt))
+                    val recovered = FundLedgerTransaction(
+                        code = investment.code,
+                        sourceKey = "investment:${investment.id}",
+                        type = "SUBSCRIPTION",
+                        requestDate = requestDate,
+                        effectiveDate = null,
+                        confirmationDate = null,
+                        amount = investment.amount,
+                        fee = investment.fee,
+                        unitNav = null,
+                        sharesDelta = 0.0,
+                        cashFlow = -investment.amount,
+                        status = "PENDING",
+                        isEstimated = false,
+                        source = "legacy-auto-recovery",
+                        note = "旧投资金额缺少关联账本流水，已自动补建并按已公布净值计价"
+                    )
+                    ledgerDao.insertIgnore(recovered)
+                    ledgerDao.findBySourceKey(recovered.sourceKey)
+                        ?: error("旧投资流水账本自动补建失败：${investment.id}")
+                }
 
                 val netAmount = investment.amount - investment.fee
                 require(netAmount > 0.0 && netAmount.isFinite()) { "扣除申购费用后的金额无效" }
