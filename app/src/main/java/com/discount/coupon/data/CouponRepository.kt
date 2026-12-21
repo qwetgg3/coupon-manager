@@ -322,8 +322,8 @@ class CouponRepository(
 
     /**
      * 用实际已公布净值完成申购计价。
-     * PRICED 表示应用已按对应净值计算份额，不等同于基金公司法律意义上的正式确认。
-     * 同一笔流水只允许从 PENDING/REVIEW_REQUIRED 转为 PRICED 一次。
+     * 净值公布后即视为应用内申购计价完成，统一写入正式持仓账本；
+     * 不再等待基金公司确认单。每笔流水只允许从待处理状态转为 CONFIRMED 一次。
      */
     suspend fun pricePendingFundInvestments(
         code: String,
@@ -358,16 +358,16 @@ class CouponRepository(
                 val now = System.currentTimeMillis()
                 val priced = current.copy(
                     effectiveDate = nav.navDate,
-                    confirmationDate = null,
+                    confirmationDate = todayChina,
                     amount = investment.amount,
                     fee = investment.fee,
                     unitNav = nav.unitNav,
                     sharesDelta = shares,
                     cashFlow = -investment.amount,
-                    status = "PRICED",
+                    status = "CONFIRMED",
                     isEstimated = false,
                     source = "published-nav-pricing",
-                    note = "已取得实际公布净值，按净申购金额/单位净值计算份额；非基金公司正式确认单",
+                    note = "已按实际公布净值自动完成申购计价并纳入持仓",
                     updatedAt = now
                 )
                 val validation = FundLedgerV2Engine.validate(priced)
@@ -384,91 +384,6 @@ class CouponRepository(
             }
         }
         recomputeDividendEntitlements(code)
-    }
-
-    /**
-     * 使用已经公布的净值自动完成申购计价。
-     * T 日 15:00 前归属 T 日；15:00（含）后归属下一自然日。
-     * 休市日不猜测，持续等待目标日及之后第一个真实公布的净值。
-     * 新申购与历史补录统一按同一规则计算份额，且整笔更新具备事务和幂等保护。
-     */
-    suspend fun applyPublishedNavPricing(
-        code: String,
-        publishedRows: List<FundNav>,
-        todayChina: String
-    ): Int {
-        require(code.matches(Regex("\\d{6}"))) { "基金代码格式无效" }
-        requireIsoDate(todayChina, "当前日期")
-        val candidates = investmentDao.getPendingPricing().filter { it.code == code }
-        var pricedCount = 0
-
-        for (item in candidates) {
-            val tradeDateTime = item.tradeDate ?: continue
-            val targetDate = runCatching { FundTradeDate.effectiveNavDate(tradeDateTime) }.getOrNull()
-                ?: continue
-            val matched = FundTradeDate.firstPublishedNavOnOrAfter(
-                publishedRows.filter { it.code == code },
-                targetDate,
-                todayChina
-            ) ?: continue
-
-            val shares = FundLedgerV2Engine.calculateSubscriptionShares(
-                amount = item.amount,
-                fee = item.fee,
-                unitNav = matched.unitNav
-            )
-            if (shares <= 0.0) continue
-
-            val sourceKey = "investment:" + item.id
-            val changed = database.withTransaction {
-                val latest = ledgerDao.findBySourceKey(sourceKey) ?: return@withTransaction false
-                val eligible = (latest.status == "PENDING" && !latest.isEstimated) ||
-                    (latest.status == "REVIEW_REQUIRED" && latest.isEstimated &&
-                        latest.type == "SUBSCRIPTION")
-                if (!eligible || latest.type != "SUBSCRIPTION") return@withTransaction false
-
-                val priced = latest.copy(
-                    effectiveDate = matched.navDate,
-                    confirmationDate = todayChina,
-                    unitNav = matched.unitNav,
-                    sharesDelta = shares,
-                    cashFlow = -item.amount,
-                    status = "CONFIRMED",
-                    isEstimated = false,
-                    source = "published-nav-pricing",
-                    updatedAt = System.currentTimeMillis(),
-                    note = "已按实际公布净值 " + matched.navDate + " 自动完成申购计价"
-                )
-                val validation = FundLedgerV2Engine.validate(priced)
-                check(validation == null) { validation ?: "自动申购计价数据无效" }
-
-                // 在事务内再次检查状态，重复刷新不会重复增加份额。
-                val current = ledgerDao.findBySourceKey(sourceKey) ?: return@withTransaction false
-                if (current.status != latest.status || current.isEstimated != latest.isEstimated) {
-                    return@withTransaction false
-                }
-                ledgerDao.update(priced)
-                val currentInvestment = investmentDao.getAllForCode(code).firstOrNull { it.id == item.id }
-                if (currentInvestment != null) {
-                    investmentDao.update(
-                        currentInvestment.copy(
-                            unitNav = matched.unitNav,
-                            navDate = matched.navDate,
-                            shares = shares,
-                            isEstimated = false
-                        )
-                    )
-                }
-                true
-            }
-            if (changed) pricedCount++
-        }
-
-        if (pricedCount > 0) {
-            refreshFundActual(code, System.currentTimeMillis())
-            recomputeDividendEntitlements(code)
-        }
-        return pricedCount
     }
 
     /**
