@@ -44,7 +44,21 @@ class CouponRepository(
         coupon + manual
     }
 
-    val fundActuals: Flow<List<FundActual>> = actualDao.observeAll()
+    /**
+     * 实际投入金额只从投资流水汇总，不再读取 fund_actuals 手动快照。
+     * 每次流水新增、修改或删除都会通过 Room Flow 自动刷新。
+     */
+    val fundActuals: Flow<List<FundActual>> = investmentDao.observeAll().map { records ->
+        records.groupBy { it.code }
+            .map { (code, items) ->
+                FundActual(
+                    code = code,
+                    amount = roundCents(items.filter { it.transactionType == "BUY" }.sumOf { it.amount }),
+                    updatedAt = items.maxOfOrNull { it.createdAt } ?: 0L
+                )
+            }
+            .sortedBy { it.code }
+    }
 
     val fundInvestments: Flow<List<FundInvestment>> = investmentDao.observeAll()
 
@@ -97,39 +111,6 @@ class CouponRepository(
         manualDao.deleteById(item.id)
     }
 
-    suspend fun setFundActual(code: String, amount: Double) {
-        if (code.isBlank()) return
-        if (amount < 0.0 || amount.isNaN() || amount.isInfinite()) return
-
-        val rounded = roundCents(amount)
-        val expected = expectedFundAmount(reinvestTotal.first())
-
-        if (rounded > expected + 0.000001) {
-            throw IllegalArgumentException(
-                "不能超投，当前应投资金额为 ¥${DateUtils.money(expected)}"
-            )
-        }
-
-        actualDao.upsert(
-            FundActual(
-                code = code,
-                amount = rounded,
-                updatedAt = System.currentTimeMillis()
-            )
-        )
-    }
-
-    private suspend fun refreshFundActual(code: String, now: Long) {
-        val total = roundCents(investmentDao.sumByCode(code))
-        actualDao.upsert(
-            FundActual(
-                code = code,
-                amount = total,
-                updatedAt = now
-            )
-        )
-    }
-
     private suspend fun checkFundLimit(
         code: String,
         amount: Double,
@@ -140,6 +121,7 @@ class CouponRepository(
         val otherTotal = roundCents(
             investmentDao.getAllForCode(code)
                 .filter { it.id != excludingId }
+                .filter { it.transactionType == "BUY" }
                 .sumOf { it.amount }
         )
 
@@ -222,7 +204,6 @@ class CouponRepository(
             )
         )
 
-        refreshFundActual(code, now)
     }
 
     /**
@@ -320,9 +301,44 @@ class CouponRepository(
             )
         )
 
-        refreshFundActual(code, now)
     }
 
+    /** 记录现金分红或红利再投资；分红不是新增外部投入。 */
+    suspend fun addFundDividend(
+        code: String,
+        dividendAmount: Double,
+        unitNav: Double,
+        reinvest: Boolean
+    ) {
+        if (code.isBlank()) throw IllegalArgumentException("基金代码不能为空")
+        requirePositiveAmount(dividendAmount)
+        if (unitNav <= 0.0 || !unitNav.isFinite()) {
+            throw IllegalArgumentException("请输入有效的分红确认净值")
+        }
+        val amount = roundCents(dividendAmount)
+        val shares = if (reinvest) amount / unitNav else null
+        investmentDao.insert(
+            FundInvestment(
+                code = code,
+                amount = 0.0,
+                createdAt = System.currentTimeMillis(),
+                unitNav = unitNav,
+                shares = shares,
+                fee = 0.0,
+                isEstimated = true,
+                transactionType = if (reinvest) "REINVEST_DIVIDEND" else "CASH_DIVIDEND",
+                dividendAmount = amount
+            )
+        )
+    }
+
+    suspend fun updateFundDividend(item: FundInvestment, amount: Double, unitNav: Double) {
+        if (item.transactionType !in setOf("CASH_DIVIDEND", "REINVEST_DIVIDEND")) return
+        requirePositiveAmount(amount)
+        if (unitNav <= 0.0 || !unitNav.isFinite()) throw IllegalArgumentException("请输入有效的分红确认净值")
+        val rounded = roundCents(amount)
+        investmentDao.update(item.copy(dividendAmount = rounded, unitNav = unitNav, shares = if (item.transactionType == "REINVEST_DIVIDEND") rounded / unitNav else null))
+    }
     /**
      * 修改基金投资金额。
      *
@@ -350,8 +366,6 @@ class CouponRepository(
             excludingId = item.id
         )
 
-        val now = System.currentTimeMillis()
-
         val validNav = item.unitNav?.takeIf {
             it > 0.0 && it.isFinite()
         }
@@ -373,15 +387,10 @@ class CouponRepository(
             )
         )
 
-        refreshFundActual(item.code, now)
     }
 
     suspend fun deleteFundInvestment(item: FundInvestment) {
         investmentDao.deleteById(item.id)
-        refreshFundActual(
-            item.code,
-            System.currentTimeMillis()
-        )
     }
 
     suspend fun sweepExpired(now: Long = System.currentTimeMillis()) {
@@ -412,7 +421,7 @@ class CouponRepository(
         val root = JSONObject()
 
         root.put("app", "coupon-manager")
-        root.put("formatVersion", 2)
+        root.put("formatVersion", 3)
         root.put("exportedAt", System.currentTimeMillis())
 
         val images = JSONObject()
@@ -483,14 +492,16 @@ class CouponRepository(
 
         val actualArray = JSONArray()
 
-        actualDao.getAll().forEach { item ->
-            actualArray.put(
-                JSONObject()
-                    .put("code", item.code)
-                    .put("amount", item.amount)
-                    .put("updatedAt", item.updatedAt)
-            )
-        }
+        investmentDao.getAll()
+            .groupBy { it.code }
+            .forEach { (code, items) ->
+                actualArray.put(
+                    JSONObject()
+                        .put("code", code)
+                        .put("amount", roundCents(items.filter { it.transactionType == "BUY" }.sumOf { it.amount }))
+                        .put("updatedAt", items.maxOfOrNull { it.createdAt } ?: 0L)
+                )
+            }
 
         root.put("fundActuals", actualArray)
 
@@ -507,7 +518,9 @@ class CouponRepository(
                     .put("unitNav", item.unitNav ?: JSONObject.NULL)
                     .put("shares", item.shares ?: JSONObject.NULL)
                     .put("fee", item.fee)
-                    .put("isEstimated", item.isEstimated)
+                     .put("isEstimated", item.isEstimated)
+                    .put("transactionType", item.transactionType)
+                    .put("dividendAmount", item.dividendAmount)
             )
         }
 
@@ -533,7 +546,7 @@ class CouponRepository(
 
         val format = root.optInt("formatVersion", 1)
 
-        if (format > 2) {
+        if (format > 3) {
             throw IllegalArgumentException(
                 "备份文件版本过新，请升级 App 后再导入"
             )
@@ -610,7 +623,7 @@ class CouponRepository(
             val code = o.optString("code", "")
             val amount = o.optDouble("amount", 0.0)
 
-            if (code.isNotBlank() && amount > 0.0) {
+            if (code.isNotBlank() && (amount > 0.0 || o.optString("transactionType") in setOf("CASH_DIVIDEND", "REINVEST_DIVIDEND"))) {
                 investments += FundInvestment(
                     id = o.optLong("id", 0L),
                     code = code,
@@ -635,7 +648,9 @@ class CouponRepository(
                         o.optDouble("shares").takeIf { it > 0.0 }
                     },
                     fee = o.optDouble("fee", 0.0),
-                    isEstimated = o.optBoolean("isEstimated", false)
+                    isEstimated = o.optBoolean("isEstimated", false),
+                    transactionType = o.optString("transactionType", "BUY").takeIf { it in setOf("BUY", "CASH_DIVIDEND", "REINVEST_DIVIDEND") } ?: "BUY",
+                    dividendAmount = o.optDouble("dividendAmount", 0.0).coerceAtLeast(0.0)
                 )
             }
         }
@@ -708,7 +723,6 @@ class CouponRepository(
             )
         )
 
-        actualDao.insertAll(actuals)
         investmentDao.insertAll(investments)
 
         return ImportResult(

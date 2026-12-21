@@ -172,7 +172,24 @@ class CouponRepositoryTest {
 
         repository.deleteFundInvestment(repository.fundInvestments.first().first())
         assertTrue(repository.fundInvestments.first().isEmpty())
-        assertEquals(0.0, repository.fundActuals.first().first { it.code == "020602" }.amount, 0.001)
+        assertEquals(0.0, repository.fundActuals.first().firstOrNull { it.code == "020602" }?.amount ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun fundDividendsDoNotIncreaseActualInvestmentAndReinvestmentAddsShares() = runBlocking {
+        repository.addManualSaving(500.0, "基金测试")
+        repository.addFundInvestment("020602", 100.0)
+        val beforeShares = repository.fundInvestments.first().single().shares ?: 0.0
+
+        repository.addFundDividend("020602", 8.0, 1.25, reinvest = false)
+        repository.addFundDividend("020602", 12.5, 1.25, reinvest = true)
+
+        val rows = repository.fundInvestments.first()
+        assertEquals(3, rows.size)
+        assertEquals(100.0, repository.fundActuals.first().single { it.code == "020602" }.amount, 0.001)
+        assertEquals(8.0, rows.filter { it.transactionType == "CASH_DIVIDEND" }.sumOf { it.dividendAmount }, 0.001)
+        assertEquals(12.5, rows.filter { it.transactionType == "REINVEST_DIVIDEND" }.sumOf { it.dividendAmount }, 0.001)
+        assertEquals(beforeShares + 10.0, rows.sumOf { it.shares ?: 0.0 }, 0.001)
     }
 
     @Test

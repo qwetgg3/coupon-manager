@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FundInvestment::class,
         FundNav::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -157,6 +157,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v9 为基金流水增加交易类型和分红金额，旧买入记录默认 BUY。 */
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `fund_investments` ADD COLUMN `transactionType` TEXT NOT NULL DEFAULT 'BUY'")
+                db.execSQL("ALTER TABLE `fund_investments` ADD COLUMN `dividendAmount` REAL NOT NULL DEFAULT 0.0")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
@@ -171,6 +179,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_5_6,
                     MIGRATION_6_7,
                     MIGRATION_7_8,
+                    MIGRATION_8_9,
                 )
                 .build()
     }

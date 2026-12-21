@@ -103,9 +103,9 @@ fun FundDetailScreen(
         records.sumOf { it.amount }
     )
 
-    val pricedCost = roundCents(
-        pricedRecords.sumOf { it.amount }
-    )
+    val pricedCost = roundCents(pricedRecords.filter { it.transactionType == "BUY" }.sumOf { it.amount })
+    val cashDividendTotal = roundCents(records.filter { it.transactionType == "CASH_DIVIDEND" }.sumOf { it.dividendAmount })
+    val reinvestDividendTotal = roundCents(records.filter { it.transactionType == "REINVEST_DIVIDEND" }.sumOf { it.dividendAmount })
 
     val totalShares = pricedRecords.sumOf {
         it.shares ?: 0.0
@@ -117,7 +117,7 @@ fun FundDetailScreen(
         ?.let { totalShares * it }
 
     val estimatedProfitLoss = estimatedMarketValue?.let {
-        roundCents(it - pricedCost)
+        roundCents(it + cashDividendTotal - pricedCost)
     }
 
     val estimatedReturnRate =
@@ -127,11 +127,11 @@ fun FundDetailScreen(
             null
         }
 
-    val recordsWithoutShares = records.size - pricedRecords.size
+    val recordsWithoutShares = records.count { it.transactionType == "BUY" } - pricedRecords.count { it.transactionType == "BUY" }
 
     // 按历史净值日回算当时已投入的份额和估算盈亏。
     // 历史补录沿用 Repository 的 15:00 截止规则。
-    val profitHistory = remember(navHistory, pricedRecords) {
+    val profitHistory = remember(navHistory, records) {
         val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             .apply { isLenient = false }
 
@@ -142,7 +142,7 @@ fun FundDetailScreen(
             isLenient = false
         }
 
-        val datedRecords = pricedRecords.mapNotNull { item ->
+        val datedRecords = records.mapNotNull { item ->
             val tradeDateText = item.tradeDate?.takeIf {
                 it.isNotBlank()
             }
@@ -205,21 +205,21 @@ fun FundDetailScreen(
                 it.shares ?: 0.0
             }
 
-            val cost = eligible.sumOf {
-                it.amount
-            }
+            val cost = eligible.filter { it.transactionType == "BUY" && it.shares?.let { shares -> shares.isFinite() && shares > 0.0 } == true }.sumOf { it.amount }
+            val cashDividends = eligible.filter { it.transactionType == "CASH_DIVIDEND" }.sumOf { it.dividendAmount }
 
             if (shares <= 0.0 || !shares.isFinite()) {
                 return@mapNotNull null
             }
 
             nav.navDate to roundCents(
-                shares * nav.unitNav - cost
+                shares * nav.unitNav + cashDividends - cost
             )
         }
     }
 
     var showInvest by remember { mutableStateOf(false) }
+    var showDividend by remember { mutableStateOf(false) }
     var editingRecord by remember {
         mutableStateOf<FundInvestment?>(null)
     }
@@ -327,7 +327,7 @@ fun FundDetailScreen(
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "累计投入 ¥${DateUtils.money(totalInvestedCost)}",
+                            "实际买入支出 ¥${DateUtils.money(totalInvestedCost)}",
                             color = Color(0xFF405A78),
                             style = MaterialTheme.typography.labelMedium,
                         )
@@ -492,13 +492,18 @@ fun FundDetailScreen(
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FundDetailMetric("累计投入成本", "¥${DateUtils.money(totalInvestedCost)}", Color(0xFF3985C8), Modifier.weight(1f))
+                        FundDetailMetric("实际买入支出", "¥${DateUtils.money(totalInvestedCost)}", Color(0xFF3985C8), Modifier.weight(1f))
                         FundDetailMetric("可估算市值", estimatedMarketValue?.let { "¥${DateUtils.money(it)}" } ?: "--", Color(0xFF7655C9), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         FundDetailMetric("有效份额", String.format("%.2f", totalShares), Color(0xFF16845F), Modifier.weight(1f))
                         FundDetailMetric("已计入估算", "${pricedRecords.size} / ${records.size} 笔", Color(0xFFB7791F), Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FundDetailMetric("现金分红", "¥${DateUtils.money(cashDividendTotal)}", Color(0xFF16845F), Modifier.weight(1f))
+                        FundDetailMetric("红利再投资", "¥${DateUtils.money(reinvestDividendTotal)}", Color(0xFF7655C9), Modifier.weight(1f))
                     }
                     if (recordsWithoutShares > 0) {
                         Spacer(Modifier.height(12.dp))
@@ -607,6 +612,8 @@ fun FundDetailScreen(
                 }
             }
 
+            TextButton(onClick = { showDividend = true }, modifier = Modifier.fillMaxWidth()) { Text("＋  记录分红（现金 / 红利再投资）") }
+
             // 投资流水
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -651,12 +658,12 @@ fun FundDetailScreen(
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
-                                        (if (index == 0) "最近一笔" else "第 ${records.size - index} 笔") + if (item.isEstimated) " · 历史估算" else " · 正常投资",
+                                        when (item.transactionType) { "CASH_DIVIDEND" -> "现金分红"; "REINVEST_DIVIDEND" -> "红利再投资"; else -> (if (index == 0) "最近一笔" else "第 ${records.size - index} 笔") + if (item.isEstimated) " · 历史估算" else " · 正常投资" },
                                         color = Color(0xFF5D718B),
                                         style = MaterialTheme.typography.labelSmall,
                                     )
                                 }
-                                Text("+¥${DateUtils.money(item.amount)}", color = Color(0xFF16845F), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text(if (item.transactionType == "BUY") "-¥${DateUtils.money(item.amount)}" else "+¥${DateUtils.money(item.dividendAmount)}", color = if (item.transactionType == "BUY") Color(0xFF236BC2) else Color(0xFF16845F), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 IconButton(onClick = { editingRecord = item }) {
                                     Icon(Icons.Rounded.Edit, contentDescription = "编辑投资记录", tint = Color(0xFF236BC2), modifier = Modifier.size(18.dp))
                                 }
@@ -673,6 +680,8 @@ fun FundDetailScreen(
         }
     }
 
+    if (showDividend) { FundDividendDialog(onDismiss = { showDividend = false }, onConfirm = { amount, nav, reinvest -> vm.addFundDividend(fund.code, amount, nav, reinvest) }) }
+
     if (showInvest) {
         FundInvestmentDialog(
             title = fund.code,
@@ -686,30 +695,18 @@ fun FundDetailScreen(
     }
 
     editingRecord?.let { item ->
-        val others = roundCents(
-            records.filter { it.id != item.id }.sumOf { it.amount }
-        )
-        val maxAmount = roundCents(
-            (expected - others).coerceAtLeast(0.0)
-        )
-
-        FundInvestmentDialog(
-            title = fund.code,
-            remaining = maxAmount,
-            initialAmount = DateUtils.money(item.amount),
-            isEdit = true,
-            onDismiss = { editingRecord = null },
-            onConfirm = { value ->
-                vm.updateFundInvestment(item, value)
-                editingRecord = null
-            },
-        )
+        if (item.transactionType == "BUY") {
+            val others = roundCents(records.filter { it.id != item.id && it.transactionType == "BUY" }.sumOf { it.amount })
+            val maxAmount = roundCents((expected - others).coerceAtLeast(0.0))
+            FundInvestmentDialog(title = fund.code, remaining = maxAmount, initialAmount = DateUtils.money(item.amount), isEdit = true, onDismiss = { editingRecord = null }, onConfirm = { value -> vm.updateFundInvestment(item, value); editingRecord = null })
+        } else {
+            FundDividendDialog(initialAmount = DateUtils.money(item.dividendAmount), initialNav = item.unitNav?.toString() ?: "", initialReinvest = item.transactionType == "REINVEST_DIVIDEND", onDismiss = { editingRecord = null }, onConfirm = { amount, nav, reinvest -> vm.updateFundDividend(item.copy(transactionType = if (reinvest) "REINVEST_DIVIDEND" else "CASH_DIVIDEND"), amount, nav); editingRecord = null })
+        }
     }
-
     deletingRecord?.let { item ->
         ConfirmDialog(
             title = "删除投资记录",
-            message = "确定删除这笔 ¥${DateUtils.money(item.amount)} 的投资记录吗？删除后实际投资金额会自动重算。",
+            message = if (item.transactionType == "BUY") "确定删除这笔 ¥${DateUtils.money(item.amount)} 的买入记录吗？删除后实际投入金额会自动重算。" else "确定删除这笔 ¥${DateUtils.money(item.dividendAmount)} 的分红记录吗？删除后分红与持有份额会自动重算。",
             confirmText = "删除",
             destructive = true,
             onConfirm = { vm.deleteFundInvestment(item) },
@@ -718,6 +715,48 @@ fun FundDetailScreen(
     }
 }
 
+
+@Composable
+private fun FundDividendDialog(
+    initialAmount: String = "",
+    initialNav: String = "",
+    initialReinvest: Boolean = false,
+    onDismiss: () -> Unit,
+    onConfirm: (Double, Double, Boolean) -> Unit,
+) {
+    var amount by remember(initialAmount) { mutableStateOf(initialAmount) }
+    var nav by remember(initialNav) { mutableStateOf(initialNav) }
+    var reinvest by remember(initialReinvest) { mutableStateOf(initialReinvest) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("记录基金分红") },
+        text = {
+            Column {
+                Text("现金分红会保留为现金收益；红利再投资会按确认净值增加持有份额，不计入新增买入支出。", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(value = amount, onValueChange = { amount = it; error = null }, label = { Text("分红金额（元）") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(value = nav, onValueChange = { nav = it; error = null }, label = { Text("分红确认净值") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { reinvest = false }) { Text(if (!reinvest) "✓ 现金分红" else "现金分红") }
+                    TextButton(onClick = { reinvest = true }) { Text(if (reinvest) "✓ 红利再投资" else "红利再投资") }
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val a = amount.toDoubleOrNull()
+                val n = nav.toDoubleOrNull()
+                if (a == null || !a.isFinite() || a <= 0.0) error = "请输入有效分红金额"
+                else if (n == null || !n.isFinite() || n <= 0.0) error = "请输入有效确认净值"
+                else { onConfirm(a, n, reinvest); onDismiss() }
+            }) { Text("保存") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+    )
+}
 
 @Composable
 private fun FundDetailMetric(

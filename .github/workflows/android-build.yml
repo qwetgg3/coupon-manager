@@ -10,6 +10,10 @@ concurrency:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: write
@@ -112,8 +116,6 @@ jobs:
           keyPassword=$ANDROID_KEY_PASSWORD
           EOF
 
-      # Robolectric resolves Android runtime artifacts under user.home/.m2/repository.
-      # app/build.gradle.kts points user.home at test-home, so create the repository first.
       - name: Prepare Robolectric runtime cache
         run: mkdir -p "$GITHUB_WORKSPACE/test-home/.m2/repository"
 

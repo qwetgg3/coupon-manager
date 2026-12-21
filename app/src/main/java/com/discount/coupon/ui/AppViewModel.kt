@@ -182,20 +182,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setFundActual(code: String, amount: Double) {
-        if (amount < 0 || amount.isNaN() || amount.isInfinite()) return
-
-        viewModelScope.launch {
-            runCatching {
-                repository.setFundActual(code, amount)
-            }.onSuccess {
-                message = "已更新 $code 实际投资 ¥${DateUtils.money(amount)}"
-            }.onFailure {
-                message = it.message ?: "无法更新实际投资"
-            }
-        }
-    }
-
     /**
      * 正常新增基金投资。
      */
@@ -244,6 +230,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun addFundDividend(code: String, amount: Double, unitNav: Double, reinvest: Boolean) {
+        viewModelScope.launch {
+            runCatching {
+                repository.addFundDividend(code, amount, unitNav, reinvest)
+            }.onSuccess {
+                message = if (reinvest) "已记录红利再投资 ¥${DateUtils.money(amount)}，持有份额已增加"
+                    else "已记录现金分红 ¥${DateUtils.money(amount)}"
+            }.onFailure {
+                message = it.message ?: "分红记录失败"
+            }
+        }
+    }
+
+    fun updateFundDividend(item: FundInvestment, amount: Double, unitNav: Double) {
+        viewModelScope.launch {
+            runCatching { repository.updateFundDividend(item, amount, unitNav) }
+                .onSuccess { message = "分红记录已更新" }
+                .onFailure { message = it.message ?: "分红记录修改失败" }
+        }
+    }
     fun updateFundInvestment(item: FundInvestment, amount: Double) {
         if (amount <= 0 || amount.isNaN() || amount.isInfinite()) return
 
