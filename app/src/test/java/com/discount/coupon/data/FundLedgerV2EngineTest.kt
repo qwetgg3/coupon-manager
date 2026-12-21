@@ -27,6 +27,34 @@ class FundLedgerV2EngineTest {
         isEstimated = estimated
     )
 
+    @Test fun validatorRejectsChronologicallyImpossibleLedgerRows() {
+        val valid = subscription(status = "PRICED").copy(
+            effectiveDate = "2026-01-06",
+            confirmationDate = "2026-01-08"
+        )
+        assertNull(FundLedgerV2Engine.validate(valid))
+
+        assertNotNull(
+            FundLedgerV2Engine.validate(valid.copy(effectiveDate = "2026-01-04"))
+        )
+        assertNotNull(
+            FundLedgerV2Engine.validate(valid.copy(confirmationDate = "2026-01-05"))
+        )
+        assertNotNull(
+            FundLedgerV2Engine.validate(valid.copy(confirmationDate = "2026-01-08", effectiveDate = null))
+        )
+        assertNotNull(
+            FundLedgerV2Engine.validate(valid.copy(code = "02060"))
+        )
+    }
+
+    @Test fun validatorRejectsPrematurePositionOnPendingRows() {
+        val pending = subscription(status = "PENDING", date = null, shares = 0.0)
+        assertNull(FundLedgerV2Engine.validate(pending))
+        assertNotNull(FundLedgerV2Engine.validate(pending.copy(sharesDelta = 1.0)))
+        assertNotNull(FundLedgerV2Engine.validate(pending.copy(unitNav = 1.0)))
+    }
+
     @Test fun subscriptionFeeIsDeductedFromSharesButIncludedInCashCost() {
         assertEquals(80.0, FundLedgerV2Engine.calculateSubscriptionShares(100.0, 5.0, 1.1875), 0.0)
     }
