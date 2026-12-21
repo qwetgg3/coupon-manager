@@ -3,6 +3,7 @@ package com.discount.coupon.data
 
 import android.content.Context
 import android.util.Base64
+import androidx.room.withTransaction
 import com.discount.coupon.util.DateUtils
 import com.discount.coupon.util.ImageStore
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +35,7 @@ class CouponRepository(
     private val navDao: FundNavDao,
     private val ledgerDao: FundLedgerTransactionDao,
     private val context: Context,
+    private val database: AppDatabase? = null,
 ) {
     val coupons: Flow<List<Coupon>> = dao.observeAll()
 
@@ -441,6 +443,11 @@ class CouponRepository(
         }
     }
 
+    private fun requireIsoDate(value: String, label: String) {
+        val parsed = runCatching { java.time.LocalDate.parse(value) }.getOrNull()
+        require(parsed != null && parsed.toString() == value) { "$label 格式或日期无效，必须为 yyyy-MM-dd" }
+    }
+
     suspend fun registerFundDividend(
         code: String,
         recordDate: String,
@@ -449,7 +456,8 @@ class CouponRepository(
         source: String = "Eastmoney/F10"
     ) {
         require(code.matches(Regex("\\d{6}"))) { "基金代码无效" }
-        require(recordDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && exDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "分红日期格式无效" }
+        requireIsoDate(recordDate, "权益登记日")
+        requireIsoDate(exDate, "除息日")
         require(recordDate <= exDate) { "权益登记日不能晚于除息日" }
         require(amountPerShare > 0.0 && amountPerShare.isFinite()) { "每份分红金额无效" }
         val key = code + "|" + recordDate + "|" + amountPerShare.toString()
@@ -466,25 +474,24 @@ class CouponRepository(
         recomputeDividendEntitlements(code)
     }
 
-    suspend fun confirmFundDividendReinvestment(id: Long, confirmationNav: Double, confirmedShares: Double, reinvestDate: String) {
+    suspend fun confirmFundDividendReinvestment(
+        id: Long,
+        confirmationNav: Double,
+        confirmedShares: Double,
+        reinvestDate: String
+    ) {
         require(confirmationNav > 0.0 && confirmationNav.isFinite()) { "再投资确认净值无效" }
         require(confirmedShares > 0.0 && confirmedShares.isFinite()) { "请输入基金公司确认的实际新增份额" }
-        require(reinvestDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "请输入实际份额确认日期，格式 yyyy-MM-dd" }
+        requireIsoDate(reinvestDate, "再投资份额确认日期")
         val event = dividendDao.observeAll().first().firstOrNull { it.id == id }
             ?: throw IllegalArgumentException("找不到这笔分红记录")
         require(event.status == "PENDING") { "这笔分红尚未通过权益核验，不能确认再投资" }
         val amount = event.dividendAmount ?: throw IllegalArgumentException("尚未计算出分红权益，请先核对登记日持仓")
         require(amount > 0.0 && amount.isFinite()) { "本次登记日没有可确认的分红权益" }
         require(reinvestDate >= event.exDate) { "再投资份额确认日期不能早于除息日" }
-        val todayChina = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
-        }.format(java.util.Date())
+        val todayChina = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).toString()
         require(reinvestDate <= todayChina) { "再投资确认日期不能晚于今天" }
-        val confirmedAt = System.currentTimeMillis()
-        val changed = dividendDao.confirmReinvestment(
-            id, confirmationNav, confirmedShares, confirmedAt, reinvestDate
-        )
-        check(changed == 1) { "分红状态已变化，请刷新后核对，未重复入账" }
+
         val ledgerRow = FundLedgerTransaction(
             code = event.code,
             sourceKey = "dividend:${event.id}",
@@ -502,16 +509,25 @@ class CouponRepository(
             source = "fund-company-confirmation",
             note = "基金公司红利再投资确认"
         )
-        val inserted = ledgerDao.insertIgnore(ledgerRow)
-        check(inserted != -1L || ledgerDao.findBySourceKey("dividend:${event.id}") != null) {
-            "分红账务流水写入失败，请核对后重试"
+
+        suspend fun persistConfirmation() {
+            // 先写入唯一账本流水，再更新分红状态；任一步失败均由事务整体回滚。
+            val inserted = ledgerDao.insertIgnore(ledgerRow)
+            check(inserted != -1L) { "这笔分红已经存在账本流水，拒绝重复入账，请核对记录" }
+            val changed = dividendDao.confirmReinvestment(
+                id, confirmationNav, confirmedShares, System.currentTimeMillis(), reinvestDate
+            )
+            check(changed == 1) { "分红状态已变化，请刷新后核对，未重复入账" }
         }
+
+        val db = database
+        if (db != null) db.withTransaction { persistConfirmation() } else persistConfirmation()
         recomputeDividendEntitlements(event.code)
     }
 
     /**
-     * 只有取得基金公司实际确认净值、确认日期和确认份额后，才将待确认申购转为真实持仓。
-     * 不允许以 T+1 净值推算值代替基金公司确认结果。
+     * 只有基金公司实际确认数据才进入真实份额。
+     * 历史补录的 REVIEW_REQUIRED 流水允许从这里重新核验，不使用旧估算份额。
      */
     suspend fun confirmFundSubscription(
         sourceKey: String,
@@ -520,24 +536,22 @@ class CouponRepository(
         confirmationNav: Double,
         confirmedShares: Double
     ) {
-        fun validDate(value: String): Boolean =
-            runCatching {
-                val parsed = java.time.LocalDate.parse(value)
-                parsed.toString() == value
-            }.getOrDefault(false)
-
-        require(validDate(effectiveDate) && validDate(confirmationDate)) { "确认日期格式必须为 yyyy-MM-dd" }
+        requireIsoDate(effectiveDate, "份额生效日期")
+        requireIsoDate(confirmationDate, "确认日期")
         require(confirmationNav > 0.0 && confirmationNav.isFinite()) { "实际确认净值无效" }
         require(confirmedShares > 0.0 && confirmedShares.isFinite()) { "实际确认份额无效" }
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
-        }.format(java.util.Date())
+        val today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).toString()
         require(effectiveDate <= today && confirmationDate <= today) { "确认日期不能晚于今天" }
         require(confirmationDate >= effectiveDate) { "确认日期不能早于份额生效日期" }
 
-        val row = ledgerDao.findBySourceKey(sourceKey) ?: throw IllegalArgumentException("找不到待确认申购流水")
-        require(row.type == "SUBSCRIPTION" && row.status == "PENDING" && !row.isEstimated) {
-            "该流水不是可确认的待申购记录"
+        val row = ledgerDao.findBySourceKey(sourceKey) ?: throw IllegalArgumentException("找不到申购流水")
+        val historicalReview = row.type == "SUBSCRIPTION" &&
+            row.status == "REVIEW_REQUIRED" &&
+            row.isEstimated &&
+            row.source in setOf("historical-backtrace", "historical-reset", "legacy-migration", "legacy-projection", "legacy-backup")
+        val normalPending = row.type == "SUBSCRIPTION" && row.status == "PENDING" && !row.isEstimated
+        require(normalPending || historicalReview) {
+            "该流水不是可确认的待申购或历史待核验记录"
         }
         require(effectiveDate >= (row.requestDate ?: effectiveDate)) { "份额生效日期不能早于申购申请日" }
 
@@ -547,12 +561,40 @@ class CouponRepository(
             unitNav = confirmationNav,
             sharesDelta = confirmedShares,
             status = "CONFIRMED",
+            isEstimated = false,
+            source = "fund-company-confirmation",
             updatedAt = System.currentTimeMillis(),
-            note = "已录入基金公司实际确认数据"
+            note = if (historicalReview) "历史补录已依据基金公司实际确认资料重新核验" else "已录入基金公司实际确认数据"
         )
         val validation = FundLedgerV2Engine.validate(updated)
         require(validation == null) { validation ?: "申购确认数据无效" }
-        ledgerDao.update(updated)
+
+        suspend fun persistConfirmation() {
+            val latest = ledgerDao.findBySourceKey(sourceKey)
+                ?: throw IllegalArgumentException("申购流水已不存在")
+            require(latest.status == row.status && latest.isEstimated == row.isEstimated) {
+                "申购流水状态已变化，请刷新后重新核对"
+            }
+            ledgerDao.update(updated)
+            val investmentId = sourceKey.substringAfterLast(':').toLongOrNull()
+            if (investmentId != null) {
+                val investment = investmentDao.getAllForCode(row.code).firstOrNull { it.id == investmentId }
+                if (investment != null) {
+                    investmentDao.update(
+                        investment.copy(
+                            unitNav = confirmationNav,
+                            navDate = effectiveDate,
+                            shares = confirmedShares,
+                            fee = 0.0,
+                            isEstimated = false
+                        )
+                    )
+                }
+            }
+        }
+
+        val db = database
+        if (db != null) db.withTransaction { persistConfirmation() } else persistConfirmation()
         recomputeDividendEntitlements(row.code)
     }
 
