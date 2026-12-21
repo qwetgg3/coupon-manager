@@ -329,15 +329,19 @@ class CouponRepository(
         code: String,
         rows: List<FundNav>,
         todayChina: String
-    ) {
+    ): Int {
         val candidates = investmentDao.getPendingPricing().filter { it.code == code }
+        var waitingForPublishedNav = 0
         for (investment in candidates) {
             val tradeTime = investment.tradeDate ?: continue
             val effectiveDate = runCatching {
                 FundTradeDate.effectiveNavDate(tradeTime)
             }.getOrNull() ?: continue
             val nav = FundTradeDate.firstPublishedNavOnOrAfter(rows, effectiveDate, todayChina)
-                ?: continue
+            if (nav == null) {
+                if (effectiveDate <= todayChina) waitingForPublishedNav++
+                continue
+            }
             database.withTransaction {
                 val sourceKeys = listOf(
                     "investment:${investment.id}",
@@ -384,10 +388,11 @@ class CouponRepository(
             }
         }
         recomputeDividendEntitlements(code)
+        return waitingForPublishedNav
     }
 
     /**
-     * 修改基金投资金额。
+     * 修改基金投资金额.
      *
      * 如果原记录有有效单位净值，则按新金额重新估算份额。
      * 如果旧记录没有有效单位净值，则保留原有份额数据，
