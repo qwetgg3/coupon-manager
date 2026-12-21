@@ -182,20 +182,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setFundActual(code: String, amount: Double) {
-        if (amount < 0 || amount.isNaN() || amount.isInfinite()) return
-
-        viewModelScope.launch {
-            runCatching {
-                repository.setFundActual(code, amount)
-            }.onSuccess {
-                message = "已更新 $code 实际投资 ¥${DateUtils.money(amount)}"
-            }.onFailure {
-                message = it.message ?: "无法更新实际投资"
-            }
-        }
-    }
-
     /**
      * 正常新增基金投资。
      */
