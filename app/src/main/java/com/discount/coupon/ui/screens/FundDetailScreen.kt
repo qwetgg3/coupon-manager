@@ -117,12 +117,12 @@ fun FundDetailScreen(
         ?.let { totalShares * it }
 
     val estimatedProfitLoss = estimatedMarketValue?.let {
-        roundCents(it + records.filter { r -> r.transactionType == "CASH_DIVIDEND" }.sumOf { r -> r.dividendAmount } - totalInvestedCost)
+        roundCents(it + records.filter { r -> r.transactionType == "CASH_DIVIDEND" }.sumOf { r -> r.dividendAmount } - pricedCost)
     }
 
     val estimatedReturnRate =
         if (totalInvestedCost > 0.0 && estimatedProfitLoss != null) {
-            estimatedProfitLoss / totalInvestedCost * 100.0
+            estimatedProfitLoss / pricedCost * 100.0
         } else {
             null
         }
@@ -654,12 +654,12 @@ fun FundDetailScreen(
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
-                                        (if (index == 0) "最近一笔" else "第 ${records.size - index} 笔") + if (item.isEstimated) " · 历史估算" else " · 正常投资",
+                                        when (item.transactionType) { "CASH_DIVIDEND" -> "现金分红"; "REINVEST_DIVIDEND" -> "红利再投资"; else -> (if (index == 0) "最近一笔" else "第 ${records.size - index} 笔") + if (item.isEstimated) " · 历史估算" else " · 正常投资" },
                                         color = Color(0xFF5D718B),
                                         style = MaterialTheme.typography.labelSmall,
                                     )
                                 }
-                                Text("+¥${DateUtils.money(item.amount)}", color = Color(0xFF16845F), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text(if (item.transactionType == "BUY") "-¥${DateUtils.money(item.amount)}" else "+¥${DateUtils.money(item.dividendAmount)}", color = if (item.transactionType == "BUY") Color(0xFF236BC2) else Color(0xFF16845F), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 IconButton(onClick = { editingRecord = item }) {
                                     Icon(Icons.Rounded.Edit, contentDescription = "编辑投资记录", tint = Color(0xFF236BC2), modifier = Modifier.size(18.dp))
                                 }
