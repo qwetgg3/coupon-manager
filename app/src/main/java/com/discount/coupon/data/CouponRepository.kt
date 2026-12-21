@@ -1115,6 +1115,26 @@ class CouponRepository(
             }
         }
 
+        // 导入后以统一账本恢复派生份额，避免 PRICED 流水与旧投资表显示状态不一致。
+        for (index in investments.indices) {
+            val item = investments[index]
+            val keys = setOf(
+                "investment:${item.id}",
+                "legacy-investment:${item.id}",
+                "legacy-projection:subscription:${item.id}",
+                "backup-investment:${item.id}:${item.createdAt}"
+            )
+            val ledger = ledgerTransactions.firstOrNull { it.sourceKey in keys } ?: continue
+            val priced = ledger.status in setOf("PRICED", "CONFIRMED") && !ledger.isEstimated
+            investments[index] = item.copy(
+                unitNav = ledger.unitNav.takeIf { priced },
+                navDate = ledger.effectiveDate.takeIf { priced },
+                shares = ledger.sharesDelta.takeIf { priced },
+                fee = ledger.fee,
+                isEstimated = ledger.isEstimated
+            )
+        }
+
         val baseline = root.optJSONObject("fundSettings")
             ?.optDouble("baseline", 0.0) ?: 0.0
 
