@@ -8,6 +8,7 @@ import com.discount.coupon.data.Coupon
 import com.discount.coupon.data.CouponRepository
 import com.discount.coupon.data.CouponStatus
 import com.discount.coupon.data.FundSettings
+import com.discount.coupon.data.FundNav
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -349,6 +350,56 @@ class CouponRepositoryTest {
             }
         }
         assertEquals(1, ledger.count { it.type == "DIVIDEND_REINVESTMENT" })
+    }
+
+    @Test
+    fun publishedHistoricalNavAutomaticallyPricesSubscriptionExactlyOnce() = runBlocking {
+        repository.addManualSaving(100.0, "基金申购回测")
+        repository.addHistoricalFundInvestment(
+            code = "020602",
+            amount = 50.0,
+            tradeDateTime = "2026-12-18 14:59"
+        )
+
+        val navRows = listOf(
+            FundNav("020602", "2026-12-18", 1.25, null, null),
+            FundNav("020602", "2026-12-21", 1.30, null, null)
+        )
+        repository.pricePendingFundInvestments(
+            code = "020602",
+            rows = navRows,
+            todayChina = "2026-12-21"
+        )
+
+        val investment = repository.fundInvestments.first().single()
+        assertEquals(1.25, investment.unitNav!!, 0.0)
+        assertEquals("2026-12-18", investment.navDate)
+        assertEquals(40.0, investment.shares!!, 0.0)
+        assertEquals(false, investment.isEstimated)
+
+        val ledger = db.fundLedgerTransactionDao().getAllForCode("020602").single()
+        assertEquals("PRICED", ledger.status)
+        assertEquals("2026-12-21", ledger.confirmationDate)
+        assertEquals(40.0, ledger.sharesDelta, 0.0)
+
+        // 同一批净值重复刷新不能再次增加份额或重复写流水。
+        repository.pricePendingFundInvestments(
+            code = "020602",
+            rows = navRows,
+            todayChina = "2026-12-21"
+        )
+        assertEquals(1, db.fundLedgerTransactionDao().getAllForCode("020602").size)
+        assertEquals(40.0, db.fundInvestmentDao().getAllForCode("020602").single().shares!!, 0.0)
+
+        val snapshot = com.discount.coupon.data.FundLedgerV2Engine.snapshot(
+            code = "020602",
+            asOfDate = "2026-12-21",
+            transactions = db.fundLedgerTransactionDao().getAllForCode("020602"),
+            unitNav = 1.30
+        )
+        assertEquals(52.0, snapshot.marketValue!!, 0.0)
+        assertEquals(2.0, snapshot.profitLoss!!, 0.0)
+        assertEquals(4.0, snapshot.returnRatePercent!!, 0.0)
     }
 
     @Test
