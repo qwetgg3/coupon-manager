@@ -547,7 +547,11 @@ class CouponRepository(
         // 唯一键不包含每份分红金额，避免公告修订后同一事件被重复记账。
         val key = "$code|$recordDate"
         database.withTransaction {
-            val existing = dividendDao.findByEventKey(key)
+            val matches = dividendDao.findByCodeAndRecordDate(code, recordDate)
+            require(matches.size <= 1) {
+                "历史账本中存在同一权益登记日的多条分红事件，请先人工核对，系统不会继续重复入账"
+            }
+            val existing = matches.singleOrNull()
             if (existing == null) {
                 val inserted = dividendDao.insert(
                     FundDividend(
