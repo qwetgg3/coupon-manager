@@ -9,6 +9,17 @@ import kotlin.math.roundToLong
 fun roundCents(value: Double): Double =
     (value * 100.0).roundToLong() / 100.0
 
+/**
+ * 基金份额统一精确到 0.01 份，采用十进制 HALF_UP 四舍五入。
+ * 使用 BigDecimal(String) 避免二进制浮点数造成边界舍入偏差。
+ */
+fun roundFundShares(value: Double): Double {
+    require(value.isFinite()) { "基金份额计算结果无效" }
+    return java.math.BigDecimal(value.toString())
+        .setScale(2, java.math.RoundingMode.HALF_UP)
+        .toDouble()
+}
+
 /** 每只基金的应投资金额 = 优惠再投资金额的一半，按分四舍五入。 */
 fun expectedFundAmount(reinvestTotal: Double): Double =
     roundCents(reinvestTotal / 2.0)
