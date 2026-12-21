@@ -117,7 +117,9 @@ fun FundDetailScreen(
     val confirmedDividends = remember(ledgerForFund) {
         ledgerForFund.filter { it.type == "DIVIDEND_REINVESTMENT" && it.status == "CONFIRMED" }
     }
-    val cumulativeDividend = confirmedDividends.sumOf { it.dividendAmount }
+    val cumulativeDividend = confirmedDividends
+        .filter { latestNav != null && (it.confirmationDate ?: it.effectiveDate ?: "") <= latestNav.navDate }
+        .sumOf { it.dividendAmount }
     val pricedRecords = remember(records) {
         records.filter {
             val shares = it.shares
