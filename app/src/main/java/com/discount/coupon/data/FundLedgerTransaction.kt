@@ -5,7 +5,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * 统一基金账务流水。历史旧表继续保留，本表作为新账务事实来源。
+ * 统一基金账务流水。PRICED 表示按已公布净值完成应用内计价，CONFIRMED 表示录入基金公司实际确认数据。
  *
  * status: PENDING / PRICED / CONFIRMED / REVIEW_REQUIRED / CANCELLED
  * type: SUBSCRIPTION / REDEMPTION / DIVIDEND_CASH / DIVIDEND_REINVESTMENT / ADJUSTMENT
