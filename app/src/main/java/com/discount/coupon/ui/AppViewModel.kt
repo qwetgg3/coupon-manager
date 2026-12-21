@@ -243,6 +243,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateFundDividend(item: FundInvestment, amount: Double, unitNav: Double) {
+        viewModelScope.launch {
+            runCatching { repository.updateFundDividend(item, amount, unitNav) }
+                .onSuccess { message = "分红记录已更新" }
+                .onFailure { message = it.message ?: "分红记录修改失败" }
+        }
+    }
     fun updateFundInvestment(item: FundInvestment, amount: Double) {
         if (amount <= 0 || amount.isNaN() || amount.isInfinite()) return
 
