@@ -225,7 +225,7 @@ abstract class AppDatabase : RoomDatabase() {
          * 只重置应用自动计价的 PRICED 申购；基金公司 CONFIRMED 数据保持不变。
          * 金额和申请日期保留，份额/净值清空后按严格日期规则重新核验。
          */
-        private val MIGRATION_13_14 = object : Migration(13, 14) {
+        internal val MIGRATION_13_14 = object : Migration(13, 14) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "UPDATE `fund_ledger_transactions` SET `effectiveDate` = NULL, " +
@@ -270,7 +270,7 @@ abstract class AppDatabase : RoomDatabase() {
          * v15: applies the pricing reset to installs that already migrated to v14.
          * Never rely on editing an already-applied Room migration in place.
          */
-        private val MIGRATION_14_15 = object : Migration(14, 15) {
+        internal val MIGRATION_14_15 = object : Migration(14, 15) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "UPDATE `fund_ledger_transactions` SET `effectiveDate` = NULL, " +
