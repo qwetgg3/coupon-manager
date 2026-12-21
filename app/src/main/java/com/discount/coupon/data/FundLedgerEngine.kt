@@ -35,6 +35,9 @@ object FundLedgerV2Engine {
         }
         if (item.status in setOf("PRICED", "CONFIRMED") && !item.isEstimated) {
             if (item.effectiveDate == null) return "计价流水缺少净值生效日"
+            if (item.type == "SUBSCRIPTION" && item.confirmationDate != null &&
+                item.confirmationDate < item.effectiveDate
+            ) return "申购份额到账日期不能早于申购净值日期"
             if (item.status == "CONFIRMED" && item.confirmationDate == null) return "正式确认流水缺少确认日期"
             if (item.type !in setOf("DIVIDEND_CASH", "ADJUSTMENT") && item.unitNav == null) return "计价流水缺少有效净值"
             if (item.type in setOf("SUBSCRIPTION", "REDEMPTION", "DIVIDEND_REINVESTMENT") && kotlin.math.abs(item.sharesDelta) <= EPSILON) return "计价份额不能为零"
