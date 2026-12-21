@@ -17,14 +17,22 @@ object FundLedgerV2Engine {
     private const val EPSILON = 1e-8
 
     fun validate(item: FundLedgerTransaction): String? {
-        if (item.code.isBlank() || item.sourceKey.isBlank()) return "基金代码或流水唯一标识不能为空"
+        if (!item.code.matches(Regex("\\d{6}")) || item.sourceKey.isBlank()) return "基金代码或流水唯一标识无效"
         if (!item.amount.isFinite() || item.amount < 0.0) return "金额无效"
-        if (!item.fee.isFinite() || item.fee < 0.0) return "费用无效"
+        if (!item.fee.isFinite() || item.fee < 0.0 || item.fee > item.amount) return "费用无效"
         if (!item.cashFlow.isFinite() || !item.sharesDelta.isFinite()) return "现金流或份额无效"
         if (!item.dividendAmount.isFinite() || item.dividendAmount < 0.0) return "分红金额无效"
         if (item.unitNav != null && (!item.unitNav.isFinite() || item.unitNav <= 0.0)) return "单位净值无效"
         if (listOfNotNull(item.requestDate, item.effectiveDate, item.confirmationDate).any { parseDate(it) == null }) return "日期格式无效"
         if (item.status !in setOf("PENDING", "PRICED", "CONFIRMED", "REVIEW_REQUIRED", "CANCELLED")) return "流水状态无效"
+
+        val request = item.requestDate?.let(::parseDate)
+        val effective = item.effectiveDate?.let(::parseDate)
+        val confirmation = item.confirmationDate?.let(::parseDate)
+        if (effective != null && request != null && effective.isBefore(request)) return "净值生效日期不能早于申请日期"
+        if (confirmation != null && effective == null) return "存在份额确认日期但缺少净值生效日期"
+        if (confirmation != null && effective != null && confirmation.isBefore(effective)) return "份额确认日期不能早于净值生效日期"
+
         when (item.type) {
             "SUBSCRIPTION" -> if (item.amount <= 0.0 || item.cashFlow >= 0.0 || item.sharesDelta < 0.0) return "申购流水方向无效"
             "REDEMPTION" -> if (item.amount <= 0.0 || item.cashFlow <= 0.0 || item.sharesDelta > 0.0) return "赎回流水方向无效"
@@ -33,14 +41,19 @@ object FundLedgerV2Engine {
             "ADJUSTMENT" -> Unit
             else -> return "未知流水类型"
         }
+
+        if (item.status == "PENDING") {
+            if (item.effectiveDate != null || item.confirmationDate != null || item.unitNav != null) return "待处理流水不能包含已计价净值或确认日期"
+            if (kotlin.math.abs(item.sharesDelta) > EPSILON) return "待处理流水不能提前记入份额"
+        }
+        if (item.status == "PRICED" && item.type != "SUBSCRIPTION") return "只有申购流水可以处于已计价状态"
+
         if (item.status in setOf("PRICED", "CONFIRMED") && !item.isEstimated) {
             if (item.effectiveDate == null) return "计价流水缺少净值生效日"
-            if (item.type == "SUBSCRIPTION" && item.confirmationDate != null &&
-                item.confirmationDate < item.effectiveDate
-            ) return "申购份额到账日期不能早于申购净值日期"
             if (item.status == "CONFIRMED" && item.confirmationDate == null) return "正式确认流水缺少确认日期"
             if (item.type !in setOf("DIVIDEND_CASH", "ADJUSTMENT") && item.unitNav == null) return "计价流水缺少有效净值"
             if (item.type in setOf("SUBSCRIPTION", "REDEMPTION", "DIVIDEND_REINVESTMENT") && kotlin.math.abs(item.sharesDelta) <= EPSILON) return "计价份额不能为零"
+            if (item.type == "DIVIDEND_CASH" && item.cashFlow <= 0.0) return "已确认现金分红金额必须大于零"
         }
         return null
     }
