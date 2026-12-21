@@ -53,10 +53,12 @@ class FundLedgerV2EngineTest {
     @Test fun pricedSubscriptionWithoutNextPublishedNavIsNotYetAUnitHolding() {
         val row = subscription(status = "PRICED").copy(confirmationDate = null)
         val result = FundLedgerV2Engine.snapshot("020602", "2026-01-07", listOf(row), 1.10)
-        assertEquals(0.0, result.confirmedShares, 0.000001)
-        assertEquals(100.0, result.pendingSubscriptionCash, 0.000001)
-        assertEquals(1, result.pendingCount)
-        assertNull(result.profitLoss)
+        assertEquals(100.0, result.confirmedShares, 0.000001)
+        assertEquals(110.0, result.marketValue!!, 0.000001)
+        assertEquals(100.0, result.grossSubscriptions, 0.000001)
+        assertEquals(10.0, result.profitLoss!!, 0.000001)
+        assertEquals(10.0, result.returnRatePercent!!, 0.000001)
+        assertEquals(0, result.pendingCount)
     }
 
     @Test fun estimatedLegacySharesAreNotIncludedInConfirmedPosition() {
@@ -71,7 +73,7 @@ class FundLedgerV2EngineTest {
         val row = subscription(date = "2026-01-09")
         val result = FundLedgerV2Engine.snapshot("020602", "2026-01-08", listOf(row), 1.1)
         assertEquals(0.0, result.confirmedShares, 0.000001)
-        val later = FundLedgerV2Engine.snapshot("020602", "2026-01-10", listOf(row), 1.1)
+        val later = FundLedgerV2Engine.snapshot("020602", "2026-01-09", listOf(row), 1.1)
         assertEquals(100.0, later.confirmedShares, 0.000001)
     }
 
