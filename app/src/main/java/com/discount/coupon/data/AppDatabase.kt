@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FundDividend::class,
         FundLedgerTransaction::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -197,6 +197,29 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v13: 历史申购只保留金额和原始时间。
+         * 旧版本推算出的净值、份额和确认基数全部失效，必须按新账本规则重新核验。
+         */
+        private val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE `fund_investments` SET `unitNav` = NULL, `navDate` = NULL, " +
+                        "`shares` = NULL, `fee` = 0.0, `isEstimated` = 1"
+                )
+                db.execSQL(
+                    "UPDATE `fund_ledger_transactions` SET `effectiveDate` = NULL, " +
+                        "`confirmationDate` = NULL, `unitNav` = NULL, `sharesDelta` = 0.0, " +
+                        "`fee` = 0.0, `status` = 'REVIEW_REQUIRED', `isEstimated` = 1, " +
+                        "`source` = 'historical-reset', " +
+                        "`note` = '旧版本历史份额基数已作废；仅保留金额和原始时间，需按新规则重新核验', " +
+                        "`updatedAt` = strftime('%s','now') * 1000 " +
+                        "WHERE `type` = 'SUBSCRIPTION' AND `source` IN " +
+                        "('legacy-migration', 'historical-backtrace', 'legacy-projection')"
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
@@ -215,6 +238,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_9_10,
                     MIGRATION_10_11,
                     MIGRATION_11_12,
+                    MIGRATION_12_13,
                 )
                 .build()
     }
