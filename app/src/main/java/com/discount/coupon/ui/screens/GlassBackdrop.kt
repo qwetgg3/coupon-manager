@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,12 +29,16 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 
 /**
  * Shared liquid-glass environment. One canvas animation per screen keeps the
  * atmosphere rich while avoiding an animation instance for every lazy-list card.
  */
 internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
+    val rainSpeedLevel = RainSpeedState.level.intValue
+    val rainDuration = (9200f / RainSpeedState.multiplier(rainSpeedLevel)).toInt().coerceAtLeast(900)
     val transition = rememberInfiniteTransition(label = "liquid-glass-environment")
     val sweep by transition.animateFloat(
         initialValue = -0.24f,
@@ -67,7 +72,7 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(9200, easing = LinearEasing),
+            animation = tween(rainDuration, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "backdrop-rain-fall",
@@ -195,12 +200,14 @@ internal fun Modifier.liquidGlassBackdrop(): Modifier = composed {
  */
 @Composable
 internal fun rememberRainGlassOverlay(): Modifier {
+    val rainSpeedLevel = RainSpeedState.level.intValue
+    val rainDuration = (9200f / RainSpeedState.multiplier(rainSpeedLevel)).toInt().coerceAtLeast(900)
     val transition = rememberInfiniteTransition(label = "glass-rain-overlay")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(9200, easing = LinearEasing),
+            animation = tween(rainDuration, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "glass-rain-phase",
@@ -393,6 +400,8 @@ internal fun rememberGlassLight(accent: Color): Modifier {
 
 /** A stronger, crossed light field for the savings ledger. */
 internal fun Modifier.savingsGlassBackdrop(): Modifier = composed {
+    val rainSpeedLevel = RainSpeedState.level.intValue
+    val rainDuration = (9200f / RainSpeedState.multiplier(rainSpeedLevel)).toInt().coerceAtLeast(900)
     val transition = rememberInfiniteTransition(label = "savings-liquid-glass")
     val phase by transition.animateFloat(
         initialValue = -0.12f,
@@ -407,7 +416,7 @@ internal fun Modifier.savingsGlassBackdrop(): Modifier = composed {
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(9200, easing = LinearEasing),
+            animation = tween(rainDuration, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "savings-rain-fall",
@@ -481,6 +490,21 @@ internal fun Modifier.savingsGlassBackdrop(): Modifier = composed {
  * color volume, bright rim and studio highlight as the hero droplet, scaled
  * into a varied rainfall field. Different fall speeds create natural depth.
  */
+private object RainSpeedState {
+    val level = mutableIntStateOf(0)
+    fun multiplier(level: Int): Float = when (level) {
+        1 -> 1.8f
+        2 -> 3.0f
+        else -> 1f
+    }
+    fun advance() { level.intValue = (level.intValue + 1) % 3 }
+}
+
+private val rainPrismPalette = listOf(
+    Color(0xFF38DFFF), Color(0xFF8B78FF), Color(0xFFFF75C8),
+    Color(0xFFFFB45E), Color(0xFF54E3B7), Color(0xFF6F9BFF),
+)
+
 private fun DrawScope.drawRainDroplets(phase: Float, shimmer: Float) {
     val w = size.width
     val h = size.height
@@ -496,15 +520,17 @@ private fun DrawScope.drawRainDroplets(phase: Float, shimmer: Float) {
         val dropWidth = radius * (0.78f + (i % 3) * 0.08f)
         val dropHeight = radius * (2.65f + (i % 4) * 0.22f)
         val y = fall * (h + dropHeight * 2f) - dropHeight
-        val alpha = (0.48f + (i % 4) * 0.075f) * (0.88f + shimmer * 0.28f)
+        val alpha = (0.58f + (i % 4) * 0.075f) * (0.88f + shimmer * 0.28f)
+        val prism = rainPrismPalette[i % rainPrismPalette.size]
+        val secondaryPrism = rainPrismPalette[(i + 2) % rainPrismPalette.size]
         val centerY = y + dropHeight * 0.12f
 
         // A short refracted wake makes the falling direction legible.
         drawLine(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    Color(0xFFBDEEFF).copy(alpha = alpha * 0.46f),
-                    Color(0xFF7CCBFF).copy(alpha = alpha * 0.20f),
+                    prism.copy(alpha = alpha * 0.58f),
+                    secondaryPrism.copy(alpha = alpha * 0.30f),
                     Color.Transparent,
                 ),
                 startY = y + dropHeight * 0.72f,
@@ -540,9 +566,9 @@ private fun DrawScope.drawRainDroplets(phase: Float, shimmer: Float) {
             brush = Brush.linearGradient(
                 colors = listOf(
                     Color.White.copy(alpha = alpha * 0.88f),
-                    Color(0xFF8DEBFF).copy(alpha = alpha * 0.70f),
-                    Color(0xFF668FFF).copy(alpha = alpha * 0.54f),
-                    Color(0xFFC9A8FF).copy(alpha = alpha * 0.52f),
+                    prism.copy(alpha = alpha * 0.78f),
+                    secondaryPrism.copy(alpha = alpha * 0.72f),
+                    Color(0xFFFFD2EC).copy(alpha = alpha * 0.48f),
                     Color.White.copy(alpha = alpha * 0.72f),
                 ),
                 start = Offset(x - dropWidth, y - dropHeight * 0.5f),
@@ -560,7 +586,7 @@ private fun DrawScope.drawRainDroplets(phase: Float, shimmer: Float) {
                 brush = Brush.radialGradient(
                     colors = listOf(
                         Color.White.copy(alpha = alpha * 0.66f),
-                        Color(0xFF8CEBFF).copy(alpha = alpha * 0.30f),
+                        prism.copy(alpha = alpha * 0.42f),
                         Color.Transparent,
                     ),
                     center = Offset(x - dropWidth * 0.20f, y + dropHeight * 0.02f),
@@ -597,6 +623,7 @@ private fun DrawScope.drawRainDroplets(phase: Float, shimmer: Float) {
  * A hero crystal droplet overlay for the savings summary.
  * Combines a refractive glass body, inner energy ribbon, caustic highlights
  * and a slow breathing motion without changing the card's layout or content.
+ * Tapping the hero bead cycles the shared rain through three speed levels.
  */
 @Composable
 internal fun rememberCrystalDropletOverlay(): Modifier {
@@ -690,8 +717,9 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFF75D8FF).copy(alpha = 0.34f),
-                    Color(0xFF8C83FF).copy(alpha = 0.19f),
+                    Color(0xFF42E7FF).copy(alpha = 0.42f),
+                    Color(0xFFB56BFF).copy(alpha = 0.30f),
+                    Color(0xFFFF7CCB).copy(alpha = 0.16f),
                     Color.Transparent,
                 ),
                 center = Offset(cx, cy),
@@ -741,9 +769,12 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
             brush = Brush.linearGradient(
                 colors = listOf(
                     Color.White.copy(alpha = 0.76f),
-                    Color(0xFF9BE7FF).copy(alpha = 0.48f),
-                    Color(0xFF8D9BFF).copy(alpha = 0.38f),
-                    Color(0xFFD9F8FF).copy(alpha = 0.62f),
+                    Color(0xFF54E8FF).copy(alpha = 0.58f),
+                    Color(0xFF658BFF).copy(alpha = 0.52f),
+                    Color(0xFFB66DFF).copy(alpha = 0.48f),
+                    Color(0xFFFF79C8).copy(alpha = 0.42f),
+                    Color(0xFFFFC46D).copy(alpha = 0.34f),
+                    Color(0xFFD9F8FF).copy(alpha = 0.68f),
                     Color.White.copy(alpha = 0.72f),
                 ),
                 start = Offset(cx - rx, cy - ry),
@@ -777,8 +808,9 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
                 brush = Brush.linearGradient(
                     colors = listOf(
                         Color.Transparent,
-                        Color(0xFF66DFFF).copy(alpha = 0.20f),
-                        Color(0xFF7B8CFF).copy(alpha = 0.28f),
+                        Color(0xFF48E8FF).copy(alpha = 0.26f),
+                        Color(0xFF8D72FF).copy(alpha = 0.34f),
+                        Color(0xFFFF76C8).copy(alpha = 0.22f),
                         Color.Transparent,
                     ),
                     start = Offset(cx - rx, cy + ry * (flow - 0.58f)),
@@ -793,8 +825,9 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
                     colors = listOf(
                         Color.Transparent,
                         Color.White.copy(alpha = glint),
-                        Color(0xFF65D9FF).copy(alpha = 0.88f),
-                        Color(0xFF9A82FF).copy(alpha = 0.66f),
+                        Color(0xFF43E5FF).copy(alpha = 0.94f),
+                        Color(0xFF9B70FF).copy(alpha = 0.84f),
+                        Color(0xFFFF82C9).copy(alpha = 0.70f),
                         Color.Transparent,
                     ),
                     start = Offset(cx - rx * 0.70f, cy + ry * (flow - 0.62f)),
@@ -811,7 +844,8 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
                         Color.Transparent,
                         Color.White.copy(alpha = 0.08f),
                         Color.White.copy(alpha = 0.48f),
-                        Color(0xFFB7A5FF).copy(alpha = 0.20f),
+                        Color(0xFFFFB96B).copy(alpha = 0.28f),
+                        Color(0xFFB7A5FF).copy(alpha = 0.24f),
                         Color.Transparent,
                     ),
                     start = Offset(cx - rx, cy + ry * (caustic - 0.45f)),
@@ -955,6 +989,20 @@ internal fun rememberCrystalDropletOverlay(): Modifier {
             size = androidx.compose.ui.geometry.Size(rx * 3.04f * ripple, ry * 0.30f * ripple),
             style = Stroke(width = 0.75.dp.toPx()),
         )
+    }.pointerInput(Unit) {
+        detectTapGestures { tap ->
+            val w = size.width.toFloat()
+            val h = size.height.toFloat()
+            if (w > 0f && h > 0f) {
+                val cx = w * 0.865f
+                val cy = h * 0.43f
+                val rx = w * 0.105f * 1.32f
+                val ry = h * 0.245f * 1.20f
+                val dx = (tap.x - cx) / rx
+                val dy = (tap.y - cy) / ry
+                if (dx * dx + dy * dy <= 1f) RainSpeedState.advance()
+            }
+        }
     }
 }
 
