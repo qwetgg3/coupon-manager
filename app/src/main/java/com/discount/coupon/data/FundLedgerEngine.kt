@@ -59,13 +59,13 @@ object FundLedgerV2Engine {
         val relevant = transactions.filter { it.code == code }
         val asOf = LocalDate.parse(asOfDate)
         val effective = relevant.filter { row ->
-            val holdingDate = when (row.type) {
-                "SUBSCRIPTION" -> row.confirmationDate
+            // 投资收益从申购计价日开始；分红登记权益另由 holdingsAt 使用份额到账日期判断。
+            val valuationDate = when (row.type) {
                 "DIVIDEND_REINVESTMENT" -> row.confirmationDate ?: row.effectiveDate
                 else -> row.effectiveDate
             }
             row.status in setOf("PRICED", "CONFIRMED") && !row.isEstimated &&
-                holdingDate?.let(::parseDate)?.let { !it.isAfter(asOf) } == true && validate(row) == null
+                valuationDate?.let(::parseDate)?.let { !it.isAfter(asOf) } == true && validate(row) == null
         }
         val shares = effective.sumOf { it.sharesDelta }
         require(shares >= -EPSILON) { "持仓份额为负，必须人工核对流水" }
@@ -75,7 +75,7 @@ object FundLedgerV2Engine {
         val cashDividends = effective.filter { it.type == "DIVIDEND_CASH" }.sumOf { it.cashFlow }
         val reinvested = effective.filter { it.type == "DIVIDEND_REINVESTMENT" }.sumOf { it.dividendAmount }
         val profit = marketValue + effective.sumOf { it.cashFlow }
-        val pending = relevant.filter { it.status == "PENDING" || (it.type == "SUBSCRIPTION" && it.status == "PRICED" && it.confirmationDate == null) }
+        val pending = relevant.filter { it.status == "PENDING" }
         val estimated = relevant.filter { it.isEstimated && it.status != "CANCELLED" }
         return FundLedgerSnapshotV2(
             code, asOfDate, shares.coerceAtLeast(0.0), estimated.sumOf { it.sharesDelta }, marketValue,
