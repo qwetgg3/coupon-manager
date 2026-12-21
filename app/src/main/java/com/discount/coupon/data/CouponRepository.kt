@@ -198,31 +198,17 @@ class CouponRepository(
         val tradeDateTime = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
             timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
         }.format(java.util.Date(now))
-        val effectiveDate = FundTradeDate.effectiveNavDate(tradeDateTime)
-
-        val nav = runCatching {
-            TiantianFundClient().historyOnOrAfter(code, effectiveDate)
-        }.getOrNull()?.takeIf { candidate ->
-            candidate.unitNav > 0.0 &&
-                candidate.unitNav.isFinite() &&
-                // 工作日没有精确净值时，可能只是 T 日净值尚未公布，不能误拿 T+1。
-                (candidate.navDate == effectiveDate || FundTradeDate.isWeekend(effectiveDate))
-        }
-
-        val shares = nav?.let { roundFundShares(rounded / it.unitNav) }?.takeIf {
-            it > 0.0 && it.isFinite()
-        }
-
-        // 当日净值尚未公布时先保存申购时间和金额，份额留空，待净值同步后再确认。
+        // 申购时只登记金额和交易时间。净值刷新任务会反复寻找已公布的有效净值日；
+        // 即使找到候选净值，也不推算份额，真实份额必须等待基金公司确认。
         val investmentId = investmentDao.insert(
             FundInvestment(
                 code = code,
                 amount = rounded,
                 createdAt = now,
                 tradeDate = tradeDateTime,
-                unitNav = nav?.unitNav,
-                navDate = nav?.navDate,
-                shares = shares,
+                unitNav = null,
+                navDate = null,
+                shares = null,
                 fee = 0.0,
                 isEstimated = false
             )
