@@ -11,23 +11,11 @@ object FundLegacyLedgerAdapter {
         code: String,
         investments: List<FundInvestment>,
         dividends: List<FundDividend>,
-        navHistory: List<FundNav>,
+        @Suppress("UNUSED_PARAMETER") navHistory: List<FundNav>,
     ): List<FundLedgerTransaction> {
-        val navDates = navHistory.asSequence()
-            .filter { it.code == code && it.unitNav.isFinite() && it.unitNav > 0.0 }
-            .map { it.navDate }
-            .filter { isDate(it) }
-            .distinct()
-            .sorted()
-            .toList()
-
         val investmentEntries = investments.asSequence()
             .filter { it.code == code }
             .map { item ->
-                val validNavDate = item.navDate?.takeIf { isDate(it) }
-                val confirmationProxy = validNavDate?.let { date ->
-                    navDates.firstOrNull { it > date }
-                }
                 FundLedgerTransaction(
                     code = code,
                     sourceKey = "legacy-projection:subscription:${item.id}",
@@ -37,13 +25,13 @@ object FundLegacyLedgerAdapter {
                     confirmationDate = null,
                     amount = item.amount,
                     fee = item.fee,
-                    unitNav = item.unitNav,
-                    sharesDelta = item.shares?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+                    unitNav = null,
+                    sharesDelta = 0.0,
                     cashFlow = -item.amount,
                     status = "REVIEW_REQUIRED",
                     isEstimated = true,
                     source = "legacy-projection",
-                    note = if (confirmationProxy == null) "旧记录缺少可靠确认日期，待核验" else "旧记录日期仅供参考：$confirmationProxy；待核验"
+                    note = "仅保留历史投入金额和原始时间；旧净值及份额基数已作废，需按新规则重新核验"
                 )
             }
 
