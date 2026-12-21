@@ -332,6 +332,13 @@ class CouponRepository(
         )
     }
 
+    suspend fun updateFundDividend(item: FundInvestment, amount: Double, unitNav: Double) {
+        if (item.transactionType !in setOf("CASH_DIVIDEND", "REINVEST_DIVIDEND")) return
+        requirePositiveAmount(amount)
+        if (unitNav <= 0.0 || !unitNav.isFinite()) throw IllegalArgumentException("请输入有效的分红确认净值")
+        val rounded = roundCents(amount)
+        investmentDao.update(item.copy(dividendAmount = rounded, unitNav = unitNav, shares = if (item.transactionType == "REINVEST_DIVIDEND") rounded / unitNav else null))
+    }
     /**
      * 修改基金投资金额。
      *
