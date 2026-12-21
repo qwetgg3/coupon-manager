@@ -9,7 +9,7 @@ import androidx.room.PrimaryKey
 data class FundDividend(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val code: String,
-    /** 基金代码+权益登记日+每份分红金额，用于防止重复入账。 */
+    /** 基金代码+权益登记日，公告金额修订时更新同一事件，防止重复入账。 */
     val eventKey: String,
     val recordDate: String,
     val exDate: String,
