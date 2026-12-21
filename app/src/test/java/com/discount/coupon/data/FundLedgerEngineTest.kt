@@ -16,7 +16,9 @@ class FundLedgerEngineTest {
     @Test fun purchaseOnlyEntersHoldingsOnConfirmedEffectiveDate() {
         val buy = confirmedBuy()
         assertEquals(0.0, FundLedgerV2Engine.holdingsAt("020602", "2026-12-20", listOf(buy)), 0.000001)
-        assertEquals(100.0, FundLedgerV2Engine.holdingsAt("020602", "2026-12-21", listOf(buy)), 0.000001)
+        // 12 月 21 日是申购净值日，份额在下一条已公布净值日（12 月 22 日）生效。
+        assertEquals(0.0, FundLedgerV2Engine.holdingsAt("020602", "2026-12-21", listOf(buy)), 0.000001)
+        assertEquals(100.0, FundLedgerV2Engine.holdingsAt("020602", "2026-12-22", listOf(buy)), 0.000001)
     }
 
     @Test fun pendingSubscriptionDoesNotInflateConfirmedHoldings() {
