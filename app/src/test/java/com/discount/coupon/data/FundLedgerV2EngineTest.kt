@@ -108,4 +108,11 @@ class FundLedgerV2EngineTest {
         }.exceptionOrNull()
         assertNotNull(error)
     }
+
+    @Test fun calculatedFundSharesAreRoundedHalfUpToTwoDecimals() {
+        assertEquals(810.04, roundFundShares(1000.0 / 1.2345), 0.0)
+        assertEquals(1.24, roundFundShares(1.235), 0.0)
+        assertEquals(1.23, roundFundShares(1.234), 0.0)
+        assertEquals(0.01, roundFundShares(0.005), 0.0)
+    }
 }
