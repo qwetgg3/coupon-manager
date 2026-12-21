@@ -58,6 +58,6 @@ data class FundInvestment(
     /** 实际申购费用，单位：元。 */
     val fee: Double = 0.0,
 
-    /** true 表示历史估算记录，不代表真实成交确认。 */
+    /** true 表示需要人工核验的旧历史数据；新历史补录按公开净值计价后转为 false。 */
     val isEstimated: Boolean = false,
 )
