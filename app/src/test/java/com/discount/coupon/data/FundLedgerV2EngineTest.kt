@@ -50,18 +50,26 @@ class FundLedgerV2EngineTest {
         assertEquals(10.0, result.returnRatePercent!!, 0.000001)
     }
 
-    @Test fun pricedSubscriptionCountsInReturnBeforeDividendShareEntitlementStarts() {
+    @Test fun pricedSubscriptionWaitsForNextPublishedNavBeforeEnteringReturnAndHoldings() {
         val row = subscription(status = "PRICED").copy(confirmationDate = null)
-        val result = FundLedgerV2Engine.snapshot("020602", "2026-01-07", listOf(row), 1.10)
-        // T 日净值已公布，份额和收益从申购计价日开始计算。
-        assertEquals(100.0, result.confirmedShares, 0.000001)
-        assertEquals(110.0, result.marketValue!!, 0.000001)
-        assertEquals(100.0, result.grossSubscriptions, 0.000001)
-        assertEquals(10.0, result.profitLoss!!, 0.000001)
-        assertEquals(10.0, result.returnRatePercent!!, 0.000001)
-        assertEquals(0, result.pendingCount)
-        // 但在下一条净值公布、份额到账前，不享有登记日分红权益。
+        val pricingDay = FundLedgerV2Engine.snapshot("020602", "2026-01-07", listOf(row), 1.10)
+
+        // T 日净值公布只完成申购计价；下一条净值尚未公布时，不提前计入持仓市值或收益。
+        assertEquals(0.0, pricingDay.confirmedShares, 0.000001)
+        assertEquals(0.0, pricingDay.grossSubscriptions, 0.000001)
+        assertEquals(null, pricingDay.marketValue)
+        assertEquals(null, pricingDay.profitLoss)
         assertEquals(0.0, FundLedgerV2Engine.holdingsAt("020602", "2026-01-07", listOf(row)), 0.000001)
+
+        // 下一条实际公布净值日到达后，份额、成本和收益同时进入统一账本计算。
+        val arrived = row.copy(confirmationDate = "2026-01-08")
+        val nextDay = FundLedgerV2Engine.snapshot("020602", "2026-01-08", listOf(arrived), 1.10)
+        assertEquals(100.0, nextDay.confirmedShares, 0.000001)
+        assertEquals(110.0, nextDay.marketValue!!, 0.000001)
+        assertEquals(100.0, nextDay.grossSubscriptions, 0.000001)
+        assertEquals(10.0, nextDay.profitLoss!!, 0.000001)
+        assertEquals(10.0, nextDay.returnRatePercent!!, 0.000001)
+        assertEquals(100.0, FundLedgerV2Engine.holdingsAt("020602", "2026-01-08", listOf(arrived)), 0.000001)
     }
 
     @Test fun estimatedLegacySharesAreNotIncludedInConfirmedPosition() {
