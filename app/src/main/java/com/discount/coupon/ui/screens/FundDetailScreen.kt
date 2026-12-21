@@ -475,7 +475,7 @@ fun FundDetailScreen(
                                     Text(
                                         (row.requestDate ?: "申请日期待核验") +
                                             when {
-                                                row.status == "PRICED" -> " · 已按申购日净值计价，等待份额生效"
+                                                row.status == "PRICED" -> " · 已按申购日净值计价，分红登记权益待核验"
                                                 row.source == "historical-backtrace" -> " · 历史投入等待净值"
                                                 else -> " · 等待申购净值公布"
                                             },
