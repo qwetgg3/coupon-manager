@@ -46,4 +46,10 @@ data class FundInvestment(
 
     /** true 表示历史估算记录，不代表真实成交确认。 */
     val isEstimated: Boolean = false,
+
+    /** BUY=买入，CASH_DIVIDEND=现金分红，REINVEST_DIVIDEND=红利再投资。 */
+    val transactionType: String = "BUY",
+
+    /** 分红金额；现金分红与红利再投资均记录在此字段。 */
+    val dividendAmount: Double = 0.0,
 )
