@@ -237,6 +237,18 @@ abstract class AppDatabase : RoomDatabase() {
                         "WHERE `type` = 'SUBSCRIPTION' AND `status` = 'PRICED' " +
                         "AND `source` = 'published-nav-pricing'"
                 )
+                // Keep the legacy display table in sync with the ledger reset.
+                // Otherwise getPendingPricing() would skip rows whose old shares remain non-null.
+                db.execSQL(
+                    "UPDATE `fund_investments` SET `unitNav` = NULL, `navDate` = NULL, " +
+                        "`shares` = NULL, `fee` = 0.0, `isEstimated` = 1 " +
+                        "WHERE EXISTS (" +
+                        "SELECT 1 FROM `fund_ledger_transactions` l " +
+                        "WHERE l.`sourceKey` = 'investment:' || `fund_investments`.`id` " +
+                        "AND l.`type` = 'SUBSCRIPTION' " +
+                        "AND l.`source` = 'historical-reset' " +
+                        "AND l.`status` = 'REVIEW_REQUIRED')"
+                )
             }
         }
 
