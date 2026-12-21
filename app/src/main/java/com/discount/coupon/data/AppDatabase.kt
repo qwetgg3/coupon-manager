@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FundDividend::class,
         FundLedgerTransaction::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -266,6 +266,46 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v15: applies the pricing reset to installs that already migrated to v14.
+         * Never rely on editing an already-applied Room migration in place.
+         */
+        private val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE `fund_ledger_transactions` SET `effectiveDate` = NULL, " +
+                        "`confirmationDate` = NULL, `unitNav` = NULL, `sharesDelta` = 0.0, " +
+                        "`fee` = 0.0, `status` = 'REVIEW_REQUIRED', `isEstimated` = 1, " +
+                        "`source` = 'historical-reset', " +
+                        "`note` = '旧版本自动计价数据已重置；保留金额和申请日期，按净值序列重新计价', " +
+                        "`updatedAt` = strftime('%s','now') * 1000 " +
+                        "WHERE `type` = 'SUBSCRIPTION' AND `status` = 'PRICED' " +
+                        "AND `source` = 'published-nav-pricing'"
+                )
+                db.execSQL(
+                    "UPDATE `fund_investments` SET `unitNav` = NULL, `navDate` = NULL, " +
+                        "`shares` = NULL, `fee` = 0.0, `isEstimated` = 1 " +
+                        "WHERE EXISTS (" +
+                        "SELECT 1 FROM `fund_ledger_transactions` l " +
+                        "WHERE l.`sourceKey` = 'investment:' || `fund_investments`.`id` " +
+                        "AND l.`type` = 'SUBSCRIPTION' " +
+                        "AND l.`source` = 'historical-reset' " +
+                        "AND l.`status` = 'REVIEW_REQUIRED')"
+                )
+                db.execSQL(
+                    "UPDATE `fund_dividends` SET `eligibleShares` = NULL, " +
+                        "`dividendAmount` = NULL, `status` = 'REVIEW_REQUIRED' " +
+                        "WHERE `status` IN ('PENDING', 'REVIEW_REQUIRED') " +
+                        "AND EXISTS (" +
+                        "SELECT 1 FROM `fund_ledger_transactions` l " +
+                        "WHERE l.`code` = `fund_dividends`.`code` " +
+                        "AND l.`type` = 'SUBSCRIPTION' " +
+                        "AND l.`source` = 'historical-reset' " +
+                        "AND l.`status` = 'REVIEW_REQUIRED' " +
+                        "AND (l.`requestDate` IS NULL OR l.`requestDate` <= `fund_dividends`.`recordDate`))"
+                )
+            }
+        }
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
@@ -286,6 +326,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_11_12,
                     MIGRATION_12_13,
                     MIGRATION_13_14,
+                    MIGRATION_14_15,
                 )
                 .build()
     }
