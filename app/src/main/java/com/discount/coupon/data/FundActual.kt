@@ -4,8 +4,8 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /**
- * 用户手动记录的单只基金「实际投资金额」。
- * 应投资金额仍由累计已省的新增部分自动计算，这里只保存实际投入，用于对照。
+ * 单只基金投资流水的汇总视图模型。
+ * amount 由 fund_investments 中同一基金代码的所有流水自动求和，不作为独立数据源。
  */
 @Entity(tableName = "fund_actuals")
 data class FundActual(
