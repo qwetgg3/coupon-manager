@@ -7,6 +7,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.Data
 import com.discount.coupon.DiscountApp
+import com.discount.coupon.ui.builtInFunds
 import java.util.concurrent.TimeUnit
 
 class FundNavSyncWorker(
@@ -19,8 +20,9 @@ class FundNavSyncWorker(
         val dao = app.container.database.fundNavDao()
         val client = TiantianFundClient()
 
-        // 以持久化基金库为唯一同步清单；用户新增基金后自动纳入每日净值同步。
-        val codes = app.container.database.fundCatalogDao().getAll().map { it.code }.distinct()
+        // 同步当前支持基金的完整历史净值，供成立以来及多年区间回溯使用。
+        // 不再从历史投资记录中自动添加已停用的基金
+        val codes = builtInFunds.map { it.code }.distinct()
 
         var updatedCount = 0
         var waitingForNav = 0
