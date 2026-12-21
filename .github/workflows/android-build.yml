@@ -10,6 +10,10 @@ concurrency:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: write
@@ -33,8 +37,8 @@ jobs:
           path = Path("app/build.gradle.kts")
           content = path.read_text(encoding="utf-8")
 
-          code_match = re.search(r"versionCode = (\d+)", content)
-          name_match = re.search(r'versionName = "(\d+)\.(\d+)\.(\d+)"', content)
+          code_match = re.search(r"versionCode = (\\d+)", content)
+          name_match = re.search(r'versionName = "(\\d+)\\.(\\d+)\\.(\\d+)"', content)
           if not code_match or not name_match:
               raise SystemExit("无法识别 app/build.gradle.kts 中的版本号")
 
@@ -42,9 +46,9 @@ jobs:
           major, minor, patch = map(int, name_match.groups())
           next_name = f"{major}.{minor}.{patch + 1}"
 
-          content = re.sub(r"versionCode = \d+", f"versionCode = {next_code}", content, count=1)
+          content = re.sub(r"versionCode = \\d+", f"versionCode = {next_code}", content, count=1)
           content = re.sub(
-              r'versionName = "\d+\.\d+\.\d+"',
+              r'versionName = "\\d+\\.\\d+\\.\\d+"',
               f'versionName = "{next_name}"',
               content,
               count=1,
@@ -81,8 +85,8 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
-            "platforms;android-35" \
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \\
+            "platforms;android-35" \\
             "build-tools;35.0.0"
 
       - name: Setup Gradle
@@ -112,8 +116,6 @@ jobs:
           keyPassword=$ANDROID_KEY_PASSWORD
           EOF
 
-      # Robolectric resolves Android runtime artifacts under user.home/.m2/repository.
-      # app/build.gradle.kts points user.home at test-home, so create the repository first.
       - name: Prepare Robolectric runtime cache
         run: mkdir -p "$GITHUB_WORKSPACE/test-home/.m2/repository"
 
