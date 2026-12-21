@@ -94,8 +94,8 @@ object FundLedgerV2Engine {
         val relevant = transactions.filter { it.code == code }
         val asOf = LocalDate.parse(asOfDate)
         val effective = relevant.filter { row ->
-            // 普通申购按对应已公布净值直接进入估值，不等待下一交易日确认。
-            val positionDate = positionStartDate(row)
+            // 普通申购在对应净值公布后立即进入市值/盈亏估值。
+            val positionDate = valuationStartDate(row)
             row.status in setOf("PRICED", "CONFIRMED") && !row.isEstimated &&
                 positionDate?.let(::parseDate)?.let { !it.isAfter(asOf) } == true && validate(row) == null
         }
@@ -124,7 +124,7 @@ object FundLedgerV2Engine {
         return transactions.asSequence()
             .filter { it.code == code && it.status in setOf("PRICED", "CONFIRMED") && !it.isEstimated && validate(it) == null }
             .filter { row ->
-                positionStartDate(row)?.let(::parseDate)?.let { d -> !d.isAfter(target) } == true
+                shareEntitlementStartDate(row)?.let(::parseDate)?.let { d -> !d.isAfter(target) } == true
             }
             .sumOf { it.sharesDelta }.coerceAtLeast(0.0)
     }
@@ -145,18 +145,24 @@ object FundLedgerV2Engine {
                     validate(it) == null
             }
             .filter { row ->
-                positionStartDate(row)?.let(::parseDate)?.let { !it.isAfter(target) } == true
+                shareEntitlementStartDate(row)?.let(::parseDate)?.let { !it.isAfter(target) } == true
             }
             .sumOf { -it.cashFlow }
     }
 
     /**
-     * 本应用按用户要求采用“历史投入金额 + 对应已公布净值”直接计价：
-     * 普通申购在匹配到 T 日已公布净值后立即进入持仓估值，不再等待下一条净值或人工确认。
-     * 红利再投资仍按实际确认/到账日期进入持仓。
+     * 估值日期与分红权益日期分开：
+     * 申购净值公布后立即计算市值/盈亏；但申购份额仍从下一已公布净值日开始享有分红权益。
+     * 红利再投资按实际确认/到账日期进入估值及持仓。
      */
-    private fun positionStartDate(row: FundLedgerTransaction): String? = when (row.type) {
+    private fun valuationStartDate(row: FundLedgerTransaction): String? = when (row.type) {
         "SUBSCRIPTION" -> row.effectiveDate
+        "DIVIDEND_REINVESTMENT" -> row.confirmationDate ?: row.effectiveDate
+        else -> row.effectiveDate
+    }
+
+    private fun shareEntitlementStartDate(row: FundLedgerTransaction): String? = when (row.type) {
+        "SUBSCRIPTION" -> row.confirmationDate
         "DIVIDEND_REINVESTMENT" -> row.confirmationDate ?: row.effectiveDate
         else -> row.effectiveDate
     }
