@@ -284,7 +284,7 @@ class CouponRepository(
                 navDate = null,
                 shares = null,
                 fee = 0.0,
-                isEstimated = true
+                isEstimated = false
             )
         )
 
@@ -301,14 +301,80 @@ class CouponRepository(
                 unitNav = null,
                 sharesDelta = 0.0,
                 cashFlow = -rounded,
-                status = "REVIEW_REQUIRED",
-                isEstimated = true,
+                status = "PENDING",
+                isEstimated = false,
                 source = "historical-backtrace",
-                note = "仅保留历史投入金额和原始时间；等待按基金公司确认资料重新核验份额"
+                note = "历史投入已登记，等待对应交易日净值公布后自动计价"
             )
         )
 
         refreshFundActual(code, now)
+        recomputeDividendEntitlements(code)
+    }
+
+    /**
+     * 用实际已公布净值完成申购计价。
+     * PRICED 表示应用已按对应净值计算份额，不等同于基金公司法律意义上的正式确认。
+     * 同一笔流水只允许从 PENDING/REVIEW_REQUIRED 转为 PRICED 一次。
+     */
+    suspend fun pricePendingFundInvestments(
+        code: String,
+        rows: List<FundNav>,
+        todayChina: String
+    ) {
+        val candidates = investmentDao.getPendingPricing().filter { it.code == code }
+        for (investment in candidates) {
+            val tradeTime = investment.tradeDate ?: continue
+            val effectiveDate = runCatching {
+                FundTradeDate.effectiveNavDate(tradeTime)
+            }.getOrNull() ?: continue
+            val nav = FundTradeDate.firstPublishedNavOnOrAfter(rows, effectiveDate, todayChina)
+                ?: continue
+            database.withTransaction {
+                val sourceKeys = listOf(
+                    "investment:${investment.id}",
+                    "legacy-investment:${investment.id}",
+                    "legacy-projection:subscription:${investment.id}",
+                    "backup-investment:${investment.id}"
+                )
+                val current = sourceKeys.mapNotNull { ledgerDao.findBySourceKey(it) }
+                    .firstOrNull {
+                        it.type == "SUBSCRIPTION" &&
+                            it.status in setOf("PENDING", "REVIEW_REQUIRED")
+                    } ?: return@withTransaction
+
+                val netAmount = investment.amount - investment.fee
+                require(netAmount > 0.0 && netAmount.isFinite()) { "扣除申购费用后的金额无效" }
+                val shares = roundFundShares(netAmount / nav.unitNav)
+                require(shares > 0.0 && shares.isFinite()) { "按公布净值计算的申购份额无效" }
+                val now = System.currentTimeMillis()
+                val priced = current.copy(
+                    effectiveDate = nav.navDate,
+                    confirmationDate = null,
+                    amount = investment.amount,
+                    fee = investment.fee,
+                    unitNav = nav.unitNav,
+                    sharesDelta = shares,
+                    cashFlow = -investment.amount,
+                    status = "PRICED",
+                    isEstimated = false,
+                    source = "published-nav-pricing",
+                    note = "已取得实际公布净值，按净申购金额/单位净值计算份额；非基金公司正式确认单",
+                    updatedAt = now
+                )
+                val validation = FundLedgerV2Engine.validate(priced)
+                require(validation == null) { validation ?: "申购计价数据无效" }
+                ledgerDao.update(priced)
+                investmentDao.update(
+                    investment.copy(
+                        unitNav = nav.unitNav,
+                        navDate = nav.navDate,
+                        shares = shares,
+                        isEstimated = false
+                    )
+                )
+            }
+        }
         recomputeDividendEntitlements(code)
     }
 
@@ -335,7 +401,7 @@ class CouponRepository(
             "legacy-projection:subscription:${item.id}"
         )
         val ledgerRows = sourceKeys.mapNotNull { ledgerDao.findBySourceKey(it) }
-        require(ledgerRows.none { it.status == "CONFIRMED" && !it.isEstimated }) {
+        require(ledgerRows.none { it.status in setOf("PRICED", "CONFIRMED") && !it.isEstimated }) {
             "该笔记录已有基金公司确认流水，不能直接修改；请通过账务调整处理"
         }
 
@@ -534,7 +600,7 @@ class CouponRepository(
             row.status == "REVIEW_REQUIRED" &&
             row.isEstimated &&
             row.source in setOf("historical-backtrace", "historical-reset", "legacy-migration", "legacy-projection", "legacy-backup")
-        val normalPending = row.type == "SUBSCRIPTION" && row.status == "PENDING" && !row.isEstimated
+        val normalPending = row.type == "SUBSCRIPTION" && row.status in setOf("PENDING", "PRICED") && !row.isEstimated
         require(normalPending || historicalReview) {
             "该流水不是可确认的待申购或历史待核验记录"
         }
