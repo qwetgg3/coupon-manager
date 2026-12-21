@@ -59,8 +59,8 @@ object FundLedgerV2Engine {
         val relevant = transactions.filter { it.code == code }
         val asOf = LocalDate.parse(asOfDate)
         val effective = relevant.filter { row ->
-            // 申购净值日只决定计价份额；份额与成本从下一条已公布净值日（confirmationDate）起
-            // 一并进入持仓收益统计，避免在申购净值公布当日提前产生持仓收益。
+            // 申购净值日只决定计价份额；份额与成本从下一交易日（confirmationDate）起
+            // 一并进入持仓收益统计，避免在 T 日净值公布当日提前产生持仓收益。
             val positionDate = positionStartDate(row)
             row.status in setOf("PRICED", "CONFIRMED") && !row.isEstimated &&
                 positionDate?.let(::parseDate)?.let { !it.isAfter(asOf) } == true && validate(row) == null
@@ -97,7 +97,7 @@ object FundLedgerV2Engine {
 
     /**
      * 统一份额进入持仓的日期：
-     * - 普通申购：下一条已公布净值日；
+     * - 普通申购：T 日之后的下一交易日；
      * - 红利再投资：再投资份额实际确认/到账日；
      * - 现金分红等非份额流水：按其业务生效日。
      */
