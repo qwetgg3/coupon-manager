@@ -744,7 +744,7 @@ class CouponRepository(
         val root = JSONObject()
 
         root.put("app", "coupon-manager")
-        root.put("formatVersion", 4)
+        root.put("formatVersion", 5)
         root.put("exportedAt", System.currentTimeMillis())
 
         val images = JSONObject()
@@ -916,7 +916,7 @@ class CouponRepository(
 
         val format = root.optInt("formatVersion", 1)
 
-        if (format > 4) {
+        if (format > 5) {
             throw IllegalArgumentException(
                 "备份文件版本过新，请升级 App 后再导入"
             )
@@ -1077,24 +1077,31 @@ class CouponRepository(
                     sourceKey.startsWith("legacy-projection:subscription:") ||
                     sourceKey.startsWith("backup-investment:")
                 )
+            // formatVersion <= 4 predates the corrected NAV-sequence pricing rules.
+            // Do not re-import old automatically priced shares as trusted holdings.
+            val isUntrustedOldAutoPricing = format <= 4 &&
+                type == "SUBSCRIPTION" &&
+                source == "published-nav-pricing" &&
+                o.optString("status") == "PRICED"
+            val resetSubscription = isLegacySubscription || isUntrustedOldAutoPricing
             ledgerTransactions += FundLedgerTransaction(
                 id = o.optLong("id", 0L),
                 code = code,
                 sourceKey = sourceKey,
                 type = type,
                 requestDate = if (o.isNull("requestDate")) null else o.optString("requestDate"),
-                effectiveDate = if (isLegacySubscription || o.isNull("effectiveDate")) null else o.optString("effectiveDate"),
-                confirmationDate = if (isLegacySubscription || o.isNull("confirmationDate")) null else o.optString("confirmationDate"),
+                effectiveDate = if (resetSubscription || o.isNull("effectiveDate")) null else o.optString("effectiveDate"),
+                confirmationDate = if (resetSubscription || o.isNull("confirmationDate")) null else o.optString("confirmationDate"),
                 amount = o.optDouble("amount", 0.0),
-                fee = if (isLegacySubscription) 0.0 else o.optDouble("fee", 0.0),
-                unitNav = if (isLegacySubscription || o.isNull("unitNav")) null else o.optDouble("unitNav"),
-                sharesDelta = if (isLegacySubscription) 0.0 else o.optDouble("sharesDelta", 0.0),
+                fee = if (resetSubscription) 0.0 else o.optDouble("fee", 0.0),
+                unitNav = if (resetSubscription || o.isNull("unitNav")) null else o.optDouble("unitNav"),
+                sharesDelta = if (resetSubscription) 0.0 else o.optDouble("sharesDelta", 0.0),
                 cashFlow = o.optDouble("cashFlow", 0.0),
                 dividendAmount = o.optDouble("dividendAmount", 0.0),
-                status = if (isLegacySubscription) "REVIEW_REQUIRED" else o.optString("status", "REVIEW_REQUIRED"),
-                isEstimated = if (isLegacySubscription) true else o.optBoolean("isEstimated", true),
-                source = if (isLegacySubscription) "historical-reset" else source,
-                note = if (isLegacySubscription) "仅保留历史投入金额和原始时间；旧份额基数已作废，需按新规则重新核验" else o.optString("note", ""),
+                status = if (resetSubscription) "REVIEW_REQUIRED" else o.optString("status", "REVIEW_REQUIRED"),
+                isEstimated = if (resetSubscription) true else o.optBoolean("isEstimated", true),
+                source = if (resetSubscription) "historical-reset" else source,
+                note = if (resetSubscription) "旧备份自动计价数据不再视为已核验；保留金额和申请时间，按净值序列重新计价" else o.optString("note", ""),
                 createdAt = o.optLong("createdAt", System.currentTimeMillis()),
                 updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
             )
@@ -1166,62 +1173,65 @@ class CouponRepository(
         val baseline = root.optJSONObject("fundSettings")
             ?.optDouble("baseline", 0.0) ?: 0.0
 
+        val referencedImagePaths = coupons.mapNotNull { it.imagePath }.toSet()
         val imageBytes = mutableMapOf<String, ByteArray>()
 
         root.optJSONObject("images")?.let { images ->
             val keys = images.keys()
-
             while (keys.hasNext()) {
                 val key = keys.next()
+                if (key !in referencedImagePaths) continue
                 val encoded = images.optString(key, "")
-
                 if (encoded.isNotBlank()) {
-                    runCatching {
-                        imageBytes[key] = Base64.decode(
-                            encoded,
-                            Base64.DEFAULT
-                        )
+                    imageBytes[key] = try {
+                        Base64.decode(encoded, Base64.DEFAULT)
+                    } catch (t: Throwable) {
+                        throw IllegalArgumentException("备份图片数据损坏：$key", t)
                     }
                 }
             }
         }
 
-        ImageStore.clearAll(context)
-
+        // Keep existing images until the database transaction commits. New files use
+        // unique names, so a failed import can delete only its staged files.
+        val oldImagePaths = dao.getAll().mapNotNull { it.imagePath }.toSet()
         val restoredPaths = mutableMapOf<String, String>()
-
-        imageBytes.forEach { (oldPath, bytes) ->
-            runCatching {
-                restoredPaths[oldPath] =
-                    ImageStore.restoreBackupBytes(context, bytes)
+        try {
+            imageBytes.forEach { (oldPath, bytes) ->
+                restoredPaths[oldPath] = ImageStore.restoreBackupBytes(context, bytes)
             }
+
+            database.withTransaction {
+                dao.deleteAll()
+                manualDao.deleteAll()
+                fundDao.deleteAll()
+                actualDao.deleteAll()
+                investmentDao.deleteAll()
+                dividendDao.deleteAll()
+                ledgerDao.deleteAll()
+
+                dao.insertAll(
+                    coupons.map { coupon ->
+                        coupon.copy(
+                            imagePath = coupon.imagePath?.let { restoredPaths[it] }
+                        )
+                    }
+                )
+                manualDao.insertAll(manualSavings)
+                fundDao.upsert(FundSettings(id = 1, baseline = baseline))
+                actualDao.insertAll(actuals)
+                investmentDao.insertAll(investments)
+                dividendDao.insertAll(dividends)
+                ledgerDao.insertAll(ledgerTransactions)
+            }
+        } catch (t: Throwable) {
+            restoredPaths.values.forEach(ImageStore::delete)
+            throw t
         }
 
-        database.withTransaction {
-            dao.deleteAll()
-            manualDao.deleteAll()
-            fundDao.deleteAll()
-            actualDao.deleteAll()
-            investmentDao.deleteAll()
-            dividendDao.deleteAll()
-            ledgerDao.deleteAll()
-
-            dao.insertAll(
-                coupons.map { coupon ->
-                    coupon.copy(
-                        imagePath = coupon.imagePath?.let {
-                            restoredPaths[it]
-                        }
-                    )
-                }
-            )
-            manualDao.insertAll(manualSavings)
-            fundDao.upsert(FundSettings(id = 1, baseline = baseline))
-            actualDao.insertAll(actuals)
-            investmentDao.insertAll(investments)
-            dividendDao.insertAll(dividends)
-            ledgerDao.insertAll(ledgerTransactions)
-        }
+        // The new database is now committed; only now remove images from the old backup.
+        val retainedPaths = restoredPaths.values.toSet()
+        oldImagePaths.filterNot { it in retainedPaths }.forEach(ImageStore::delete)
 
         return ImportResult(
             coupons = coupons.size,
