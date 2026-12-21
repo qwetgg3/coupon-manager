@@ -14,6 +14,17 @@ import java.time.LocalDate
 object FundTradeDate {
     private val chinaTimeZone = TimeZone.getTimeZone("Asia/Shanghai")
 
+    /**
+     * 旧版投资记录可能没有 tradeDate，只保留 createdAt。
+     * 用中国时区还原原始时间，再沿用同一套 15:00 申购规则。
+     */
+    fun effectiveNavDate(tradeDateTime: String?, createdAt: Long): String {
+        val raw = tradeDateTime?.takeIf { it.isNotBlank() } ?: SimpleDateFormat(
+            "yyyy-MM-dd HH:mm", Locale.US
+        ).apply { timeZone = chinaTimeZone }.format(java.util.Date(createdAt))
+        return effectiveNavDate(raw)
+    }
+
     fun effectiveNavDate(tradeDateTime: String): String {
         // 兼容旧版投资记录：历史数据可能只保存 yyyy-MM-dd，没有时分。
         // 日期-only 记录按该日作为净值匹配起点；不能因缺少时分而永久跳过。
