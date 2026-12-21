@@ -16,6 +16,28 @@ data class FundLedgerSnapshotV2(
 object FundLedgerV2Engine {
     private const val EPSILON = 1e-8
 
+    /** Rebuild the missing ledger link from the authoritative investment row. */
+    fun recoverUnlinkedSubscription(
+        investment: FundInvestment,
+        requestDate: String
+    ): FundLedgerTransaction = FundLedgerTransaction(
+        code = investment.code,
+        sourceKey = "investment:${investment.id}",
+        type = "SUBSCRIPTION",
+        requestDate = requestDate,
+        effectiveDate = null,
+        confirmationDate = null,
+        amount = investment.amount,
+        fee = investment.fee,
+        unitNav = null,
+        sharesDelta = 0.0,
+        cashFlow = -investment.amount,
+        status = "PENDING",
+        isEstimated = false,
+        source = "legacy-auto-recovery",
+        note = "旧投资金额缺少关联账本流水，已自动补建并按已公布净值计价"
+    )
+
     fun validate(item: FundLedgerTransaction): String? {
         if (!item.code.matches(Regex("\\d{6}")) || item.sourceKey.isBlank()) return "基金代码或流水唯一标识无效"
         if (!item.amount.isFinite() || item.amount < 0.0) return "金额无效"
