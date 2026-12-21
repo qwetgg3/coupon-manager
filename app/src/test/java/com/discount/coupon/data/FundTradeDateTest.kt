@@ -90,6 +90,20 @@ class FundTradeDateTest {
     }
 
     @Test
+    fun nextPublishedNavWaitsUntilDateAfterPricingDate() {
+        val sameDayOnly = listOf(
+            FundNav("020602", "2026-12-18", 1.25, null, null)
+        )
+        assertEquals(null, FundTradeDate.firstPublishedNavAfter(sameDayOnly, "2026-12-18", "2026-12-18"))
+
+        val nextDay = sameDayOnly + FundNav("020602", "2026-12-21", 1.30, null, null)
+        assertEquals(
+            "2026-12-21",
+            FundTradeDate.firstPublishedNavAfter(nextDay, "2026-12-18", "2026-12-21")?.navDate
+        )
+    }
+
+    @Test
     fun identifiesWeekendForNextTradingDayResolution() {
         assertTrue(FundTradeDate.isWeekend("2026-12-26"))
         assertTrue(FundTradeDate.isWeekend("2026-12-27"))
