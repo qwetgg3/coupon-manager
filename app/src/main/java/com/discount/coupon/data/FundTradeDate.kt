@@ -40,7 +40,7 @@ object FundTradeDate {
      * 不能据此推断为周末/节假日。历史日期缺失时保持待处理，避免把 T+1 净值
      * 错用于 T 日申购。只有经过独立交易日历确认的非交易日，才允许显式顺延。
      */
-    fun firstPublishedNavOnOrAfter(
+    fun exactPublishedNav(
         rows: List<FundNav>,
         effectiveDate: String,
         todayChina: String
@@ -53,7 +53,7 @@ object FundTradeDate {
 
         return rows.asSequence()
             .filter { row ->
-                row.navDate >= effectiveDate &&
+                row.navDate == effectiveDate &&
                     row.navDate <= todayChina &&
                     row.unitNav > 0.0 &&
                     row.unitNav.isFinite()
