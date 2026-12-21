@@ -131,6 +131,32 @@ class FundLedgerV2EngineTest {
         assertEquals(205.0, FundLedgerV2Engine.holdingsAt("020602", "2026-01-25", rows), 0.000001)
     }
 
+
+    @Test fun decemberFourthDividendEventExcludesDecemberSeventeenthSubscription() {
+        val beforeRecordDate = subscription(
+            key = "buy-2026-12-02",
+            date = "2026-12-02",
+            shares = 100.0
+        ).copy(amount = 100.0, cashFlow = -100.0, confirmationDate = "2026-12-03")
+        val afterRecordDate = subscription(
+            key = "buy-2026-12-17",
+            date = "2026-12-17",
+            shares = 250.0
+        ).copy(amount = 250.0, cashFlow = -250.0, confirmationDate = "2026-12-18")
+        val rows = listOf(beforeRecordDate, afterRecordDate)
+
+        // 12月4日登记日只认已经确认到账的持仓；12月17日申购不能追溯取得本次分红。
+        assertEquals(100.0, FundLedgerV2Engine.holdingsAt("020602", "2026-12-04", rows), 0.000001)
+        val recordDateSnapshot = FundLedgerV2Engine.snapshot(
+            "020602", "2026-12-04", rows, 1.0
+        )
+        assertEquals(100.0, recordDateSnapshot.grossSubscriptions, 0.000001)
+        assertEquals(100.0, recordDateSnapshot.confirmedShares, 0.000001)
+
+        // 12月18日以后第二笔才进入持仓，不改变12月4日已确定的分红事件。
+        assertEquals(350.0, FundLedgerV2Engine.holdingsAt("020602", "2026-12-18", rows), 0.000001)
+    }
+
     @Test fun redemptionCannotDrivePositionBelowZero() {
         val buy = subscription()
         val sell = FundLedgerTransaction(
