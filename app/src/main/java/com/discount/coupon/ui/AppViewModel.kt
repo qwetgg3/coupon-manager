@@ -303,7 +303,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         tradeDateTime = tradeDateTime
                     )
                 }.onSuccess {
-                    message = "已补录 $code 历史投入 ¥${DateUtils.money(amount)}，等待对应历史净值自动计价"
+                    // 先在 Repository 内用本地已缓存净值即时回溯；再联网补齐完整历史净值。
+                    refreshFundNav()
+                    message = "已补录 $code 历史投入 ¥${DateUtils.money(amount)}，正在自动匹配已公布历史净值，无需人工复核"
                 }.onFailure {
                     message = it.message ?: "历史投入补录失败"
                 }
