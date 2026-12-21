@@ -55,6 +55,29 @@ class FundLedgerV2EngineTest {
         assertNotNull(FundLedgerV2Engine.validate(pending.copy(unitNav = 1.0)))
     }
 
+    @Test fun missingLegacyLedgerLinkCanBeRecoveredFromInvestmentAmount() {
+        val investment = FundInvestment(
+            id = 42L,
+            code = "020602",
+            amount = 30.0,
+            createdAt = 1765756800000L,
+            tradeDate = null
+        )
+        val recovered = FundLedgerV2Engine.recoverUnlinkedSubscription(
+            investment,
+            "2026-12-15"
+        )
+        assertEquals("investment:42", recovered.sourceKey)
+        assertEquals("020602", recovered.code)
+        assertEquals("2026-12-15", recovered.requestDate)
+        assertEquals(30.0, recovered.amount, 0.0)
+        assertEquals(-30.0, recovered.cashFlow, 0.0)
+        assertEquals("PENDING", recovered.status)
+        assertEquals(0.0, recovered.sharesDelta, 0.0)
+        assertNull(recovered.unitNav)
+        assertNull(FundLedgerV2Engine.validate(recovered))
+    }
+
     @Test fun subscriptionFeeIsDeductedFromSharesButIncludedInCashCost() {
         assertEquals(80.0, FundLedgerV2Engine.calculateSubscriptionShares(100.0, 5.0, 1.1875), 0.0)
     }
