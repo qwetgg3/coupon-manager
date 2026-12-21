@@ -258,77 +258,44 @@ class CouponRepository(
      *
      * 历史记录自动标记为估算记录。
      */
+    /**
+     * 历史基金投入补录：只保存原始金额和用户选择的交易时间。
+     * 不查询或推断历史净值、份额、确认日；后续必须依据基金公司确认资料重新入账。
+     */
     suspend fun addHistoricalFundInvestment(
         code: String,
         amount: Double,
         tradeDateTime: String
     ) {
-        if (code.isBlank()) {
-            throw IllegalArgumentException("基金代码不能为空")
-        }
-
+        require(code.matches(Regex("\\d{6}"))) { "基金代码格式无效" }
         requirePositiveAmount(amount)
-
         val rounded = roundCents(amount)
+        require(rounded > 0.0) { "金额至少为 ¥0.01" }
 
-        if (rounded <= 0.0) {
-            throw IllegalArgumentException("金额至少为 ¥0.01")
-        }
-
-        val inputFormat = SimpleDateFormat(
-            "yyyy-MM-dd HH:mm",
-            Locale.US
-        ).apply {
+        val inputFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
             isLenient = false
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
         }
-
         val position = ParsePosition(0)
         val tradeDate = inputFormat.parse(tradeDateTime, position)
-
-        if (
-            tradeDate == null ||
-            position.index != tradeDateTime.length ||
-            inputFormat.format(tradeDate) != tradeDateTime
-        ) {
-            throw IllegalArgumentException(
-                "投入时间格式错误，请使用 yyyy-MM-dd HH:mm"
-            )
-        }
-
-        // 与普通申购共用同一套中国时区 T 日 15:00 规则。
-        val lookupDate = FundTradeDate.effectiveNavDate(tradeDateTime)
+        require(
+            tradeDate != null &&
+                position.index == tradeDateTime.length &&
+                inputFormat.format(tradeDate) == tradeDateTime
+        ) { "投入时间格式错误，请使用 yyyy-MM-dd HH:mm" }
 
         checkFundLimit(code, rounded)
-
-        val nav = TiantianFundClient().historyOnOrAfter(
-            code = code,
-            date = lookupDate
-        )?.takeIf { candidate ->
-            candidate.navDate == lookupDate || FundTradeDate.isWeekend(lookupDate)
-        } ?: throw IllegalArgumentException(
-            "目标净值日尚未公布或无法核实。系统不会擅自使用下一交易日净值，请在净值公布后重试"
-        )
-
-        // 默认无申购费；以后可以根据实际费用扩展。
-        val fee = 0.0
-        val shares = roundFundShares((rounded - fee) / nav.unitNav)
-
-        if (shares <= 0.0 || shares.isNaN() || shares.isInfinite()) {
-            throw IllegalArgumentException("历史份额计算失败")
-        }
-
         val now = System.currentTimeMillis()
-
         val investmentId = investmentDao.insert(
             FundInvestment(
                 code = code,
                 amount = rounded,
                 createdAt = now,
                 tradeDate = tradeDateTime,
-                unitNav = nav.unitNav,
-                navDate = nav.navDate,
-                shares = shares,
-                fee = fee,
+                unitNav = null,
+                navDate = null,
+                shares = null,
+                fee = 0.0,
                 isEstimated = true
             )
         )
@@ -342,14 +309,14 @@ class CouponRepository(
                 effectiveDate = null,
                 confirmationDate = null,
                 amount = rounded,
-                fee = fee,
-                unitNav = nav.unitNav,
-                sharesDelta = shares,
+                fee = 0.0,
+                unitNav = null,
+                sharesDelta = 0.0,
                 cashFlow = -rounded,
                 status = "REVIEW_REQUIRED",
                 isEstimated = true,
                 source = "historical-backtrace",
-                note = "历史补录份额仅为估算，不计入真实确认持仓"
+                note = "仅保留历史投入金额和原始时间；等待按基金公司确认资料重新核验份额"
             )
         )
 
