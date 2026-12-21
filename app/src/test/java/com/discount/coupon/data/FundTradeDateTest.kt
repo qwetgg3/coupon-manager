@@ -40,7 +40,7 @@ class FundTradeDateTest {
     }
 
     @Test
-    fun pastHolidayWaitsUntilFirstLaterPublishedNavAppears() {
+    fun missingPastNavDateIsTreatedAsNonTradingDayAndUsesFirstLaterPublishedNav() {
         val rows = listOf(
             FundNav("020602", "2026-10-08", 1.20, null, null),
             FundNav("020602", "2026-10-09", 1.21, null, null)
