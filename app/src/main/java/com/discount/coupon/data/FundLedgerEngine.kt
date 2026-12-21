@@ -95,6 +95,27 @@ object FundLedgerV2Engine {
             .sumOf { it.sharesDelta }.coerceAtLeast(0.0)
     }
 
+    /** Confirmed external subscription cost whose shares were effective on the requested date. */
+    fun confirmedSubscriptionCostAt(
+        code: String,
+        date: String,
+        transactions: List<FundLedgerTransaction>
+    ): Double {
+        val target = parseDate(date) ?: return 0.0
+        return transactions.asSequence()
+            .filter {
+                it.code == code &&
+                    it.type == "SUBSCRIPTION" &&
+                    it.status in setOf("PRICED", "CONFIRMED") &&
+                    !it.isEstimated &&
+                    validate(it) == null
+            }
+            .filter { row ->
+                positionStartDate(row)?.let(::parseDate)?.let { !it.isAfter(target) } == true
+            }
+            .sumOf { -it.cashFlow }
+    }
+
     /**
      * 统一份额进入持仓的日期：
      * - 普通申购：T 日之后的下一交易日；

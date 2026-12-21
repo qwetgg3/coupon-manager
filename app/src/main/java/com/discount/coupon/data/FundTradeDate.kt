@@ -8,8 +8,9 @@ import java.util.TimeZone
 import java.time.LocalDate
 
 /**
- * Mutual-fund subscription cutoff uses China Standard Time, regardless of the phone's timezone.
- * 15:00:00 and later belongs to the next calendar day; non-trading days are resolved by NAV data.
+ * Mutual-fund subscription cutoff uses China Standard Time.
+ * Weekends are skipped. Weekday holidays are deliberately not guessed: if the exact
+ * expected NAV date is absent, pricing remains pending for manual/calendar verification.
  */
 object FundTradeDate {
     private val chinaTimeZone = TimeZone.getTimeZone("Asia/Shanghai")
@@ -27,15 +28,13 @@ object FundTradeDate {
                 input.format(parsed) == tradeDateTime
         ) { "投入时间格式错误，请使用 yyyy-MM-dd HH:mm" }
 
-        val calendar = Calendar.getInstance(chinaTimeZone, Locale.US).apply {
-            time = parsed!!
+        val local = LocalDate.parse(tradeDateTime.substring(0, 10))
+        val time = tradeDateTime.substring(11, 16)
+        var target = if (time >= "15:00") local.plusDays(1) else local
+        while (target.dayOfWeek.value >= 6) {
+            target = target.plusDays(1)
         }
-        if (calendar.get(Calendar.HOUR_OF_DAY) >= 15) {
-            calendar.add(Calendar.DAY_OF_MONTH, 1)
-        }
-        return SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = chinaTimeZone
-        }.format(calendar.time)
+        return target.toString()
     }
 
     /**
