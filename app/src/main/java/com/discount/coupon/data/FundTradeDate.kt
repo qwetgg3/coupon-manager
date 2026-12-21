@@ -65,7 +65,11 @@ object FundTradeDate {
             .minByOrNull { it.navDate }
     }
 
-    /** 找到申购计价净值日之后第一个实际公布净值日，作为份额到账/持仓生效日。 */
+    /**
+     * 找到 T 日之后的下一交易日净值记录，作为申购份额确定日和持仓生效日。
+     * NAV 历史应覆盖连续交易日；若数据源漏掉下一交易日，当前实现只能识别下一条实际记录，
+     * 因此需要由净值同步/数据完整性检查避免把缺失交易日误当成正常顺延。
+     */
     fun firstPublishedNavAfter(
         rows: List<FundNav>,
         pricingDate: String,
