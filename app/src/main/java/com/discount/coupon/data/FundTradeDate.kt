@@ -66,6 +66,26 @@ object FundTradeDate {
             .minByOrNull { it.navDate }
     }
 
+    /** 找到申购计价净值日之后第一个实际公布净值日，作为份额到账/持仓生效日。 */
+    fun firstPublishedNavAfter(
+        rows: List<FundNav>,
+        pricingDate: String,
+        todayChina: String
+    ): FundNav? {
+        val target = runCatching { LocalDate.parse(pricingDate) }.getOrNull()
+            ?: throw IllegalArgumentException("申购计价日期格式错误")
+        val today = runCatching { LocalDate.parse(todayChina) }.getOrNull()
+            ?: throw IllegalArgumentException("当前日期格式错误")
+        if (!target.isBefore(today)) return null
+        return rows.asSequence()
+            .filter { row ->
+                val date = runCatching { LocalDate.parse(row.navDate) }.getOrNull()
+                date != null && date.isAfter(target) && !date.isAfter(today) &&
+                    row.unitNav > 0.0 && row.unitNav.isFinite()
+            }
+            .minByOrNull { it.navDate }
+    }
+
     fun isWeekend(date: String): Boolean {
         val format = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
             isLenient = false
