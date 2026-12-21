@@ -121,11 +121,12 @@ fun FundScreen(
                 }.getOrNull()
             }
         }
-        // 未完成计价的申购已由统一账本排除，不应阻断其他已计价持仓的收益展示。
-        val portfolioProfitLoss = if (portfolioSnapshots.isNotEmpty()) {
-            roundCents(portfolioSnapshots.sumOf { it.profitLoss ?: 0.0 })
+        // 未完成计价的申购已由统一账本排除；没有已计价投入时不显示虚假的 0%。
+        val investedSnapshots = portfolioSnapshots.filter { it.grossSubscriptions > 0.0 }
+        val portfolioProfitLoss = if (investedSnapshots.isNotEmpty()) {
+            roundCents(investedSnapshots.sumOf { it.profitLoss ?: 0.0 })
         } else null
-        val portfolioGrossSubscriptions = portfolioSnapshots.sumOf { it.grossSubscriptions }
+        val portfolioGrossSubscriptions = investedSnapshots.sumOf { it.grossSubscriptions }
         val portfolioReturnRate = if (
             portfolioProfitLoss != null && portfolioGrossSubscriptions > 0.0
         ) portfolioProfitLoss / portfolioGrossSubscriptions * 100.0 else null
