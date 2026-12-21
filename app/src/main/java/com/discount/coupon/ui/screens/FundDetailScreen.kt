@@ -152,7 +152,7 @@ fun FundDetailScreen(
     val estimatedProfitLoss = currentLedgerSnapshot?.profitLoss?.let { roundCents(it) }
     val estimatedReturnRate = currentLedgerSnapshot?.returnRatePercent
 
-    // 历史曲线只按实际确认的生效日期回算；历史估算记录不会冒充真实持仓。
+    // 历史曲线只按已公布净值完成计价的生效日期回算；待处理记录不会冒充真实持仓。
     val profitHistory = remember(navHistory, ledgerForFund, fund.code) {
         navHistory.mapNotNull { nav ->
             if (!nav.unitNav.isFinite() || nav.unitNav <= 0.0) return@mapNotNull null
