@@ -300,7 +300,6 @@ class CouponRepository(
             )
         )
 
-        refreshFundActual(code, now)
     }
 
     /**
