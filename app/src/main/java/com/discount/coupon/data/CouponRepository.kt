@@ -354,7 +354,7 @@ class CouponRepository(
                 val now = System.currentTimeMillis()
                 val priced = current.copy(
                     effectiveDate = nav.navDate,
-                    confirmationDate = todayChina,
+                    confirmationDate = FundTradeDate.firstPublishedNavAfter(rows, nav.navDate, todayChina)?.navDate,
                     amount = investment.amount,
                     fee = investment.fee,
                     unitNav = nav.unitNav,
@@ -377,6 +377,26 @@ class CouponRepository(
                         isEstimated = false
                     )
                 )
+            }
+        }
+        // 已完成净值计价但尚未到账的份额，在下一条实际公布净值出现后才进入持仓。
+        val awaitingShareDate = ledgerDao.getAllForCode(code).filter {
+            it.type == "SUBSCRIPTION" && it.status == "PRICED" &&
+                !it.isEstimated && it.confirmationDate == null && !it.effectiveDate.isNullOrBlank()
+        }
+        for (row in awaitingShareDate) {
+            val nextNav = FundTradeDate.firstPublishedNavAfter(
+                rows, row.effectiveDate!!, todayChina
+            ) ?: continue
+            database.withTransaction {
+                val latest = ledgerDao.findBySourceKey(row.sourceKey) ?: return@withTransaction
+                if (latest.status == "PRICED" && latest.confirmationDate == null) {
+                    ledgerDao.update(latest.copy(
+                        confirmationDate = nextNav.navDate,
+                        updatedAt = System.currentTimeMillis(),
+                        note = "申购份额已按原申购日净值计价，并于下一已公布净值日进入持仓"
+                    ))
+                }
             }
         }
         recomputeDividendEntitlements(code)
@@ -489,6 +509,7 @@ class CouponRepository(
                 couldAffectRecordDate && (
                     row.status == "PENDING" ||
                     row.status == "REVIEW_REQUIRED" ||
+                    (row.status == "PRICED" && row.confirmationDate == null) ||
                     row.isEstimated ||
                     FundLedgerV2Engine.validate(row) != null
                 )
