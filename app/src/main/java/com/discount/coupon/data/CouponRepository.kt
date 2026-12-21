@@ -190,48 +190,53 @@ class CouponRepository(
             throw IllegalArgumentException("金额至少为 ¥0.01")
         }
 
-        checkFundLimit(code, rounded)
-
         val now = System.currentTimeMillis()
 
-        // 以中国时区的实际提交时间确定净值生效日，绝不使用“最新一条净值”替代。
+        // 限额校验、投资记录和唯一账本流水必须在同一事务内，避免快速连点或并发重复入账。
+        val investmentId = database.withTransaction {
+            checkFundLimit(code, rounded)
+
+            // 以中国时区的实际提交时间确定净值生效日，绝不使用“最新一条净值”替代。
         val tradeDateTime = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
             timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
         }.format(java.util.Date(now))
         // 申购时只登记金额和交易时间。净值刷新任务会反复寻找已公布的有效净值日；
         // 即使找到候选净值，也不推算份额，真实份额必须等待基金公司确认。
-        val investmentId = investmentDao.insert(
-            FundInvestment(
-                code = code,
-                amount = rounded,
-                createdAt = now,
-                tradeDate = tradeDateTime,
-                unitNav = null,
-                navDate = null,
-                shares = null,
-                fee = 0.0,
-                isEstimated = false
+            val id = investmentDao.insert(
+                FundInvestment(
+                    code = code,
+                    amount = rounded,
+                    createdAt = now,
+                    tradeDate = tradeDateTime,
+                    unitNav = null,
+                    navDate = null,
+                    shares = null,
+                    fee = 0.0,
+                    isEstimated = false
+                )
             )
-        )
 
-        ledgerDao.insertIgnore(
-            FundLedgerTransaction(
-                code = code,
-                sourceKey = "investment:$investmentId",
-                type = "SUBSCRIPTION",
-                requestDate = tradeDateTime.substring(0, 10),
-                effectiveDate = null,
-                confirmationDate = null,
-                amount = rounded,
-                fee = 0.0,
-                unitNav = null,
-                sharesDelta = 0.0,
-                cashFlow = -rounded,
-                status = "PENDING",
-                source = "new-investment",
-                note = "申购已登记，等待基金公司实际份额确认"
+            val inserted = ledgerDao.insertIgnore(
+                FundLedgerTransaction(
+                    code = code,
+                    sourceKey = "investment:" + id,
+                    type = "SUBSCRIPTION",
+                    requestDate = tradeDateTime.substring(0, 10),
+                    effectiveDate = null,
+                    confirmationDate = null,
+                    amount = rounded,
+                    fee = 0.0,
+                    unitNav = null,
+                    sharesDelta = 0.0,
+                    cashFlow = -rounded,
+                    status = "PENDING",
+                    source = "new-investment",
+                    note = "申购已登记，等待对应交易日净值公布后自动计价"
+                )
             )
-        )
+            check(inserted != -1L) { "申购流水重复，已阻止重复入账" }
+            id
+        }
 
         refreshFundActual(code, now)
         recomputeDividendEntitlements(code)
@@ -272,41 +277,44 @@ class CouponRepository(
                 inputFormat.format(tradeDate) == tradeDateTime
         ) { "投入时间格式错误，请使用 yyyy-MM-dd HH:mm" }
 
-        checkFundLimit(code, rounded)
         val now = System.currentTimeMillis()
-        val investmentId = investmentDao.insert(
-            FundInvestment(
-                code = code,
-                amount = rounded,
-                createdAt = now,
-                tradeDate = tradeDateTime,
-                unitNav = null,
-                navDate = null,
-                shares = null,
-                fee = 0.0,
-                isEstimated = false
+        database.withTransaction {
+            checkFundLimit(code, rounded)
+            val id = investmentDao.insert(
+                FundInvestment(
+                    code = code,
+                    amount = rounded,
+                    createdAt = now,
+                    tradeDate = tradeDateTime,
+                    unitNav = null,
+                    navDate = null,
+                    shares = null,
+                    fee = 0.0,
+                    isEstimated = false
+                )
             )
-        )
 
-        ledgerDao.insertIgnore(
-            FundLedgerTransaction(
-                code = code,
-                sourceKey = "investment:$investmentId",
-                type = "SUBSCRIPTION",
-                requestDate = tradeDateTime.substring(0, 10),
-                effectiveDate = null,
-                confirmationDate = null,
-                amount = rounded,
-                fee = 0.0,
-                unitNav = null,
-                sharesDelta = 0.0,
-                cashFlow = -rounded,
-                status = "PENDING",
-                isEstimated = false,
-                source = "historical-backtrace",
-                note = "历史投入已登记，等待对应交易日净值公布后自动计价"
+            val inserted = ledgerDao.insertIgnore(
+                FundLedgerTransaction(
+                    code = code,
+                    sourceKey = "investment:" + id,
+                    type = "SUBSCRIPTION",
+                    requestDate = tradeDateTime.substring(0, 10),
+                    effectiveDate = null,
+                    confirmationDate = null,
+                    amount = rounded,
+                    fee = 0.0,
+                    unitNav = null,
+                    sharesDelta = 0.0,
+                    cashFlow = -rounded,
+                    status = "PENDING",
+                    isEstimated = false,
+                    source = "historical-backtrace",
+                    note = "历史投入已登记，等待对应交易日已公布净值自动计价"
+                )
             )
-        )
+            check(inserted != -1L) { "历史申购流水重复，已阻止重复入账" }
+        }
 
         refreshFundActual(code, now)
         recomputeDividendEntitlements(code)
@@ -376,6 +384,91 @@ class CouponRepository(
             }
         }
         recomputeDividendEntitlements(code)
+    }
+
+    /**
+     * 使用已经公布的净值自动完成申购计价。
+     * T 日 15:00 前归属 T 日；15:00（含）后归属下一自然日。
+     * 休市日不猜测，持续等待目标日及之后第一个真实公布的净值。
+     * 新申购与历史补录统一按同一规则计算份额，且整笔更新具备事务和幂等保护。
+     */
+    suspend fun applyPublishedNavPricing(
+        code: String,
+        publishedRows: List<FundNav>,
+        todayChina: String
+    ): Int {
+        require(code.matches(Regex("\\d{6}"))) { "基金代码格式无效" }
+        requireIsoDate(todayChina, "当前日期")
+        val candidates = investmentDao.getPendingPricing().filter { it.code == code }
+        var pricedCount = 0
+
+        for (item in candidates) {
+            val tradeDateTime = item.tradeDate ?: continue
+            val targetDate = runCatching { FundTradeDate.effectiveNavDate(tradeDateTime) }.getOrNull()
+                ?: continue
+            val matched = FundTradeDate.firstPublishedNavOnOrAfter(
+                publishedRows.filter { it.code == code },
+                targetDate,
+                todayChina
+            ) ?: continue
+
+            val shares = FundLedgerV2Engine.calculateSubscriptionShares(
+                amount = item.amount,
+                fee = item.fee,
+                unitNav = matched.unitNav
+            )
+            if (shares <= 0.0) continue
+
+            val sourceKey = "investment:" + item.id
+            val changed = database.withTransaction {
+                val latest = ledgerDao.findBySourceKey(sourceKey) ?: return@withTransaction false
+                val eligible = (latest.status == "PENDING" && !latest.isEstimated) ||
+                    (latest.status == "REVIEW_REQUIRED" && latest.isEstimated &&
+                        latest.type == "SUBSCRIPTION")
+                if (!eligible || latest.type != "SUBSCRIPTION") return@withTransaction false
+
+                val priced = latest.copy(
+                    effectiveDate = matched.navDate,
+                    confirmationDate = todayChina,
+                    unitNav = matched.unitNav,
+                    sharesDelta = shares,
+                    cashFlow = -item.amount,
+                    status = "CONFIRMED",
+                    isEstimated = false,
+                    source = "published-nav-pricing",
+                    updatedAt = System.currentTimeMillis(),
+                    note = "已按实际公布净值 " + matched.navDate + " 自动完成申购计价"
+                )
+                val validation = FundLedgerV2Engine.validate(priced)
+                check(validation == null) { validation ?: "自动申购计价数据无效" }
+
+                // 在事务内再次检查状态，重复刷新不会重复增加份额。
+                val current = ledgerDao.findBySourceKey(sourceKey) ?: return@withTransaction false
+                if (current.status != latest.status || current.isEstimated != latest.isEstimated) {
+                    return@withTransaction false
+                }
+                ledgerDao.update(priced)
+                val currentInvestment = investmentDao.getAllForCode(code).firstOrNull { it.id == item.id }
+                if (currentInvestment != null) {
+                    investmentDao.update(
+                        currentInvestment.copy(
+                            unitNav = matched.unitNav,
+                            navDate = matched.navDate,
+                            shares = shares,
+                            isEstimated = false
+                        )
+                    )
+                }
+                true
+            }
+            if (changed) pricedCount++
+        }
+
+        if (pricedCount > 0) {
+            refreshFundActual(code, System.currentTimeMillis())
+            recomputeDividendEntitlements(code)
+        }
+        return pricedCount
     }
 
     /**
