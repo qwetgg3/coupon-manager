@@ -130,7 +130,6 @@ fun FundDetailScreen(
                 nav != null && nav.isFinite() && nav > 0.0
         }
     }
-    val pricedCost = roundCents(pricedRecords.sumOf { it.amount })
     val recordsWithoutShares = records.size - pricedRecords.size
 
     val currentLedgerSnapshot = latestNav?.let { nav ->
