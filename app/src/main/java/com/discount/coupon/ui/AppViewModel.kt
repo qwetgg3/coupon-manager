@@ -230,6 +230,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun addFundDividend(code: String, amount: Double, unitNav: Double, reinvest: Boolean) {
+        viewModelScope.launch {
+            runCatching {
+                repository.addFundDividend(code, amount, unitNav, reinvest)
+            }.onSuccess {
+                message = if (reinvest) "已记录红利再投资 ¥${DateUtils.money(amount)}，持有份额已增加"
+                    else "已记录现金分红 ¥${DateUtils.money(amount)}"
+            }.onFailure {
+                message = it.message ?: "分红记录失败"
+            }
+        }
+    }
+
     fun updateFundInvestment(item: FundInvestment, amount: Double) {
         if (amount <= 0 || amount.isNaN() || amount.isInfinite()) return
 
