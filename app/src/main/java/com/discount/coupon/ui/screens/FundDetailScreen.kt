@@ -720,6 +720,45 @@ fun FundDetailScreen(
 
 
 @Composable
+private fun FundDividendDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (Double, Double, Boolean) -> Unit,
+) {
+    var amount by remember { mutableStateOf("") }
+    var nav by remember { mutableStateOf("") }
+    var reinvest by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("记录基金分红") },
+        text = {
+            Column {
+                Text("现金分红会保留为现金收益；红利再投资会按确认净值增加持有份额，不计入新增买入支出。", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(value = amount, onValueChange = { amount = it; error = null }, label = { Text("分红金额（元）") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(value = nav, onValueChange = { nav = it; error = null }, label = { Text("分红确认净值") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { reinvest = false }) { Text(if (!reinvest) "✓ 现金分红" else "现金分红") }
+                    TextButton(onClick = { reinvest = true }) { Text(if (reinvest) "✓ 红利再投资" else "红利再投资") }
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val a = amount.toDoubleOrNull()
+                val n = nav.toDoubleOrNull()
+                if (a == null || !a.isFinite() || a <= 0.0) error = "请输入有效分红金额"
+                else if (n == null || !n.isFinite() || n <= 0.0) error = "请输入有效确认净值"
+                else { onConfirm(a, n, reinvest); onDismiss() }
+            }) { Text("保存") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+    )
+}
+
+@Composable
 private fun FundDetailMetric(
     label: String,
     value: String,
