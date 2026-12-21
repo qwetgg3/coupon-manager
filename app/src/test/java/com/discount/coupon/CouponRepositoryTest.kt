@@ -9,6 +9,7 @@ import com.discount.coupon.data.CouponRepository
 import com.discount.coupon.data.CouponStatus
 import com.discount.coupon.data.FundSettings
 import com.discount.coupon.data.FundNav
+import com.discount.coupon.util.ImageStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -211,6 +212,44 @@ class CouponRepositoryTest {
         assertEquals(88.0, actuals.getValue("008163").amount, 0.001)
         assertEquals(12.0, actuals.getValue("020602").amount, 0.001)
         assertEquals(2, repository.fundInvestments.first().size)
+    }
+
+    @Test
+    fun failedBackupImageRestoreKeepsExistingDatabaseAndImages() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val oldImagePath = ImageStore.restoreBackupBytes(context, byteArrayOf(1, 2, 3))
+        repository.add(
+            Coupon(
+                platform = "美团",
+                title = "原有优惠券",
+                amount = 10.0,
+                imagePath = oldImagePath
+            )
+        )
+
+        val brokenBackup = """
+            {
+              "app": "coupon-manager",
+              "formatVersion": 5,
+              "coupons": [{
+                "id": 99,
+                "platform": "京东",
+                "title": "备份优惠券",
+                "amount": 20.0,
+                "imagePath": "$oldImagePath"
+              }],
+              "images": {
+                "$oldImagePath": "!"
+              }
+            }
+        """.trimIndent()
+
+        assertThrows(Exception::class.java) {
+            runBlocking { repository.importJson(brokenBackup) }
+        }
+
+        assertTrue(java.io.File(oldImagePath).exists())
+        assertEquals("原有优惠券", repository.coupons.first().single().title)
     }
 
     @Test
