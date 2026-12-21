@@ -237,29 +237,94 @@ class CouponRepositoryTest {
     }
 
     @Test
-    fun missingPastExactNavRequiresReviewAndCanBePricedWhenExactNavArrives() = runBlocking {
-        repository.addManualSaving(200.0, "严格净值匹配测试额度")
+    fun missingTargetNavUsesNextCapturedNavWithoutManualReview() = runBlocking {
+        repository.addManualSaving(200.0, "净值序列计价测试额度")
         repository.addHistoricalFundInvestment("020602", 100.0, "2026-12-17 14:59")
         val investment = repository.fundInvestments.first().single()
 
         val laterOnly = listOf(FundNav("020602", "2026-12-18", 1.30, null, null))
         repository.pricePendingFundInvestments("020602", laterOnly, "2026-12-21")
-        val review = db.fundLedgerTransactionDao()
+        val priced = db.fundLedgerTransactionDao()
             .findBySourceKey("investment:" + investment.id)!!
-        assertEquals("REVIEW_REQUIRED", review.status)
-        assertEquals(true, review.isEstimated)
-        assertEquals(null, review.effectiveDate)
-        assertEquals(0.0, review.sharesDelta, 0.0)
+        assertEquals("PRICED", priced.status)
+        assertEquals(false, priced.isEstimated)
+        assertEquals("2026-12-18", priced.effectiveDate)
+        assertEquals(null, priced.confirmationDate)
+        assertEquals(76.92, priced.sharesDelta, 0.01)
 
-        val exactArrives = laterOnly + FundNav("020602", "2026-12-17", 1.25, null, null)
-        repository.pricePendingFundInvestments("020602", exactArrives, "2026-12-21")
-        val repriced = db.fundLedgerTransactionDao()
+        val withNextNav = laterOnly + FundNav("020602", "2026-12-21", 1.31, null, null)
+        repository.pricePendingFundInvestments("020602", withNextNav, "2026-12-21")
+        val confirmed = db.fundLedgerTransactionDao()
             .findBySourceKey("investment:" + investment.id)!!
+        assertEquals("2026-12-21", confirmed.confirmationDate)
+        assertEquals(76.92, repository.fundInvestments.first().single().shares!!, 0.01)
+    }
+
+
+    @Test
+    fun importingFormatFourResetsOldAutomaticNavPricingBeforeRestoringDerivedShares() = runBlocking {
+        val backup = """
+            {
+              "app": "coupon-manager",
+              "formatVersion": 4,
+              "fundInvestments": [{
+                "id": 7,
+                "code": "020602",
+                "amount": 100.0,
+                "createdAt": 1797519540000,
+                "tradeDate": "2026-12-17 14:59",
+                "unitNav": 1.25,
+                "navDate": "2026-12-17",
+                "shares": 80.0,
+                "fee": 0.0,
+                "isEstimated": false
+              }],
+              "fundLedgerTransactions": [{
+                "id": 9,
+                "code": "020602",
+                "sourceKey": "investment:7",
+                "type": "SUBSCRIPTION",
+                "requestDate": "2026-12-17",
+                "effectiveDate": "2026-12-17",
+                "confirmationDate": "2026-12-18",
+                "amount": 100.0,
+                "fee": 0.0,
+                "unitNav": 1.25,
+                "sharesDelta": 80.0,
+                "cashFlow": -100.0,
+                "dividendAmount": 0.0,
+                "status": "PRICED",
+                "isEstimated": false,
+                "source": "published-nav-pricing",
+                "note": "旧自动计价",
+                "createdAt": 1797519540000,
+                "updatedAt": 1797519540000
+              }]
+            }
+        """.trimIndent()
+
+        repository.importJson(backup)
+
+        val importedLedger = db.fundLedgerTransactionDao().findBySourceKey("investment:7")!!
+        val importedInvestment = db.fundInvestmentDao().getAllForCode("020602").single()
+        assertEquals("REVIEW_REQUIRED", importedLedger.status)
+        assertEquals(true, importedLedger.isEstimated)
+        assertEquals(null, importedLedger.effectiveDate)
+        assertEquals(0.0, importedLedger.sharesDelta, 0.0)
+        assertEquals(null, importedInvestment.unitNav)
+        assertEquals(null, importedInvestment.navDate)
+        assertEquals(null, importedInvestment.shares)
+        assertEquals(true, importedInvestment.isEstimated)
+
+        repository.pricePendingFundInvestments(
+            "020602",
+            listOf(FundNav("020602", "2026-12-18", 1.30, null, null)),
+            "2026-12-21"
+        )
+        val repriced = db.fundLedgerTransactionDao().findBySourceKey("investment:7")!!
         assertEquals("PRICED", repriced.status)
-        assertEquals(false, repriced.isEstimated)
-        assertEquals("2026-12-17", repriced.effectiveDate)
-        assertEquals("2026-12-18", repriced.confirmationDate)
-        assertEquals(80.0, repriced.sharesDelta, 0.0)
+        assertEquals("2026-12-18", repriced.effectiveDate)
+        assertEquals(76.92, repriced.sharesDelta, 0.01)
     }
 
     @Test
