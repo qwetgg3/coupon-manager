@@ -121,10 +121,8 @@ fun FundScreen(
                 }.getOrNull()
             }
         }
-        val unresolvedLedger = portfolioSnapshots.any {
-            it.pendingCount > 0 || it.reviewRequiredCount > 0 || it.estimatedCount > 0
-        }
-        val portfolioProfitLoss = if (portfolioSnapshots.isNotEmpty() && !unresolvedLedger) {
+        // 未完成计价的申购已由统一账本排除，不应阻断其他已计价持仓的收益展示。
+        val portfolioProfitLoss = if (portfolioSnapshots.isNotEmpty()) {
             roundCents(portfolioSnapshots.sumOf { it.profitLoss ?: 0.0 })
         } else null
         val portfolioGrossSubscriptions = portfolioSnapshots.sumOf { it.grossSubscriptions }
@@ -243,7 +241,7 @@ fun FundScreen(
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text("补录历史投入", color = Color(0xFF183653), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text("按历史日期与净值估算份额", color = Color(0xFF5D718B), style = MaterialTheme.typography.labelSmall)
+                            Text("按历史日期匹配已公布净值并自动计价", color = Color(0xFF5D718B), style = MaterialTheme.typography.labelSmall)
                         }
                         Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color(0xFF236BC2))
                     }
@@ -741,7 +739,7 @@ private fun HistoricalFundInvestmentDialog(
                 )
 
                 Text(
-                    "输入过去实际投入的金额，并滚动选择投入日期及 15:00 时间节点，系统会查询历史净值并估算份额。",
+                    "输入过去实际投入的金额，并滚动选择投入日期及 15:00 时间节点；系统匹配对应已公布净值后自动计算份额。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
