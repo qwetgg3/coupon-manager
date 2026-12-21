@@ -233,9 +233,9 @@ class CouponRepository(
                 )
             )
             check(inserted != -1L) { "申购流水重复，已阻止重复入账" }
+            refreshFundActual(code, now)
         }
 
-        refreshFundActual(code, now)
         recomputeDividendEntitlements(code)
     }
 
@@ -305,9 +305,9 @@ class CouponRepository(
                 )
             )
             check(inserted != -1L) { "历史申购流水重复，已阻止重复入账" }
+            refreshFundActual(code, now)
         }
 
-        refreshFundActual(code, now)
         recomputeDividendEntitlements(code)
     }
 
