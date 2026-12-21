@@ -1,7 +1,6 @@
 
 package com.discount.coupon.data
 
-data class FundDividendAnnouncement(val recordDate: String, val exDate: String, val amountPerShare: Double)
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -11,6 +10,8 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+
+data class FundDividendAnnouncement(val recordDate: String, val exDate: String, val amountPerShare: Double)
 
 /**
  * 使用东方财富 pingzhongdata JS 数据获取基金历史净值。
