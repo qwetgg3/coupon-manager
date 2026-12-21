@@ -450,6 +450,7 @@ fun FundDetailScreen(
             val pendingSubscriptions = ledgerForFund.filter {
                 it.type == "SUBSCRIPTION" && (
                     (it.status == "PENDING" && !it.isEstimated) ||
+                        (it.status == "PRICED" && !it.isEstimated && it.confirmationDate == null) ||
                         (it.status == "REVIEW_REQUIRED" && it.isEstimated &&
                             it.source in setOf("historical-backtrace", "historical-reset", "legacy-migration", "legacy-projection", "legacy-backup"))
                     )
@@ -463,7 +464,7 @@ fun FundDetailScreen(
                 ) {
                     Column(Modifier.then(rememberGlassLight(Color(0xFFB7791F))).padding(16.dp)) {
                         Text("申购净值计价", color = Color(0xFF183653), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("T 日净值公布后即完成申购计价并纳入收益；分红登记权益则按下一条已公布净值对应的份额到账日期核算。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
+                        Text("T 日净值公布后完成申购计价；下一条实际公布净值日开始计入持仓和收益。分红权益按登记日已生效份额核算。", color = Color(0xFF71829A), style = MaterialTheme.typography.labelSmall)
                         pendingSubscriptions.forEach { row ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -474,7 +475,7 @@ fun FundDetailScreen(
                                     Text(
                                         (row.requestDate ?: "申请日期待核验") +
                                             when {
-                                                row.status == "PRICED" -> " · 已按申购日净值计价，分红登记权益待核验"
+                                                row.status == "PRICED" -> " · 已完成申购计价，等待下一条净值进入持仓"
                                                 row.source == "historical-backtrace" -> " · 历史投入等待净值"
                                                 else -> " · 等待申购净值公布"
                                             },
@@ -521,7 +522,7 @@ fun FundDetailScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FundDetailMetric("累计分红", "¥${DateUtils.money(cumulativeDividend)}", Color(0xFF16845F), Modifier.weight(1f))
+                        FundDetailMetric("累计红利再投资", "¥${DateUtils.money(cumulativeDividend)}", Color(0xFF16845F), Modifier.weight(1f))
                         FundDetailMetric("再投资新增份额", String.format(Locale.US, "%.2f", reinvestedShares), Color(0xFF7655C9), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(10.dp))
