@@ -14,6 +14,8 @@ import com.discount.coupon.data.FundActual
 import com.discount.coupon.data.FundInvestment
 import com.discount.coupon.data.FundDividend
 import com.discount.coupon.data.FundLedgerTransaction
+import com.discount.coupon.data.FundCatalog
+import com.discount.coupon.data.TiantianFundClient
 import com.discount.coupon.data.ManualSaving
 import com.discount.coupon.util.DateUtils
 import kotlinx.coroutines.flow.SharingStarted
@@ -81,6 +83,36 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { repository.confirmFundDividendReinvestment(id, nav, confirmedShares, reinvestDate) }
                 .onSuccess { message = "红利再投资份额已确认并计入持仓" }
                 .onFailure { message = it.message ?: "再投资确认失败" }
+        }
+    }
+
+    val fundCatalog = appContainer.database.fundCatalogDao().observeAll().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
+
+    fun addFundToLibrary(codeInput: String) {
+        val code = codeInput.trim()
+        viewModelScope.launch {
+            runCatching {
+                require(code.matches(Regex("\\d{6}"))) { "请输入 6 位基金代码" }
+                val catalogDao = appContainer.database.fundCatalogDao()
+                require(catalogDao.find(code) == null) { "这只基金已经在基金库中" }
+                val client = TiantianFundClient()
+                val fund = client.findFund(code) ?: throw IllegalArgumentException("没有找到这只基金")
+                val nav = client.history(code, 1)
+                require(nav.isNotEmpty()) { "暂时没有可用的历史净值，无法启用自动同步" }
+                val inserted = catalogDao.insert(fund)
+                require(inserted != -1L) { "这只基金已存在于基金库" }
+                appContainer.database.fundNavDao().upsertAll(nav)
+                fund
+            }.onSuccess { fund ->
+                message = "已添加：${fund.name}（${fund.code}），开始纳入净值同步"
+                com.discount.coupon.data.FundNavSyncWorker.refreshNow(getApplication())
+            }.onFailure { error ->
+                message = error.message ?: "添加基金失败"
+            }
         }
     }
 
@@ -156,6 +188,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
+            val dao = appContainer.database.fundCatalogDao()
+            dao.insert(FundCatalog("020602", "易方达中证红利低波动ETF联接发起式A", "红利低波", true, 0))
+            dao.insert(FundCatalog("008163", "南方标普中国A股大盘红利低波50ETF联接A", "ETF联接", true, 0))
             repository.sweepExpired()
         }
     }
