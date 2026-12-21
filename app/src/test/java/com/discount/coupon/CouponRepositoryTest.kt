@@ -212,6 +212,29 @@ class CouponRepositoryTest {
     }
 
     @Test
+    fun historicalBackfillKeepsOnlyAmountAndOriginalTimeUntilReconfirmed() = runBlocking {
+        repository.addManualSaving(200.0, "历史补录测试额度")
+        repository.addHistoricalFundInvestment("020602", 50.0, "2026-12-18 14:59")
+
+        val investment = repository.fundInvestments.first().single()
+        assertEquals(50.0, investment.amount, 0.0)
+        assertEquals("2026-12-18 14:59", investment.tradeDate)
+        assertEquals(null, investment.unitNav)
+        assertEquals(null, investment.navDate)
+        assertEquals(null, investment.shares)
+        assertEquals(true, investment.isEstimated)
+
+        val ledger = db.fundLedgerTransactionDao().getAllForCode("020602").single()
+        assertEquals("REVIEW_REQUIRED", ledger.status)
+        assertEquals("2026-12-18", ledger.requestDate)
+        assertEquals(null, ledger.effectiveDate)
+        assertEquals(null, ledger.confirmationDate)
+        assertEquals(null, ledger.unitNav)
+        assertEquals(0.0, ledger.sharesDelta, 0.0)
+        assertEquals(50.0, ledger.amount, 0.0)
+    }
+
+    @Test
     fun sumAccumulatesMultipleUsedCoupons() = runBlocking {
         repository.add(Coupon(platform = "A", amount = 3.5, status = CouponStatus.USED.name))
         repository.add(Coupon(platform = "B", amount = 6.5, status = CouponStatus.USED.name))
