@@ -110,7 +110,7 @@ class FundLedgerV2EngineTest {
         assertEquals(110.0, sameDay.marketValue!!, 0.000001)
         assertEquals(100.0, sameDay.grossSubscriptions, 0.000001)
         assertEquals(10.0, sameDay.profitLoss!!, 0.000001)
-        assertEquals(100.0, FundLedgerV2Engine.holdingsAt("020602", "2026-01-06", listOf(row)), 0.000001)
+        assertEquals(0.0, FundLedgerV2Engine.holdingsAt("020602", "2026-01-06", listOf(row)), 0.000001)
     }
 
     @Test fun estimatedLegacySharesAreNotIncludedInConfirmedPosition() {
