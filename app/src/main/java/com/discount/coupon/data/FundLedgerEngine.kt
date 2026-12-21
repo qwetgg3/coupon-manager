@@ -24,7 +24,7 @@ object FundLedgerV2Engine {
         if (!item.dividendAmount.isFinite() || item.dividendAmount < 0.0) return "分红金额无效"
         if (item.unitNav != null && (!item.unitNav.isFinite() || item.unitNav <= 0.0)) return "单位净值无效"
         if (listOfNotNull(item.requestDate, item.effectiveDate, item.confirmationDate).any { parseDate(it) == null }) return "日期格式无效"
-        if (item.status !in setOf("PENDING", "CONFIRMED", "REVIEW_REQUIRED", "CANCELLED")) return "流水状态无效"
+        if (item.status !in setOf("PENDING", "PRICED", "CONFIRMED", "REVIEW_REQUIRED", "CANCELLED")) return "流水状态无效"
         when (item.type) {
             "SUBSCRIPTION" -> if (item.amount <= 0.0 || item.cashFlow >= 0.0 || item.sharesDelta < 0.0) return "申购流水方向无效"
             "REDEMPTION" -> if (item.amount <= 0.0 || item.cashFlow <= 0.0 || item.sharesDelta > 0.0) return "赎回流水方向无效"
@@ -33,10 +33,11 @@ object FundLedgerV2Engine {
             "ADJUSTMENT" -> Unit
             else -> return "未知流水类型"
         }
-        if (item.status == "CONFIRMED" && !item.isEstimated) {
-            if (item.effectiveDate == null || item.confirmationDate == null) return "确认流水缺少生效日或确认日"
-            if (item.type !in setOf("DIVIDEND_CASH", "ADJUSTMENT") && item.unitNav == null) return "确认流水缺少实际确认净值"
-            if (item.type in setOf("SUBSCRIPTION", "REDEMPTION", "DIVIDEND_REINVESTMENT") && kotlin.math.abs(item.sharesDelta) <= EPSILON) return "确认份额不能为零"
+        if (item.status in setOf("PRICED", "CONFIRMED") && !item.isEstimated) {
+            if (item.effectiveDate == null) return "计价流水缺少净值生效日"
+            if (item.status == "CONFIRMED" && item.confirmationDate == null) return "正式确认流水缺少确认日期"
+            if (item.type !in setOf("DIVIDEND_CASH", "ADJUSTMENT") && item.unitNav == null) return "计价流水缺少有效净值"
+            if (item.type in setOf("SUBSCRIPTION", "REDEMPTION", "DIVIDEND_REINVESTMENT") && kotlin.math.abs(item.sharesDelta) <= EPSILON) return "计价份额不能为零"
         }
         return null
     }
@@ -55,7 +56,7 @@ object FundLedgerV2Engine {
         val relevant = transactions.filter { it.code == code }
         val asOf = LocalDate.parse(asOfDate)
         val effective = relevant.filter { row ->
-            row.status == "CONFIRMED" && !row.isEstimated &&
+            row.status in setOf("PRICED", "CONFIRMED") && !row.isEstimated &&
                 row.effectiveDate?.let(::parseDate)?.let { !it.isAfter(asOf) } == true && validate(row) == null
         }
         val shares = effective.sumOf { it.sharesDelta }
@@ -81,7 +82,7 @@ object FundLedgerV2Engine {
     fun holdingsAt(code: String, date: String, transactions: List<FundLedgerTransaction>): Double {
         val target = parseDate(date) ?: return 0.0
         return transactions.asSequence()
-            .filter { it.code == code && it.status == "CONFIRMED" && !it.isEstimated && validate(it) == null }
+            .filter { it.code == code && it.status in setOf("PRICED", "CONFIRMED") && !it.isEstimated && validate(it) == null }
             .filter { it.effectiveDate?.let(::parseDate)?.let { d -> !d.isAfter(target) } == true }
             .sumOf { it.sharesDelta }.coerceAtLeast(0.0)
     }
