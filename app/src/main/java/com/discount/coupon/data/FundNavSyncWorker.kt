@@ -110,6 +110,7 @@ class FundNavSyncWorker(
 
     companion object {
         const val UNIQUE_WORK = "fund-nav-daily-sync"
+        const val UNIQUE_REFRESH_WORK = "fund-nav-manual-refresh"
 
         fun schedule(context: Context) {
             val constraints = androidx.work.Constraints.Builder()
@@ -144,7 +145,11 @@ class FundNavSyncWorker(
                     .build()
 
             androidx.work.WorkManager.getInstance(context)
-                .enqueue(request)
+                .enqueueUniqueWork(
+                    UNIQUE_REFRESH_WORK,
+                    androidx.work.ExistingWorkPolicy.KEEP,
+                    request
+                )
         }
     }
 }
