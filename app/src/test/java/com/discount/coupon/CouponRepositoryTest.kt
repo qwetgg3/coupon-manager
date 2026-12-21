@@ -43,6 +43,7 @@ class CouponRepositoryTest {
             db.fundNavDao(),
             db.fundLedgerTransactionDao(),
             context,
+            db,
         )
     }
 
@@ -232,6 +233,103 @@ class CouponRepositoryTest {
         assertEquals(null, ledger.unitNav)
         assertEquals(0.0, ledger.sharesDelta, 0.0)
         assertEquals(50.0, ledger.amount, 0.0)
+    }
+
+    @Test
+    fun historicalBackfillCanBeReconfirmedUsingOfficialShares() = runBlocking {
+        repository.addManualSaving(200.0, "历史确认测试额度")
+        repository.addHistoricalFundInvestment("020602", 50.0, "2026-12-18 14:59")
+        val investment = repository.fundInvestments.first().single()
+        val sourceKey = "investment:${investment.id}"
+
+        repository.confirmFundSubscription(
+            sourceKey = sourceKey,
+            effectiveDate = "2026-12-18",
+            confirmationDate = "2026-12-21",
+            confirmationNav = 1.2345,
+            confirmedShares = 40.5123
+        )
+
+        val ledger = db.fundLedgerTransactionDao().findBySourceKey(sourceKey)!!
+        assertEquals("CONFIRMED", ledger.status)
+        assertEquals(false, ledger.isEstimated)
+        assertEquals(40.5123, ledger.sharesDelta, 0.0)
+        val updated = repository.fundInvestments.first().single()
+        assertEquals(1.2345, updated.unitNav!!, 0.0)
+        assertEquals(40.5123, updated.shares!!, 0.0)
+        assertEquals(false, updated.isEstimated)
+    }
+
+    @Test
+    fun dividendReinvestmentAddsSharesWithoutExternalCashFlow() = runBlocking {
+        db.fundLedgerTransactionDao().insertIgnore(
+            com.discount.coupon.data.FundLedgerTransaction(
+                code = "020602",
+                sourceKey = "test-subscription",
+                type = "SUBSCRIPTION",
+                requestDate = "2026-12-17",
+                effectiveDate = "2026-12-17",
+                confirmationDate = "2026-12-18",
+                amount = 100.0,
+                unitNav = 1.0,
+                sharesDelta = 100.0,
+                cashFlow = -100.0,
+                status = "CONFIRMED",
+                source = "fund-company-confirmation"
+            )
+        )
+
+        repository.registerFundDividend(
+            code = "020602",
+            recordDate = "2026-12-18",
+            exDate = "2026-12-21",
+            amountPerShare = 0.10
+        )
+        val event = repository.fundDividends.first().single()
+        assertEquals("PENDING", event.status)
+        assertEquals(100.0, event.eligibleShares!!, 0.0)
+        assertEquals(10.0, event.dividendAmount!!, 0.0)
+
+        repository.confirmFundDividendReinvestment(
+            id = event.id,
+            confirmationNav = 1.2345,
+            confirmedShares = 8.1,
+            reinvestDate = "2026-12-21"
+        )
+
+        val updated = repository.fundDividends.first().single()
+        assertEquals("CONFIRMED", updated.status)
+        assertEquals(8.1, updated.reinvestShares!!, 0.0)
+        val ledger = db.fundLedgerTransactionDao().getAllForCode("020602")
+        val reinvestment = ledger.single { it.type == "DIVIDEND_REINVESTMENT" }
+        assertEquals(0.0, reinvestment.cashFlow, 0.0)
+        assertEquals(8.1, reinvestment.sharesDelta, 0.0)
+        assertEquals(10.0, reinvestment.dividendAmount, 0.0)
+        assertEquals(108.1, com.discount.coupon.data.FundLedgerV2Engine.holdingsAt("020602", "2026-12-21", ledger), 0.0)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                repository.confirmFundDividendReinvestment(
+                    event.id, 1.2345, 8.1, "2026-12-21"
+                )
+            }
+        }
+        assertEquals(1, ledger.count { it.type == "DIVIDEND_REINVESTMENT" })
+    }
+
+    @Test
+    fun dividendRegistrationRejectsImpossibleCalendarDates() = runBlocking {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                repository.registerFundDividend(
+                    code = "020602",
+                    recordDate = "2026-02-30",
+                    exDate = "2026-03-02",
+                    amountPerShare = 0.10
+                )
+            }
+        }
+        assertTrue(repository.fundDividends.first().isEmpty())
     }
 
     @Test
