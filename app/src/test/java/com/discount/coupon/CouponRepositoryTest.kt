@@ -238,6 +238,7 @@ class CouponRepositoryTest {
 
     @Test
     fun publishedNavPricesHistoricalSubscriptionAndRepeatedRefreshDoesNotDuplicateIt() = runBlocking {
+        repository.addManualSaving(200.0, "历史申购额度")
         repository.addHistoricalFundInvestment("020602", 100.0, "2026-12-17 14:59")
         val investment = repository.fundInvestments.first().single()
         val rows = listOf(
